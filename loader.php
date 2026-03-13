@@ -1,0 +1,68 @@
+<?php
+
+// --- PASO 1: AUTOLOADER DE COMPOSER ---
+$autoloaderPath = __DIR__ . '/vendor/autoload.php';
+if (file_exists($autoloaderPath)) {
+    require_once $autoloaderPath;
+} else {
+    die("Error crítico: No se encontró vendor/autoload.php");
+}
+
+// --- PASO 2: CONFIGURACION GLOBAL ---
+require_once __DIR__ . '/config.php';
+
+// --- PASO 3: INICIALIZACION DE SESION ---
+// Previene el error de 'Headers already sent'
+if (!headers_sent() && session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// --- PASO 4: AUTOLOADER MVC Y HELPERS ---
+// ARQUITECTURA: Reemplaza completamente las cargas explicitas.
+// Condicion estricta: El nombre del archivo DEBE coincidir con el nombre de la clase.
+spl_autoload_register(function ($nombreClase) {
+    $paths = [
+        __DIR__ . "/Modelos/$nombreClase.php",
+        __DIR__ . "/Controladores/$nombreClase.php",
+        __DIR__ . "/Helpers/$nombreClase.php" 
+    ];
+
+    foreach ($paths as $archivo) {
+        if (file_exists($archivo)) {
+            require_once $archivo;
+            return;
+        }
+    }
+});
+
+// --- DETECCION DE ENTORNO (Capa de protección API) ---
+// Identifica si la petición actual es AJAX (XMLHttpRequest) o espera JSON
+$esPeticionAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') || 
+                  (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) ||
+                  (strpos($_SERVER['REQUEST_URI'], 'Ajax/') !== false);
+
+// --- PASO 5: SEGURIDAD Y TAREAS PROGRAMADAS ---
+// ARQUITECTURA: Solo ejecutamos redirecciones y procesos pesados si NO es una peticion AJAX.
+// Las peticiones AJAX manejan su propia seguridad y respuestas de error (HTTP 403).
+if (!$esPeticionAjax && !empty($_SESSION['Ingresar']) && $_SESSION['Ingresar'] === true) {
+
+    // Validacion de roles del sistema
+    $rolesPermitidos = ['Administrador', 'Doctor', 'Paciente', 'Secretario'];
+
+    if (empty($_SESSION['rol']) || !in_array($_SESSION['rol'], $rolesPermitidos)) {
+        session_destroy();
+        header("Location: " . BASE_URL . "index.php?error=3");
+        exit();
+    }
+
+    // Tarea en segundo plano: Marcar Citas Ausentes (cada 5 min)
+    if (!isset($_SESSION['last_run_ausentes']) || time() - $_SESSION['last_run_ausentes'] > 300) {
+        
+        // Verificamos que la clase exista a traves del autoloader antes de llamarla
+        if (class_exists('ControladorGlobal')) {
+            ControladorGlobal::MarcarCitasAusentesAutomatico();
+        }
+        
+        $_SESSION['last_run_ausentes'] = time();
+    }
+}

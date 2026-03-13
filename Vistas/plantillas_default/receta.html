@@ -1,0 +1,55 @@
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; max-width: 800px; margin: 0 auto; padding: 20px;">
+    
+    <table style="width: 100%; border-bottom: 2px solid #2c3e50; padding-bottom: 15px; margin-bottom: 20px;">
+        <tr>
+            <td style="width: 25%; text-align: left; vertical-align: middle;">
+                <img src="{URL_LOGO_CLINICA}" alt="Logo Clínica" style="max-height: 80px; max-width: 100%;">
+            </td>
+            <td style="width: 75%; text-align: right; vertical-align: middle;">
+                <h2 style="margin: 0; color: #2c3e50; font-size: 22px; text-transform: uppercase;">{CLINICA_NOMBRE}</h2>
+                <p style="margin: 5px 0 0 0; font-size: 12px; color: #555;">
+                    {SEDE_DIRECCION}<br>
+                    Tel: {SEDE_TELEFONO} | Email: {SEDE_EMAIL}<br>
+                    CUIT: {CLINICA_CUIT}
+                </p>
+            </td>
+        </tr>
+    </table>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <h3 style="margin: 0; letter-spacing: 2px; color: #34495e;">RECETA MÉDICA</h3>
+    </div>
+
+    <table style="width: 100%; margin-bottom: 25px; font-size: 14px; line-height: 1.6;">
+        <tr>
+            <td style="width: 60%;"><strong>Paciente:</strong> {PACIENTE_NOMBRE}</td>
+            <td style="width: 40%; text-align: right;"><strong>Fecha:</strong> {FECHA_EMISION}</td>
+        </tr>
+        <tr>
+            <td style="width: 60%;"><strong>DNI / ID:</strong> {PACIENTE_DNI}</td>
+            <td style="width: 40%; text-align: right;"><strong>Diagnóstico:</strong> {DIAGNOSTICO}</td>
+        </tr>
+    </table>
+
+    <div style="min-height: 300px; border: 1px solid #ecf0f1; padding: 20px; border-radius: 5px; background-color: #fcfcfc;">
+        <h4 style="margin-top: 0; color: #2980b9; border-bottom: 1px solid #bdc3c7; padding-bottom: 5px;">Rx. (Prescripción)</h4>
+        <ul style="font-size: 15px; line-height: 1.8; margin-bottom: 30px;">
+            {LISTA_MEDICAMENTOS}
+        </ul>
+        
+        <h4 style="margin-top: 0; color: #2980b9; border-bottom: 1px solid #bdc3c7; padding-bottom: 5px;">Indicaciones</h4>
+        <p style="font-size: 14px; line-height: 1.6; white-space: pre-line;">{INDICACIONES_ADICIONALES}</p>
+    </div>
+
+    <table style="width: 100%; margin-top: 50px;">
+        <tr>
+            <td style="width: 50%;"></td>
+            <td style="width: 50%; text-align: center;">
+                <img src="{URL_FIRMA_DOCTOR}" alt="Firma" style="max-height: 120px; margin-bottom: -10px;"><br>
+                <hr style="border: 0; border-top: 1px solid #333; width: 80%; margin: 10px auto;">
+                <strong style="font-size: 15px;">Dr./Dra. {DOCTOR_NOMBRE}</strong><br>
+                <span style="font-size: 12px; color: #7f8c8d;">M.N. {MATRICULA_NACIONAL} | M.P. {MATRICULA_PROVINCIAL}</span>
+            </td>
+        </tr>
+    </table>
+</div>

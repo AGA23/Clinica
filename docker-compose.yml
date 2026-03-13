@@ -1,0 +1,34 @@
+
+
+services:
+  web:
+    build: .
+    ports:
+      - "80:80"
+    volumes:
+      # Mapea la carpeta actual a /clinica para respetar tu RewriteBase
+      - ./:/var/www/html/clinica/
+    depends_on:
+      - db
+
+  db:
+    image: mariadb:10.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: clinica_db # Cambia esto por el nombre de tu BD
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: db
+    depends_on:
+      - db
+
+volumes:
+  db_data:

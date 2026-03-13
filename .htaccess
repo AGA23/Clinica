@@ -1,0 +1,17 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /clinica/
+
+    # Si la petición es un archivo real, no hacer nada
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # --- REGLA DIRECTA ---
+    # Cualquier cosa que empiece por Ajax/ va directo al archivo en la carpeta Ajax/
+    # Ejemplo: /Ajax/citasA.php -> Ajax/citasA.php
+    RewriteRule ^Ajax/(.*)$ Ajax/$1 [QSA,L]
+
+    # --- REGLA MVC ---
+    RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
+</IfModule>

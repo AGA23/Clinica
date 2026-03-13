@@ -1,0 +1,55 @@
+<div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.8;">
+    
+    <table style="width: 100%; border-bottom: 2px solid #2c3e50; padding-bottom: 15px; margin-bottom: 30px;">
+        <tr>
+            <td style="width: 25%; text-align: left; vertical-align: middle;">
+                <img src="{URL_LOGO_CLINICA}" alt="Logo Clínica" style="max-height: 80px; max-width: 100%;">
+            </td>
+            <td style="width: 75%; text-align: right; vertical-align: middle;">
+                <h2 style="margin: 0; color: #2c3e50; font-size: 22px; text-transform: uppercase;">{CLINICA_NOMBRE}</h2>
+                <p style="margin: 5px 0 0 0; font-size: 12px; color: #555;">
+                    {SEDE_DIRECCION}<br>
+                    Tel: {SEDE_TELEFONO} | Email: {SEDE_EMAIL}
+                </p>
+            </td>
+        </tr>
+    </table>
+
+    <div style="text-align: center; margin-bottom: 40px;">
+        <h2 style="margin: 0; letter-spacing: 3px; color: #2c3e50; border-bottom: 1px double #2c3e50; display: inline-block; padding-bottom: 5px;">CERTIFICADO MÉDICO</h2>
+    </div>
+
+    <div style="text-align: right; margin-bottom: 30px; font-size: 14px;">
+        <strong>Fecha de emisión:</strong> {FECHA_EMISION}
+    </div>
+
+    <div style="font-size: 16px; text-align: justify; margin-bottom: 50px;">
+        <p>
+            A quien corresponda,
+        </p>
+        <p>
+            Por la presente, el/la que suscribe, <strong>Dr./Dra. {DOCTOR_NOMBRE}</strong> (Matrícula Nacional Nº {MATRICULA_NACIONAL} y Matrícula Provincial Nº {MATRICULA_PROVINCIAL}), certifica haber examinado en el día de la fecha al/la paciente <strong>{PACIENTE_NOMBRE}</strong>, portador/a del documento de identidad Nº <strong>{PACIENTE_DNI}</strong>.
+        </p>
+        <p>
+            Tras la evaluación clínica, se constata que el/la paciente presenta un cuadro compatible con <strong>{DIAGNOSTICO}</strong>.
+        </p>
+        <p>
+            Debido a su condición, se indica guardar reposo absoluto/relativo durante <strong>{DIAS_REPOSO} días</strong>, abarcando el período desde el <strong>{FECHA_INICIO_REPOSO}</strong> hasta el <strong>{FECHA_FIN_REPOSO}</strong> inclusive, debiendo reintegrarse a sus actividades habituales al finalizar dicho período, salvo nueva indicación médica.
+        </p>
+        <p>
+            Se expide el presente certificado a solicitud del interesado/a para ser presentado ante las autoridades pertinentes.
+        </p>
+    </div>
+
+    <table style="width: 100%; margin-top: 60px;">
+        <tr>
+            <td style="width: 50%;"></td>
+            <td style="width: 50%; text-align: center;">
+                <img src="{URL_FIRMA_DOCTOR}" alt="Firma" style="max-height: 120px; margin-bottom: -10px;"><br>
+                <hr style="border: 0; border-top: 1px solid #333; width: 80%; margin: 10px auto;">
+                <strong style="font-size: 15px;">Dr./Dra. {DOCTOR_NOMBRE}</strong><br>
+                <span style="font-size: 12px; color: #7f8c8d;">Médico/a Tratante</span>
+            </td>
+        </tr>
+    </table>
+</div>
