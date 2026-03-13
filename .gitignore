@@ -11,11 +11,16 @@ node_modules/
 config.php
 
 # =========================
-# ARCHIVOS SUBIDOS
+# ARCHIVOS SUBIDOS (USERS / FOTOS)
 # =========================
 Vistas/img/
-Vistas/img/secretarios/
+Vistas/img/Doctores/
 Vistas/img/doctores/
+Vistas/img/secretarios/
+Vistas/img/pacientes/
+Vistas/img/admin/
+Vistas/img/Usuarios/
+Vistas/img/firmas/
 
 # =========================
 # BASE DE DATOS
@@ -46,8 +51,3 @@ cache/
 # =========================
 Thumbs.db
 .DS_Store
-
-# =========================
-# credenciales
-# =========================
-.env
