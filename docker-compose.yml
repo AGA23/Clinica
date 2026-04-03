@@ -1,32 +1,40 @@
-
-
 services:
   web:
     build: .
     ports:
       - "80:80"
+    environment:
+      # Sincroniza el motor de PHP con Argentina
+      - TZ=America/Argentina/Buenos_Aires
     volumes:
-      # Mapea la carpeta actual a /clinica para respetar tu RewriteBase
       - ./:/var/www/html/clinica/
+      # Mapea el reloj del sistema operativo host al contenedor
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
     depends_on:
       - db
 
   db:
     image: mariadb:10.4
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: clinica_db # Cambia esto por el nombre de tu BD
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=clinica_db
+      # Sincroniza el motor de MariaDB con Argentina
+      - TZ=America/Argentina/Buenos_Aires
     ports:
       - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
     ports:
       - "8080:80"
     environment:
-      PMA_HOST: db
+      - PMA_HOST=db
+      - TZ=America/Argentina/Buenos_Aires
     depends_on:
       - db
 

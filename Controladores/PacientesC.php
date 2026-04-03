@@ -3,8 +3,9 @@
 class PacientesC {
 
     // =========================================================================
-    //  MÉTODOS DE CONSULTA Y LECTURA
+    // METODOS DE CONSULTA Y LECTURA
     // =========================================================================
+
     public function ListarPacientesC() {
         return PacientesM::ListarPacientesM();
     }
@@ -39,8 +40,9 @@ class PacientesC {
     }
 
     // =========================================================================
-    //  CREAR PACIENTE (SECRETARÍA/ADMIN)
+    // CREAR PACIENTE (SECRETARIA/ADMIN)
     // =========================================================================
+
     public function CrearPacienteC() {
         if (isset($_POST["crear_paciente"])) {
             
@@ -48,8 +50,9 @@ class PacientesC {
             $plan = !empty($_POST["nuevoPlan"]) ? trim($_POST["nuevoPlan"]) : null;
             $numero_afiliado = !empty($_POST["nuevoNumeroAfiliado"]) ? trim($_POST["nuevoNumeroAfiliado"]) : null;
 
+            // Validacion de campos obligatorios para obras sociales
             if ($id_obra_social && $id_obra_social != 1 && empty($numero_afiliado)) {
-                AlertasHelper::redirigir("pacientes", "Error: El número de afiliado es obligatorio para Obras Sociales o Prepagas.", "warning", "mensaje_pacientes");
+                AlertasHelper::redirigir("pacientes", "Error: El numero de afiliado es obligatorio para Obras Sociales o Prepagas.", "warning", "mensaje_pacientes");
                 return;
             }
 
@@ -75,24 +78,27 @@ class PacientesC {
             if (PacientesM::CrearPacienteM($datos)) {
                 AlertasHelper::redirigir("pacientes", "¡Paciente creado correctamente!", "success", "mensaje_pacientes");
             } else {
-                AlertasHelper::redirigir("pacientes", "Error al crear paciente. El DNI o usuario ya podría existir.", "danger", "mensaje_pacientes");
+                AlertasHelper::redirigir("pacientes", "Error al crear paciente. El DNI o usuario ya podria existir.", "danger", "mensaje_pacientes");
             }
         }
     }
 
     // =========================================================================
-    //  ACTUALIZAR PACIENTE (SECRETARÍA/ADMIN)
+    // ACTUALIZAR PACIENTE (SECRETARIA/ADMIN)
     // =========================================================================
-    public function ActualizarPacienteC() {
-        if (isset($_POST["editar_paciente"])) {
-            
-            $id_obra_social = !empty($_POST["editarIdObraSocial"]) ? $_POST["editarIdObraSocial"] : null;
-            $plan = !empty($_POST["editarPlan"]) ? trim($_POST["editarPlan"]) : null;
-            $numero_afiliado = !empty($_POST["editarNumeroAfiliado"]) ? trim($_POST["editarNumeroAfiliado"]) : null;
 
-            if ($id_obra_social && $id_obra_social != 1 && empty($numero_afiliado)) {
-                AlertasHelper::redirigir("pacientes", "Error: El número de afiliado es obligatorio para Obras Sociales.", "warning", "mensaje_pacientes");
-                return;
+    public function ActualizarPacienteC() {
+        if (isset($_POST["id_paciente_editar"])) {
+            
+            // 1. Procesar la foto (si se subio una nueva)
+            $rutaFoto = $_POST["fotoActual"];
+            if (isset($_FILES["foto_editar"]["tmp_name"]) && !empty($_FILES["foto_editar"]["tmp_name"])) {
+                $rutaFoto = ArchivosHelper::procesarImagen(
+                    $_FILES["foto_editar"], 
+                    "Vistas/img/pacientes/", 
+                    "paciente_" . $_POST["id_paciente_editar"], 
+                    $_POST["fotoActual"]
+                );
             }
 
             $datos = [
@@ -103,30 +109,31 @@ class PacientesC {
                 "numero_documento" => trim($_POST['numero_documento_editar']),
                 "usuario" => trim($_POST['usuario_editar']),
                 "correo" => trim($_POST['correo_editar']),
-                "id_obra_social" => $id_obra_social,
-                "plan" => $plan,
-                "numero_afiliado" => $numero_afiliado
+                "telefono" => trim($_POST['telefono_editar']),
+                "direccion" => trim($_POST['direccion_editar']),
+                "foto" => $rutaFoto,
+                "id_obra_social" => !empty($_POST["id_obra_social_editar"]) ? $_POST["id_obra_social_editar"] : null,
+                "plan" => !empty($_POST["plan_editar"]) ? $_POST["plan_editar"] : null,
+                "numero_afiliado" => !empty($_POST["numero_afiliado_editar"]) ? $_POST["numero_afiliado_editar"] : null,
+                "clave" => !empty($_POST['clave_editar']) ? password_hash($_POST['clave_editar'], PASSWORD_DEFAULT) : null
             ];
             
-            $datos["clave"] = !empty(trim($_POST['clave_editar'])) ? password_hash(trim($_POST['clave_editar']), PASSWORD_DEFAULT) : null;
-            
             if (PacientesM::ActualizarPacienteM($datos)) {
-                AlertasHelper::redirigir("pacientes", "¡Paciente actualizado correctamente!", "success", "mensaje_pacientes");
-            } else {
-                AlertasHelper::redirigir("pacientes", "Error al actualizar. El DNI o usuario podría pertenecer a otro.", "danger", "mensaje_pacientes");
+                AlertasHelper::redirigir("pacientes", "¡Los datos del paciente han sido actualizados con exito!", "success", "mensaje_pacientes");
             }
         }
     }
 
     // =========================================================================
-    //  ACTUALIZAR PERFIL (POR EL PROPIO PACIENTE)
+    // ACTUALIZAR PERFIL (POR EL PROPIO PACIENTE)
     // =========================================================================
+
     public function ActualizarPerfilPacienteC() {
         if (isset($_POST["actualizarPerfilPaciente"])) {
             $id_paciente = $_POST["idPaciente"];
 
             if ($_SESSION['id'] != $id_paciente || $_SESSION['rol'] !== 'Paciente') {
-                AlertasHelper::redirigir("inicio", "Acción no permitida.", "danger", "mensaje_perfil");
+                AlertasHelper::redirigir("inicio", "Accion no permitida.", "danger", "mensaje_perfil");
                 return;
             }
 
@@ -170,8 +177,9 @@ class PacientesC {
     }
 
     // =========================================================================
-    //  HISTORIA CLÍNICA (PACIENTE)
+    // HISTORIA CLINICA (PACIENTE)
     // =========================================================================
+
     public function ActualizarInfoClinicaC() {
         if (isset($_POST['actualizar_info_clinica']) && $_SESSION['rol'] === 'Paciente') {
             
@@ -182,7 +190,7 @@ class PacientesC {
             $resultado2 = PacientesM::ActualizarCondicionesClinicasM($_SESSION['id'], $enfermedades, 'enfermedad');
             
             if ($resultado1 && $resultado2) {
-                AlertasHelper::redirigir("mi-historia-clinica", "¡Su información clínica ha sido actualizada!", "success", "mensaje_historia_clinica");
+                AlertasHelper::redirigir("mi-historia-clinica", "¡Su informacion clinica ha sido actualizada!", "success", "mensaje_historia_clinica");
             } else {
                 AlertasHelper::redirigir("mi-historia-clinica", "Error al guardar los cambios.", "danger", "mensaje_historia_clinica");
             }
@@ -190,11 +198,11 @@ class PacientesC {
     }
 
     // =========================================================================
-    //  MÉTODOS AJAX
+    // METODOS AJAX (RESPUESTAS JSON)
     // =========================================================================
     
     public function ObtenerPacienteAjaxC($id) {
-        if (!$id || $id <= 0) return ['success' => false, 'error' => 'ID inválido.'];
+        if (!$id || $id <= 0) return ['success' => false, 'error' => 'ID invalido.'];
         $res = PacientesM::ObtenerPacienteM($id);
         return ['success' => (bool)$res, 'datos' => $res];
     }
@@ -203,17 +211,17 @@ class PacientesC {
         if ($id > 0) {
             if (PacientesM::BorrarPacienteM($id)) {
                 
-                // Si la base de datos se borró, borramos la foto del disco duro
+                // Si la base de datos se borro, intentamos eliminar el archivo fisico
                 if (!empty($rutaFoto) && file_exists(__DIR__ . '/../' . $rutaFoto)) {
                     unlink(__DIR__ . '/../' . $rutaFoto);
                 }
                 
                 return ['success' => true];
             } else {
-                return ['success' => false, 'error' => 'No se pudo eliminar. Verifique que el paciente no tenga citas agendadas o pagos pendientes.'];
+                return ['success' => false, 'error' => 'No se pudo eliminar. Verifique que el paciente no tenga citas vinculadas.'];
             }
         }
-        return ['success' => false, 'error' => 'ID de paciente inválido.'];
+        return ['success' => false, 'error' => 'ID de paciente invalido.'];
     }
 
     public function VerificarUsuarioAjaxC($usuario) {
@@ -229,7 +237,7 @@ class PacientesC {
                 $planes = ObrasSocialesM::VerPlanesM($id_obra_social);
                 return ['success' => true, 'planes' => $planes];
             }
-            return ['success' => false, 'error' => 'Módulo de obras sociales no disponible.'];
+            return ['success' => false, 'error' => 'Modulo de obras sociales no disponible.'];
         }
         return ['success' => false, 'planes' => []];
     }
@@ -243,12 +251,22 @@ class PacientesC {
         return ['success' => false, 'error' => 'No se pudo guardar la sugerencia.'];
     }
 
-    public function ValidarCondicionClinicaDoctorAjaxC($id_paciente, $id_condicion, $id_doctor) {
-        if ($id_paciente > 0 && $id_condicion > 0) {
-            if (PacientesM::ValidarCondicionClinicaM($id_paciente, $id_condicion, $id_doctor)) {
+    public function ValidarCondicionClinicaDoctorAjaxC($id_relacion) {
+        $id_doctor = $_SESSION['id'] ?? 0;
+        if ($id_relacion > 0 && $id_doctor > 0 && $_SESSION['rol'] === 'Doctor') {
+            if (PacientesM::ValidarCondicionClinicaM($id_relacion, $id_doctor)) {
                 return ['success' => true];
             }
         }
-        return ['success' => false, 'error' => 'Datos inválidos para la validación.'];
+        return ['success' => false, 'error' => 'Datos invalidos para la validacion.'];
+    }
+
+    public function EliminarCondicionClinicaAjaxC($id_relacion) {
+        if ($id_relacion > 0 && ($_SESSION['rol'] === 'Doctor' || $_SESSION['rol'] === 'Administrador')) {
+            if (PacientesM::EliminarCondicionRelacionM($id_relacion)) {
+                return ['success' => true];
+            }
+        }
+        return ['success' => false, 'error' => 'No se pudo eliminar la condicion.'];
     }
 }

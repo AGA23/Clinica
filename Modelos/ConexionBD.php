@@ -24,7 +24,7 @@ class ConexionBD {
             ];
 
             $this->bd = new PDO($dsn, $usuario, $clave, $opciones);
-
+            $this->bd->exec("SET time_zone = '-03:00';");
         } catch (PDOException $e) {
             // Se registra el error real en el log del servidor, pero no se expone al usuario final
             error_log("Error crítico de conexión a la base de datos: " . $e->getMessage());

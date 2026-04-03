@@ -1,313 +1,343 @@
 <?php
-
-// 1. SEGURIDAD: Verificar rol permitido.
+// 1. SEGURIDAD Y CONTROL DE ACCESO
 if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Secretario", "Doctor", "Administrador"])) {
     header("Location: " . BASE_URL . "inicio");
     exit();
 }
 
-// 2. INSTANCIAR CONTROLADORES
-$pacientesControlador = new PacientesC();
+$rol_sesion = $_SESSION['rol'];
+$id_consultorio_sesion = $_SESSION['id_consultorio'] ?? null;
+
+// 2. INSTANCIAS DE CONTROLADORES
 $doctoresControlador = new DoctoresC();
-$tratamientosControlador = new TratamientosC(); // Asumiendo que existe o usa el M
-$citasControlador = new CitasC();
+$citasControlador    = new CitasC();
 
-// 3. CARGA DE DATOS PARA LOS FILTROS
-$pacientes_disponibles    = $pacientesControlador->ListarPacientesC();
-$tratamientos_disponibles = TratamientosM::ListarTratamientosM(); // Si TratamientosC no tiene ListarTratamientosC
-$doctores_disponibles     = ($_SESSION['rol'] !== 'Doctor') ? $doctoresControlador->ListarDoctoresC() : [];
-
-// 4. RECOGER FILTROS DEL FORMULARIO
+// 3. CAPTURA Y BLINDAJE DE FILTROS
 $filtros = [
-    'id_paciente'    => filter_input(INPUT_GET, 'id_paciente', FILTER_VALIDATE_INT),
-    'id_doctor'      => filter_input(INPUT_GET, 'id_doctor', FILTER_VALIDATE_INT),
-    'id_tratamiento' => filter_input(INPUT_GET, 'id_tratamiento', FILTER_VALIDATE_INT),
-    'fecha_desde'    => filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: '',
-    'fecha_hasta'    => filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: '',
-    'palabra_clave'  => trim(filter_input(INPUT_GET, 'palabra_clave', FILTER_SANITIZE_SPECIAL_CHARS) ?? '')
+    'id_tratamiento' => !empty($_POST['id_tratamiento']) ? (int)$_POST['id_tratamiento'] : null,
+    'fecha_desde'    => $_POST['fecha_desde'] ?? '',
+    'palabra_clave'  => trim($_POST['palabra_clave'] ?? '')
 ];
 
-// --- LÓGICA DE BÚSQUEDA ---
-$resultado_busqueda  = null;
-$busqueda_realizada  = false;
-$paciente_seleccionado = null;
-$historial_citas     = [];
-
-// Si el usuario es Doctor, la búsqueda se hace siempre.
-// Si es Admin/Secretario, solo si aplica algún filtro.
-if ($_SESSION['rol'] === 'Doctor' || !empty(array_filter($filtros))) {
-    $busqueda_realizada = true;
-    $resultado_busqueda = $citasControlador->VerHistorialClinicoC($filtros);
-    $paciente_seleccionado = $resultado_busqueda['paciente'] ?? null;
-    $historial_citas       = $resultado_busqueda['citas'] ?? [];
+// RESTRICCIÓN DE ROL: El doctor solo ve a sus propios pacientes.
+if ($rol_sesion === 'Doctor') {
+    $filtros['id_doctor'] = $_SESSION['id'];
+} else {
+    $filtros['id_doctor'] = !empty($_POST['id_doctor']) ? (int)$_POST['id_doctor'] : null;
 }
 
+// RESTRICCIÓN MULTI-SEDE: El secretario no puede elegir consultorio, se le asigna el suyo.
+if ($rol_sesion === 'Secretario') {
+    $filtros['id_consultorio'] = $id_consultorio_sesion;
+} else {
+    $filtros['id_consultorio'] = !empty($_POST['id_consultorio']) ? (int)$_POST['id_consultorio'] : null;
+}
+
+// 4. CARGA DE DATOS PARA SELECTORES (Filtrado según Rol)
+
+
+if (!empty($filtros['id_doctor'])) {
+    // Si hay un doctor seleccionado (o el usuario activo es Doctor), traemos solo sus tratamientos
+    $tratamientos_disponibles = TratamientosM::ListarTratamientosPorDoctorM($filtros['id_doctor']);
+} else {
+    // Si es Admin/Secretario y no seleccionó ningún doctor en particular, traemos todos
+    $tratamientos_disponibles = TratamientosM::ListarTratamientosM();
+}
+// ------------------------------------------------------
+
+$consultorios_disponibles = ($rol_sesion === 'Administrador') ? ConsultoriosM::ListarTodosLosConsultoriosM() : [];
+
+// Listamos doctores solo si NO es doctor (Admin o Secretario)
+$doctores_disponibles = [];
+if ($rol_sesion === 'Secretario') {
+    $doctores_disponibles = DoctoresM::ListarDoctoresPorConsultorioM($id_consultorio_sesion);
+} else if ($rol_sesion === 'Administrador') {
+    $doctores_disponibles = $doctoresControlador->ListarDoctoresC();
+}
+
+// 5. PROCESAMIENTO DE BÚSQUEDA
+$buscar = isset($_POST['btnBuscarHistorial']);
+$paciente_seleccionado = null;
+$historial_citas = [];
+
+if ($buscar) {
+    // Se pasa el rol y el ID de usuario para que el modelo aplique restricciones internas
+    $resultado_busqueda = $citasControlador->VerHistorialClinicoC($filtros);
+    if ($resultado_busqueda) {
+        $paciente_seleccionado = $resultado_busqueda['paciente'] ?? null;
+        $historial_citas       = $resultado_busqueda['citas'] ?? [];
+    }
+}
 ?>
 
+<style>
+    .cita-item {
+        border: 1px solid #e1e1e1;
+        border-left: 6px solid #d2d6de;
+        background: #fff;
+        margin-bottom: 12px;
+        border-radius: 4px;
+        transition: all 0.2s ease;
+    }
+    .cita-item:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+
+    /* COLORES ESTANDARIZADOS POR ESTADO */
+    .border-finalizada, .border-completada { border-left-color: #00a65a !important; } /* Verde */
+    .border-ausente { border-left-color: #0073b7 !important; }   /* Azul */
+    .border-pendiente { border-left-color: #f39c12 !important; } /* Amarillo */
+    .border-cancelada { border-left-color: #f56954 !important; }  /* Rojo */
+    
+    .cita-header { display: block; padding: 12px 15px; color: #333; text-decoration: none !important; cursor: pointer; }
+    .cita-body-content { border-top: 1px solid #f4f4f4; padding: 15px; background: #fafafa; }
+    
+    .status-badge {
+        font-size: 10px;
+        font-weight: bold;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: 12px;
+        border: 1px solid;
+    }
+    .badge-finalizada, .badge-completada { border-color: #00a65a; color: #00a65a; }
+    .badge-ausente { border-color: #0073b7; color: #0073b7; }
+    .badge-pendiente { border-color: #f39c12; color: #f39c12; }
+    .badge-cancelada { border-color: #f56954; color: #f56954; }
+
+    .table-receta-historial { font-size: 12px; margin-top: 10px; background: #fff; width: 100%; }
+</style>
+
 <section class="content-header">
-    <h1>Búsqueda de Historial Clínico</h1>
-    <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Historial Clínico</li>
-    </ol>
+    <h1>Historial Clínico <small><?= htmlspecialchars($rol_sesion) ?></small></h1>
 </section>
 
 <section class="content container-fluid">
-    
+
+    <?php if (isset($_SESSION['mensaje_pacientes'])): ?>
+        <div class="alert alert-<?= $_SESSION['tipo_mensaje_pacientes'] ?> alert-dismissible shadow-sm">
+            <button type="button" class="close" data-dismiss="alert">×</button>
+            <i class="icon fa fa-info"></i> <?= $_SESSION['mensaje_pacientes'] ?>
+        </div>
+        <?php unset($_SESSION['mensaje_pacientes'], $_SESSION['tipo_mensaje_pacientes']); ?>
+    <?php endif; ?>
+
     <div class="box box-primary shadow-sm">
         <div class="box-header with-border">
-            <h3 class="box-title"><i class="fa fa-search"></i> Filtros de Búsqueda Avanzada</h3>
+            <h3 class="box-title"><i class="fa fa-filter text-blue"></i> Filtros de Búsqueda</h3>
         </div>
-        <div class="box-body">
-            <form method="get" action="<?= BASE_URL ?>index.php" class="form-horizontal">
-                <input type="hidden" name="url" value="historial-d">
+        <div class="box-body bg-gray-light">
+            <form method="post">
                 <div class="row">
-                    <div class="col-md-4">
-                        <div class="form-group" style="padding: 0 10px;">
-                            <label>Paciente:</label>
-                            <select name="id_paciente" class="form-control select2">
-                                <option value="">Todos los Pacientes</option>
-                                <?php foreach ($pacientes_disponibles as $p): ?>
-                                    <option value="<?= $p['id'] ?>" <?= ($filtros['id_paciente'] == $p['id']) ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($p['apellido'] . ', ' . $p['nombre']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                    <div class="col-md-12" style="margin-bottom: 15px;">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-addon bg-blue"><i class="fa fa-search"></i></span>
+                            <input type="text" name="palabra_clave" class="form-control" 
+                                   placeholder="DNI o Nombre completo del paciente (Opcional si usas los filtros de abajo)..." 
+                                   value="<?= htmlspecialchars($filtros['palabra_clave']) ?>">
+                            <span class="input-group-btn">
+                                <button type="submit" name="btnBuscarHistorial" class="btn btn-primary btn-flat">CONSULTAR</button>
+                            </span>
                         </div>
                     </div>
 
-                    <?php if ($_SESSION['rol'] !== 'Doctor'): ?>
-                        <div class="col-md-4">
-                            <div class="form-group" style="padding: 0 10px;">
-                                <label>Doctor:</label>
-                                <select name="id_doctor" class="form-control">
-                                    <option value="">Todos los Doctores</option>
-                                    <?php foreach ($doctores_disponibles as $d): ?>
-                                        <option value="<?= $d['id'] ?>" <?= ($filtros['id_doctor'] == $d['id']) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($d['apellido'] . ', ' . $d['nombre']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
+                    <?php if ($rol_sesion !== 'Doctor'): ?>
+                        <div class="col-md-3">
+                            <label>Médico:</label>
+                            <select name="id_doctor" class="form-control select2">
+                                <option value="">Todos los profesionales</option>
+                                <?php foreach ($doctores_disponibles as $d): ?>
+                                    <option value="<?= $d['id'] ?>" <?= ($filtros['id_doctor'] == $d['id']) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($d['apellido'] . ', ' . $d['nombre']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     <?php endif; ?>
 
-                    <div class="col-md-4">
-                        <div class="form-group" style="padding: 0 10px;">
-                            <label>Tratamiento:</label>
-                            <select name="id_tratamiento" class="form-control">
-                                <option value="">Todos los Tratamientos</option>
-                                <?php foreach ($tratamientos_disponibles as $t): ?>
-                                    <option value="<?= $t['id'] ?>" <?= ($filtros['id_tratamiento'] == $t['id']) ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($t['nombre']) ?>
+                    <?php if ($rol_sesion === 'Administrador'): ?>
+                        <div class="col-md-3">
+                            <label>Sede:</label>
+                            <select name="id_consultorio" class="form-control select2">
+                                <option value="">Todas las Sedes</option>
+                                <?php foreach ($consultorios_disponibles as $c): ?>
+                                    <option value="<?= $c['id'] ?>" <?= ($filtros['id_consultorio'] == $c['id']) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($c['nombre']) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                    <?php endif; ?>
+
+                    <div class="col-md-3">
+                        <label>Tratamiento / Motivo:</label>
+                        <select name="id_tratamiento" class="form-control select2">
+                            <option value="">Cualquier tipo</option>
+                            <?php foreach ($tratamientos_disponibles as $t): ?>
+                                <option value="<?= $t['id'] ?>" <?= ($filtros['id_tratamiento'] == $t['id']) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($t['nombre']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
 
                     <div class="col-md-3">
-                        <div class="form-group" style="padding: 0 10px;">
-                            <label>Desde Fecha:</label>
-                            <input type="date" name="fecha_desde" class="form-control" value="<?= htmlspecialchars($filtros['fecha_desde']) ?>">
-                        </div>
+                        <label>Desde Fecha:</label>
+                        <input type="date" name="fecha_desde" class="form-control" value="<?= htmlspecialchars($filtros['fecha_desde']) ?>">
                     </div>
-                    
-                    <div class="col-md-3">
-                        <div class="form-group" style="padding: 0 10px;">
-                            <label>Hasta Fecha:</label>
-                            <input type="date" name="fecha_hasta" class="form-control" value="<?= htmlspecialchars($filtros['fecha_hasta']) ?>">
-                        </div>
-                    </div>
-                    
-                    <div class="col-md-6">
-                        <div class="form-group" style="padding: 0 10px;">
-                            <label>Buscar en Motivo/Diagnóstico:</label>
-                            <input type="text" name="palabra_clave" class="form-control" placeholder="Ej: Migraña, control, fractura..." value="<?= htmlspecialchars($filtros['palabra_clave']) ?>">
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="box-footer text-right" style="padding-top: 15px;">
-                    <a href="<?= BASE_URL ?>index.php?url=historial-d" class="btn btn-default btn-flat">Limpiar Búsqueda</a>
-                    <button type="submit" class="btn btn-primary btn-flat">Buscar en Historial</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <?php if ($paciente_seleccionado): ?>
-        <div class="box box-success shadow-sm">
-            <div class="box-header with-border">
-                <h3 class="box-title"><i class="fa fa-user"></i> Resumen del Paciente</h3>
-            </div>
-            <div class="box-body">
-                <div class="row">
-                    <div class="col-md-3 text-center">
-                        <?php 
-                        $rutaFoto = 'Vistas/img/pacientes/default.png'; 
-                        if (!empty($paciente_seleccionado['foto']) && file_exists($paciente_seleccionado['foto'])) {
-                            $rutaFoto = $paciente_seleccionado['foto'];
-                        }
-                        ?>
-                        <img src="<?= BASE_URL . htmlspecialchars($rutaFoto) ?>" 
-                             alt="Foto de <?= htmlspecialchars($paciente_seleccionado['nombre']) ?>" 
-                             class="img-thumbnail" style="max-width:180px; border-radius:10px; margin-bottom: 15px;">
-                    </div>
+    <?php if (!$buscar): ?>
+        <div class="alert alert-info text-center shadow-sm" style="margin-top: 20px; border: 2px dashed #3c8dbc; background: transparent !important; color: #3c8dbc !important; padding: 40px;">
+            <h3><i class="fa fa-mouse-pointer"></i> Ingrese un paciente o seleccione un filtro para buscar.</h3>
+        </div>
 
-                    <div class="col-md-9">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <h4 style="margin-top: 0;"><strong><?= htmlspecialchars($paciente_seleccionado['nombre'] . ' ' . $paciente_seleccionado['apellido']) ?></strong></h4>
-                                <p class="text-muted">
-                                    <strong>Documento:</strong> 
-                                    <?= htmlspecialchars($paciente_seleccionado['tipo_documento'] . ' ' . $paciente_seleccionado['numero_documento']) ?>
-                                </p>
-                            </div>
-                            <div class="col-md-6">
-                                <strong><i class="fa fa-warning text-red"></i> Alergias:</strong><br>
-                                <?php if(empty($paciente_seleccionado['alergias'])): ?>
-                                    <span class="text-muted">Ninguna registrada</span>
-                                <?php else: ?>
-                                    <?php foreach($paciente_seleccionado['alergias'] as $item): ?>
-                                        <span class="label label-danger" style="margin-right: 5px; display: inline-block; margin-bottom: 5px;"><?= htmlspecialchars($item['nombre']) ?></span>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </div>
+    <?php else: ?>
+
+        <?php if ($paciente_seleccionado): ?>
+            <div class="box box-widget widget-user-2 shadow-sm">
+                <div class="widget-user-header bg-green-active">
+                    <div class="widget-user-image">
+                        <?php 
+                            $fotoPath = (!empty($paciente_seleccionado['foto']) && file_exists($paciente_seleccionado['foto'])) 
+                                        ? BASE_URL . $paciente_seleccionado['foto'] 
+                                        : BASE_URL . 'Vistas/img/pacientes/default.png'; 
+                        ?>
+                        <img class="img-circle" src="<?= $fotoPath ?>" alt="Paciente" style="width:70px; height:70px; object-fit: cover; background: #fff; border: 2px solid #fff;">
+                    </div>
+                    <h3 class="widget-user-username"><?= htmlspecialchars($paciente_seleccionado['apellido'] . ', ' . $paciente_seleccionado['nombre']) ?></h3>
+                    <h5 class="widget-user-desc">DNI: <?= htmlspecialchars($paciente_seleccionado['numero_documento']) ?></h5>
+                </div>
+                <div class="box-footer no-padding">
+                    <div class="row" style="padding: 15px;">
+                        <div class="col-md-7">
+                            <strong><i class="fa fa-warning text-red"></i> Alergias:</strong> 
+                            <?= empty($paciente_seleccionado['alergias']) ? 'Sin registros' : implode(', ', array_column($paciente_seleccionado['alergias'], 'nombre')) ?>
+                            <br>
+                            <strong><i class="fa fa-heartbeat text-blue"></i> Enfermedades:</strong>
+                            <?= empty($paciente_seleccionado['enfermedades']) ? 'Sin registros' : implode(', ', array_column($paciente_seleccionado['enfermedades'], 'nombre')) ?>
                         </div>
-                        
-                        <div class="row" style="margin-top:15px;">
-                            <div class="col-md-12">
-                                <strong><i class="fa fa-medkit text-blue"></i> Enfermedades Preexistentes:</strong><br>
-                                <?php if(empty($paciente_seleccionado['enfermedades'])): ?>
-                                    <span class="text-muted">Ninguna registrada</span>
-                                <?php else: ?>
-                                    <?php foreach($paciente_seleccionado['enfermedades'] as $item): ?>
-                                        <span class="label label-warning" style="margin-right: 5px; display: inline-block; margin-bottom: 5px;"><?= htmlspecialchars($item['nombre']) ?></span>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </div>
+                        <div class="col-md-5 text-right">
+                            <?php if ($rol_sesion === 'Administrador' || $rol_sesion === 'Secretario'): ?>
+                                <a href="<?= BASE_URL ?>index.php?url=editar-paciente&id=<?= $paciente_seleccionado['id'] ?>" class="btn btn-default btn-sm btn-flat">
+                                    <i class="fa fa-edit text-blue"></i> Editar Perfil
+                                </a>
+                            <?php endif; ?>
+                            
+                            <?php 
+                                $idFinal = $paciente_seleccionado['id'] ?? $paciente_seleccionado['id_paciente'] ?? null;
+                            ?>
+                            <?php if($idFinal): ?>
+                                <a href="<?= BASE_URL ?>index.php?url=paciente&id=<?= $idFinal ?>" class="btn btn-success btn-sm btn-flat">
+                                    <i class="fa fa-file-text-o"></i> FICHA COMPLETA
+                                </a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    <?php endif; ?>
+        <?php endif; ?>
 
-    <?php if ($busqueda_realizada): ?>
-        <div class="box box-solid shadow-sm">
-            <div class="box-header with-border">
-                <h3 class="box-title">Resultados de la Búsqueda</h3>
-            </div>
+        <div class="box box-solid">
+            <div class="box-header with-border"><h3 class="box-title">Historial de Consultas</h3></div>
             <div class="box-body">
                 <?php if (empty($historial_citas)): ?>
-                    <div class="alert alert-warning text-center shadow-sm">
-                        <h4><i class="fa fa-exclamation-triangle"></i> No se encontraron registros que coincidan con su búsqueda.</h4>
-                        <?php if ($_SESSION['rol'] === 'Doctor'): ?>
-                            <p>Recuerde que solo se muestra el historial de sus propios pacientes.</p>
-                        <?php endif; ?>
-                    </div>
+                    <div class="alert alert-warning text-center">No se encontraron registros clínicos para los filtros seleccionados.</div>
                 <?php else: ?>
-                    <div class="panel-group" id="historial-acordeon" role="tablist" aria-multiselectable="true">
-                        <?php foreach ($historial_citas as $cita): ?>
-                            <div class="panel panel-default shadow-sm">
-                                <div class="panel-heading" role="tab" id="heading<?= $cita['id'] ?>">
-                                    <h4 class="panel-title">
-                                        <a data-toggle="collapse" data-parent="#historial-acordeon" href="#collapse<?= $cita['id'] ?>" class="collapsed" style="display: block; width: 100%; text-decoration: none;">
-                                            <strong>Fecha: <?= date("d/m/Y H:i", strtotime($cita["inicio"])) ?></strong>
-                                            <small class="text-muted">- Paciente: <?= htmlspecialchars($cita['nombre_paciente'] . ' ' . $cita['apellido_paciente']) ?></small>
-                                            <span class="pull-right">
-                                                <?= CitasHelper::mostrarEstadoHistorial($cita['estado']) ?>
-                                                <i class="fa fa-chevron-down pull-right" style="margin-left: 10px; color: #777;"></i>
-                                            </span>
-                                        </a>
-                                    </h4>
+                    <div class="panel-group" id="hist-acc">
+                        <?php foreach ($historial_citas as $cita): 
+                            $st = strtolower($cita['estado']);
+                            $banderaClass = "border-" . $st;
+                            $badgeClass = "badge-" . $st;
+                            
+                            // Decodificamos la receta JSON
+                            $receta = !empty($cita['receta_json']) ? json_decode($cita['receta_json'], true) : [];
+                        ?>
+                        <div class="cita-item <?= $banderaClass ?>">
+                            <a class="cita-header" data-toggle="collapse" data-parent="#hist-acc" href="#c-<?= $cita['id'] ?>">
+                                <div class="row">
+                                    <div class="col-xs-3 col-sm-2"><strong><i class="fa fa-calendar"></i> <?= date("d/m/Y H:i", strtotime($cita['inicio'])) ?></strong></div>
+                                    <div class="col-xs-6 col-sm-7">
+                                        <span class="text-primary" style="font-weight:600; font-size: 15px;">
+                                            <?= htmlspecialchars($cita['motivo']) ?>
+                                        </span>
+                                        <br>
+                                        <small class="text-muted"><i class="fa fa-user"></i> Paciente: <strong><?= htmlspecialchars($cita['nyaP'] ?? 'Desconocido') ?></strong></small>
+                                    </div>
+                                    <div class="col-xs-3 col-sm-3 text-right">
+                                        <span class="status-badge <?= $badgeClass ?>"><?= $cita['estado'] ?></span>
+                                        <i class="fa fa-chevron-down text-muted" style="margin-left: 10px;"></i>
+                                    </div>
                                 </div>
-                                <div id="collapse<?= $cita['id'] ?>" class="panel-collapse collapse" role="tabpanel" aria-labelledby="heading<?= $cita['id'] ?>">
-                                    <div class="panel-body">
-                                        <dl class="dl-horizontal">
-                                            <dt>Atendido por:</dt><dd><?= htmlspecialchars($cita['doctor_atendio']) ?></dd>
-                                            <dt>Consultorio:</dt><dd><?= htmlspecialchars($cita['nombre_consultorio'] ?? 'N/A') ?></dd>
-                                            <dt>Motivo:</dt><dd><?= htmlspecialchars($cita['motivo'] ?? 'N/A') ?></dd>
-                                            <dt>Diagnóstico/Obs:</dt><dd><?= !empty($cita['observaciones']) ? nl2br(htmlspecialchars($cita['observaciones'])) : 'Sin observaciones' ?></dd>
-                                        </dl>
+                            </a>
+                            <div id="c-<?= $cita['id'] ?>" class="panel-collapse collapse">
+                                <div class="cita-body-content">
+                                    <div class="row">
+                                        <div class="col-md-7">
+                                            <strong>Diagnóstico / Evolución:</strong>
+                                            <p class="well well-sm bg-white" style="margin-top:5px;"><?= !empty($cita['observaciones']) ? nl2br(htmlspecialchars($cita['observaciones'])) : '<em>Sin notas registradas.</em>' ?></p>
+                                            
+                                            <?php if(!empty($cita['tratamientos_aplicados'])): ?>
+                                                <strong>Procedimientos:</strong><br>
+                                                <?php foreach(explode(',', $cita['tratamientos_aplicados']) as $t) echo "<span class='label label-primary' style='margin-right:3px;'>".trim($t)."</span>"; ?>
+                                                <br><br>
+                                            <?php endif; ?>
 
-                                        <?php if (!empty($cita['receta_uuid']) || !empty($cita['certificado_uuid'])): ?>
-                                            <div class="text-right" style="margin-bottom: 15px;">
-                                                <div class="btn-group">
-                                                    <?php if (!empty($cita['receta_uuid'])): ?>
-                                                        <a href="<?= BASE_URL ?>generar_documento.php?tipo=receta&uuid=<?= $cita['receta_uuid'] ?>" target="_blank" class="btn btn-sm btn-danger btn-flat">
-                                                            <i class="fa fa-file-pdf-o"></i> Ver Receta
-                                                        </a>
-                                                    <?php endif; ?>
-                                                    <?php if (!empty($cita['certificado_uuid'])): ?>
-                                                        <a href="<?= BASE_URL ?>generar_documento.php?tipo=certificado&uuid=<?= $cita['certificado_uuid'] ?>" target="_blank" class="btn btn-sm btn-warning btn-flat">
-                                                            <i class="fa fa-file-pdf-o"></i> Ver Certificado
-                                                        </a>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </div>
-                                        <?php endif; ?>
-                                        <hr>
-
-                                        <?php if (!empty($cita['tratamientos_aplicados'])): ?>
-                                            <h4><i class="fa fa-medkit"></i> Tratamientos Aplicados</h4>
-                                            <p>
-                                                <?php 
-                                                $tratamientos_array = explode(',', $cita['tratamientos_aplicados']);
-                                                foreach($tratamientos_array as $trat) {
-                                                    echo '<span class="label label-primary" style="margin-right: 5px; font-size: 13px;">' . htmlspecialchars(trim($trat)) . '</span>';
-                                                }
-                                                ?>
-                                            </p>
-                                            <hr>
-                                        <?php endif; ?>
-
-                                        <?php if (!empty($cita['medicamentos_recetados']) && is_array($cita['medicamentos_recetados'])): ?>
-                                            <h4><i class="fa fa-flask"></i> Medicamentos Recetados (Fármacos)</h4>
-                                            <div class="table-responsive">
-                                                <table class="table table-condensed table-bordered">
-                                                    <thead class="bg-gray">
-                                                        <tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Instrucciones</th></tr>
+                                            <?php if(!empty($receta)): ?>
+                                                <strong><i class="fa fa-medkit text-red"></i> Medicamentos Recetados:</strong>
+                                                <table class="table table-bordered table-condensed table-receta-historial">
+                                                    <thead>
+                                                        <tr class="bg-gray">
+                                                            <th>Fármaco / Presentación</th>
+                                                            <th>Dosis</th>
+                                                            <th>Frecuencia</th>
+                                                        </tr>
                                                     </thead>
                                                     <tbody>
-                                                        <?php foreach ($cita['medicamentos_recetados'] as $med): ?>
+                                                        <?php foreach($receta as $med): ?>
                                                             <tr>
-                                                                <td><strong><?= htmlspecialchars($med['nombre_medicamento'] ?? 'N/A') ?></strong></td>
-                                                                <td><?= htmlspecialchars($med['dosis'] ?? '-') ?></td>
-                                                                <td><?= htmlspecialchars($med['frecuencia'] ?? '-') ?></td>
-                                                                <td><?= htmlspecialchars($med['instrucciones'] ?? '-') ?></td>
+                                                                <td><?= htmlspecialchars($med['nombre_completo']) ?></td>
+                                                                <td><?= htmlspecialchars($med['dosis']) ?></td>
+                                                                <td><?= htmlspecialchars($med['frecuencia']) ?></td>
                                                             </tr>
                                                         <?php endforeach; ?>
                                                     </tbody>
                                                 </table>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="col-md-4 col-md-offset-1" style="border-left: 1px solid #eee;">
+                                            <strong>Atendido por:</strong> <?= htmlspecialchars($cita['doctor_atendio']) ?><br>
+                                            <strong>Sede:</strong> <?= htmlspecialchars($cita['nombre_consultorio'] ?? 'N/A') ?>
+                                            <div class="btn-group-vertical btn-block" style="margin-top:15px;">
+                                                <?php if($cita['receta_uuid']): ?>
+                                                    <a href="<?= BASE_URL ?>generar_documento.php?tipo=receta&uuid=<?= $cita['receta_uuid'] ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-red"></i> Ver Receta PDF</a>
+                                                <?php endif; ?>
+                                                <?php if($cita['certificado_uuid']): ?>
+                                                    <a href="<?= BASE_URL ?>generar_documento.php?tipo=certificado&uuid=<?= $cita['certificado_uuid'] ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-orange"></i> Ver Certificado PDF</a>
+                                                <?php endif; ?>
                                             </div>
-                                        <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
+                        </div>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
             </div>
         </div>
-    <?php elseif($_SESSION['rol'] !== 'Doctor'): ?>
-        <div class="alert alert-info text-center shadow-sm" style="margin-top: 20px;">
-            <h4><i class="fa fa-arrow-up"></i> Utilice los filtros para iniciar una búsqueda en el historial clínico.</h4>
-        </div>
     <?php endif; ?>
+
 </section>
 
 <?php ob_start(); ?>
 <script>
 $(document).ready(function() {
-    $('.select2').select2({
-        width: '100%'
-    });
+    $('.select2').select2({ width: '100%', language: "es" });
 });
 </script>
 <?php 
 global $scriptDinamico; 
-if (!isset($scriptDinamico)) { $scriptDinamico = ''; }
 $scriptDinamico .= ob_get_clean(); 
 ?>

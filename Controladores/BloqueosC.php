@@ -3,6 +3,83 @@
 
 class BloqueosC {
 
+
+    // =========================================================================
+    //  FUNCIONES DE ADMIN
+    // =========================================================================
+public function EliminarBloqueoC() {
+        if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Doctor', 'Administrador'])) {
+            return ['success' => false, 'error' => 'Permiso denegado.'];
+        }
+
+        // El JS envía 'id_bloqueo', nos aseguramos de capturarlo
+        $id_recibido = $_POST['id_bloqueo'] ?? 0;
+        
+        // Extraemos solo los números (elimina la "B" o cualquier texto)
+        $id_bloqueo = preg_replace('/[^0-9]/', '', $id_recibido);
+        
+        if (empty($id_bloqueo) || $id_bloqueo <= 0) {
+            return ['success' => false, 'error' => 'ID de bloqueo no válido: ' . $id_recibido];
+        }
+
+        // Llamamos al modelo con la regla de los 10 minutos que ya programamos
+        $resultado = BloqueosM::EliminarBloqueoM($id_bloqueo, $_SESSION['id'], $_SESSION['rol']);
+
+        if ($resultado === true) {
+            return ['success' => true, 'message' => 'El bloqueo ha sido eliminado.'];
+        } else {
+            // Aquí devolverá el error de los 10 minutos si corresponde
+            return ['success' => false, 'error' => $resultado]; 
+        }
+    }
+
+// =========================================================================
+    //  CREAR BLOQUEO (Desde el Calendario Maestro)
+    // =========================================================================
+    public function CrearBloqueoMaestroC() {
+        if (isset($_POST['guardar_bloqueo_doctor'])) {
+            
+            if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Doctor', 'Administrador'])) {
+                $_SESSION['mensaje_calendario'] = "No tienes permisos para bloquear horarios.";
+                $_SESSION['tipo_mensaje_calendario'] = "danger";
+                echo '<script>window.location = "calendario";</script>';
+                exit();
+            }
+
+            $id_doctor = filter_var($_POST['id_doctor'], FILTER_SANITIZE_NUMBER_INT);
+            $id_consultorio = filter_var($_POST['id_consultorio'], FILTER_SANITIZE_NUMBER_INT);
+            $motivo = trim(filter_var($_POST['motivo_bloqueo'], FILTER_SANITIZE_STRING));
+
+            // Convertir el formato datetime-local (2026-03-24T10:30) a formato MySQL (2026-03-24 10:30:00)
+            $inicio = str_replace('T', ' ', $_POST['inicio_bloqueo']) . ':00';
+            $fin = str_replace('T', ' ', $_POST['fin_bloqueo']) . ':00';
+
+            $datos = [
+                'id_doctor' => $id_doctor,
+                'id_consultorio' => $id_consultorio,
+                'inicio' => $inicio,
+                'fin' => $fin,
+                'motivo' => $motivo,
+                'creado_por' => $_SESSION['id']
+            ];
+
+            // Llamamos a tu modelo impecable
+            $resultado = BloqueosM::CrearBloqueoM($datos);
+
+            if ($resultado === true) {
+                $_SESSION['mensaje_calendario'] = "El horario ha sido bloqueado correctamente.";
+                $_SESSION['tipo_mensaje_calendario'] = "success";
+            } else {
+                $_SESSION['mensaje_calendario'] = $resultado; // Muestra el error de tu modelo (ej. solapamiento)
+                $_SESSION['tipo_mensaje_calendario'] = "danger";
+            }
+            
+            echo '<script>window.location = "calendario";</script>';
+            exit();
+        }
+    }
+
+
     // =========================================================================
     //  OBTENER BLOQUEOS Y FORMATO PARA JS
     // =========================================================================
@@ -80,29 +157,5 @@ class BloqueosC {
     // =========================================================================
     //  MÉTODOS AJAX (Respuestas JSON puras)
     // =========================================================================
-   public function EliminarBloqueoC() {
-        
-        if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Doctor', 'Administrador'])) {
-            return ['success' => false, 'error' => 'Permiso denegado.'];
-        }
-
-        $id_bloqueo = $_POST['id_cita'] ?? $_POST['id_bloqueo'] ?? 0; 
-        
-        if (empty($id_bloqueo)) {
-            return ['success' => false, 'error' => 'No se recibió el ID del bloqueo.'];
-        }
-
-        // Limpiamos el ID por si viene con el formato del calendario
-        $id_bloqueo = str_replace('bloqueo-', '', $id_bloqueo);
-        
-        // Llamamos al modelo
-        $resultado = BloqueosM::EliminarBloqueoM($id_bloqueo, $_SESSION['id'], $_SESSION['rol']);
-
-        // Devolvemos el Array (citasA.php se encargará de convertirlo a JSON)
-        if ($resultado === true) {
-            return ['success' => true, 'message' => 'Bloqueo eliminado.'];
-        } else {
-            return ['success' => false, 'error' => $resultado]; 
-        }
-    }
+  
 }

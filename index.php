@@ -15,6 +15,9 @@ if (file_exists(__DIR__ . '/vendor/autoload.php')) {
     die("Error de Arquitectura: No se encontró 'vendor/autoload.php'. Ejecute 'composer install' en el contenedor.");
 }
 
+// CONFIGURACIÓN REGIONAL
+date_default_timezone_set('America/Argentina/Buenos_Aires');
+
 /**
  * 2. CARGA DE VARIABLES DE ENTORNO (.env)
  * Ahora que el autoloader está listo, podemos inicializar Dotenv.

@@ -1,7 +1,7 @@
 <section class="content-header">
     <h1>Portal del Paciente</h1>
     <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
+        <li><a href="<?= BASE_URL ?>inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
         <li class="active">Portal</li>
     </ol>
 </section>
@@ -24,7 +24,12 @@
                             <div class="box box-widget widget-user-2" style="margin-bottom: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; overflow: hidden;">
                                 <div class="widget-user-header bg-green" style="padding: 20px;">
                                     <div class="widget-user-image">
-                                        <img class="img-circle" src="<?= !empty($cita['foto_doctor']) ? BASE_URL . $cita['foto_doctor'] : BASE_URL . 'Vistas/img/user-default.png' ?>" alt="Doctor" style="border: 3px solid #fff; width: 65px; height: 65px; object-fit: cover;">
+                                        <?php 
+                                            $fotoDoctor = !empty($cita['foto_doctor']) && file_exists($cita['foto_doctor']) 
+                                                          ? BASE_URL . $cita['foto_doctor'] 
+                                                          : BASE_URL . 'Vistas/img/user-default.png';
+                                        ?>
+                                        <img class="img-circle" src="<?= $fotoDoctor ?>" alt="Doctor" style="border: 3px solid #fff; width: 65px; height: 65px; object-fit: cover;">
                                     </div>
                                     <h3 class="widget-user-username" style="font-weight: 700; font-size: 22px; margin-left: 75px;">
                                         Dr(a). <?= htmlspecialchars($cita['nombre_doctor']) ?>
@@ -45,15 +50,15 @@
                                 </div>
                                 <div class="box-footer no-padding">
                                     <ul class="nav nav-stacked">
-                                        <li><a style="padding: 12px 15px;"><strong>Fecha y Hora:</strong> <span class="pull-right badge bg-blue" style="font-size: 1.2em; padding: 6px 12px;"><?= date("d/m/Y H:i", strtotime($cita['inicio'])) ?> hs</span></a></li>
-                                        <li><a style="padding: 12px 15px;"><strong>Motivo:</strong> <span class="pull-right text-muted" style="font-size: 14px;"><?= htmlspecialchars($cita['motivo']) ?></span></a></li>
+                                        <li><a style="padding: 12px 15px; cursor:default;"><strong>Fecha y Hora:</strong> <span class="pull-right badge bg-blue" style="font-size: 1.2em; padding: 6px 12px;"><?= date("d/m/Y H:i", strtotime($cita['inicio'])) ?> hs</span></a></li>
+                                        <li><a style="padding: 12px 15px; cursor:default;"><strong>Motivo:</strong> <span class="pull-right text-muted" style="font-size: 14px;"><?= htmlspecialchars($cita['motivo']) ?></span></a></li>
                                     </ul>
                                 </div>
                             </div>
                         <?php endforeach; ?>
 
                         <div class="text-center" style="margin-top: 20px; padding: 10px;">
-                            <a href="citas" class="btn btn-default btn-block btn-lg shadow-sm" style="border: 2px dashed #bbb; font-weight: 600; color: #666;">
+                            <a href="<?= BASE_URL ?>citas" class="btn btn-default btn-block btn-lg shadow-sm" style="border: 2px dashed #bbb; font-weight: 600; color: #666;">
                                 <i class="fa fa-list-ul"></i> Ver historial completo de citas
                             </a>
                         </div>

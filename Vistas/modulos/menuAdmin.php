@@ -10,7 +10,7 @@
             <?= MenuHelper::header('Administración General') ?>
             <?= MenuHelper::item('inicio', 'Inicio', 'fa-home', BASE_URL . 'index.php?url=inicio') ?>
             <?= MenuHelper::item('obras-sociales', 'Obras Sociales', 'fa-medkit', 'obras-sociales') ?>
-            <?= MenuHelper::item('calendario-admin', 'Calendario Global', 'fa-calendar-plus-o', BASE_URL . 'index.php?url=calendario-admin') ?>
+            <?= MenuHelper::item('calendario', 'Calendario Global', 'fa-calendar-plus-o', BASE_URL . 'index.php?url=calendario') ?>
             <?= MenuHelper::item('historial-d', 'Historial Clínico', 'fa-book', BASE_URL . 'index.php?url=historial-d') ?>
 
             <?php 

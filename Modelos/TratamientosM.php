@@ -182,4 +182,23 @@ class TratamientosM {
             return false;
         }
     }
+
+   static public function ListarTratamientosPorDoctorM($id_doctor) {
+    try {
+        // Relacionamos tratamientos con la tabla doctor_tratamiento que me pasaste
+        $sql = "SELECT t.id, t.nombre 
+                FROM tratamientos t
+                INNER JOIN doctor_tratamiento dt ON t.id = dt.id_tratamiento
+                WHERE dt.id_doctor = :id_doctor 
+                ORDER BY t.nombre ASC";
+                
+        $stmt = ConexionBD::getInstancia()->prepare($sql);
+        $stmt->bindParam(":id_doctor", $id_doctor, PDO::PARAM_INT);
+        $stmt->execute();
+        
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return [];
+    }
+}
 }

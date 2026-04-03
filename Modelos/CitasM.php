@@ -580,101 +580,244 @@ class CitasM {
         }
     }
 
-    public function BuscarEnHistorialM($filtros = [], $rol = null, $id_usuario = null, $id_consultorio_sesion = null) {
-        try {
-            $params = [];
-            $resultado_final = ['paciente' => null, 'citas' => []];
+   
+public function BuscarEnHistorialM($filtros = [], $rol = null, $id_usuario = null, $id_consultorio = null)
+{
+    $resultado = [
+        'paciente' => null,
+        'citas' => []
+    ];
 
-            if (!empty($filtros['id_paciente'])) {
-                $paciente_data = PacientesM::ObtenerPacienteM($filtros['id_paciente']);
-                if ($paciente_data) {
-                    $paciente_data['alergias'] = PacientesM::ObtenerCondicionesClinicasM($filtros['id_paciente'], 'alergia');
-                    $paciente_data['enfermedades'] = PacientesM::ObtenerCondicionesClinicasM($filtros['id_paciente'], 'enfermedad');
-                    $resultado_final['paciente'] = $paciente_data;
+    try {
+
+        $pagina = isset($_GET['pagina']) ? max(1, (int)$_GET['pagina']) : 1;
+        $limite = 20;
+        $offset = ($pagina - 1) * $limite;
+
+        $palabra = trim($filtros['palabra_clave'] ?? '');
+
+        /*
+        ===================================
+        BUSCAR PACIENTE (SOLO SI HAY TEXTO)
+        ===================================
+        */
+
+        if ($palabra !== '') {
+
+            $stmtPaciente = $this->pdo->prepare("
+                SELECT id
+                FROM pacientes
+                WHERE numero_documento LIKE :kw1
+                OR nombre LIKE :kw2
+                OR apellido LIKE :kw3
+                LIMIT 1
+            ");
+
+            $stmtPaciente->execute([
+                ':kw1' => "%$palabra%",
+                ':kw2' => "%$palabra%",
+                ':kw3' => "%$palabra%"
+            ]);
+
+            $idPaciente = $stmtPaciente->fetchColumn();
+
+            if ($idPaciente) {
+
+                $paciente = PacientesM::ObtenerPacienteM($idPaciente);
+
+                if ($paciente) {
+
+                    $paciente['alergias'] =
+                        PacientesM::ObtenerCondicionesClinicasM($idPaciente, 'alergia');
+
+                    $paciente['enfermedades'] =
+                        PacientesM::ObtenerCondicionesClinicasM($idPaciente, 'enfermedad');
+
+                    $resultado['paciente'] = $paciente;
                 }
             }
-
-            $sql_base = "SELECT c.id, c.inicio, c.fin, c.motivo, c.observaciones, c.estado, c.certificado_uuid, c.receta_uuid,
-                                CONCAT(d.nombre, ' ', d.apellido) AS doctor_atendio, co.nombre AS nombre_consultorio,
-                                p.nombre AS nombre_paciente, p.apellido AS apellido_paciente,
-                                (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ') 
-                                 FROM cita_tratamiento ct JOIN tratamientos t ON ct.id_tratamiento = t.id 
-                                 WHERE ct.id_cita = c.id) AS tratamientos_aplicados
-                         FROM citas c
-                         LEFT JOIN doctores d ON c.id_doctor = d.id
-                         LEFT JOIN consultorios co ON c.id_consultorio = co.id
-                         LEFT JOIN pacientes p ON c.id_paciente = p.id
-                         WHERE 1=1";
-
-            if ($rol === 'Doctor') {
-                $sql_base .= " AND c.id_doctor = :id_doctor_sesion";
-                $params[':id_doctor_sesion'] = $id_usuario;
-            } elseif ($rol === 'Secretario' && $id_consultorio_sesion !== null) {
-                $sql_base .= " AND c.id_consultorio = :id_consultorio_sesion";
-                $params[':id_consultorio_sesion'] = $id_consultorio_sesion;
-            }
-
-            $sql_base .= " AND c.inicio < NOW()";
-
-            if (!empty($filtros['id_paciente'])) {
-                $sql_base .= " AND c.id_paciente = :id_paciente";
-                $params[':id_paciente'] = $filtros['id_paciente'];
-            }
-            if (!empty($filtros['id_doctor']) && $rol !== 'Doctor') {
-                $sql_base .= " AND c.id_doctor = :id_doctor";
-                $params[':id_doctor'] = $filtros['id_doctor'];
-            }
-            if (!empty($filtros['id_tratamiento'])) {
-                $sql_base .= " AND EXISTS (SELECT 1 FROM cita_tratamiento WHERE id_cita = c.id AND id_tratamiento = :id_tratamiento)";
-                $params[':id_tratamiento'] = $filtros['id_tratamiento'];
-            }
-            if (!empty($filtros['fecha_desde'])) {
-                $sql_base .= " AND DATE(c.inicio) >= :fecha_desde";
-                $params[':fecha_desde'] = $filtros['fecha_desde'];
-            }
-            if (!empty($filtros['fecha_hasta'])) {
-                $sql_base .= " AND DATE(c.inicio) <= :fecha_hasta";
-                $params[':fecha_hasta'] = $filtros['fecha_hasta'];
-            }
-            if (!empty($filtros['palabra_clave'])) {
-                $sql_base .= " AND (c.motivo LIKE :palabra_clave OR c.observaciones LIKE :palabra_clave)";
-                $params[':palabra_clave'] = "%" . trim($filtros['palabra_clave']) . "%";
-            }
-            
-            $sql_base .= " ORDER BY c.inicio DESC";
-            
-            $stmt = $this->pdo->prepare($sql_base);
-            $stmt->execute($params);
-            $citas = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            if (empty($citas)) { return $resultado_final; }
-
-            $ids_citas = array_column($citas, 'id');
-            $placeholders = implode(',', array_fill(0, count($ids_citas), '?'));
-            
-            $sql_medicamentos = "SELECT cm.id_cita, cm.dosis, cm.frecuencia, cm.instrucciones, cm.fecha_inicio, cm.fecha_fin,
-                                        COALESCE(CONCAT(f.nombre_generico, ' - ', mp.presentacion), cm.nombre_manual) AS nombre_medicamento 
-                                 FROM cita_medicamento cm 
-                                 LEFT JOIN medicamento_presentaciones mp ON cm.id_presentacion = mp.id 
-                                 LEFT JOIN farmacos f ON mp.id_farmaco = f.id
-                                 WHERE cm.id_cita IN ($placeholders)";
-                               
-            $stmt_meds = $this->pdo->prepare($sql_medicamentos);
-            $stmt_meds->execute($ids_citas);
-            $medicamentos_bruto = $stmt_meds->fetchAll(PDO::FETCH_ASSOC);
-
-            $medicamentos_map = [];
-            foreach ($medicamentos_bruto as $med) { $medicamentos_map[$med['id_cita']][] = $med; }
-            foreach ($citas as $key => $cita) { $citas[$key]['medicamentos_recetados'] = $medicamentos_map[$cita['id']] ?? []; }
-
-            $resultado_final['citas'] = $citas;
-            return $resultado_final;
-
-        } catch (PDOException $e) {
-            error_log("Error en BuscarEnHistorialM: " . $e->getMessage());
-            return ['paciente' => null, 'citas' => []];
         }
+
+        /*
+        ===================================
+        CONSULTA BASE
+        ===================================
+        */
+
+        $sql = "
+        SELECT
+            c.*,
+            CONCAT(d.nombre,' ',d.apellido) AS doctor_atendio,
+            p.nombre AS nombre_paciente,
+            p.apellido AS apellido_paciente,
+            co.nombre AS nombre_consultorio,
+
+            (
+                SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ')
+                FROM cita_tratamiento ct
+                JOIN tratamientos t ON t.id = ct.id_tratamiento
+                WHERE ct.id_cita = c.id
+            ) AS tratamientos_aplicados
+
+        FROM citas c
+
+        LEFT JOIN pacientes p ON p.id = c.id_paciente
+        LEFT JOIN doctores d ON d.id = c.id_doctor
+        LEFT JOIN consultorios co ON co.id = c.id_consultorio
+
+        WHERE 1=1
+        ";
+
+        $params = [];
+
+        /*
+        ===================================
+        FILTRO TEXTO
+        ===================================
+        */
+
+        if ($palabra !== '') {
+
+            $sql .= "
+            AND (
+                p.numero_documento LIKE :kw4
+                OR p.nombre LIKE :kw5
+                OR p.apellido LIKE :kw6
+                OR c.motivo LIKE :kw7
+                OR c.observaciones LIKE :kw8
+            )
+            ";
+
+            $params[':kw4'] = "%$palabra%";
+            $params[':kw5'] = "%$palabra%";
+            $params[':kw6'] = "%$palabra%";
+            $params[':kw7'] = "%$palabra%";
+            $params[':kw8'] = "%$palabra%";
+        }
+
+        /*
+        ===================================
+        FILTRO DOCTOR
+        ===================================
+        */
+
+        if (!empty($filtros['id_doctor'])) {
+
+            $sql .= " AND c.id_doctor = :doctor";
+            $params[':doctor'] = $filtros['id_doctor'];
+        }
+
+        /*
+        ===================================
+        FILTRO CONSULTORIO
+        ===================================
+        */
+
+        if (!empty($filtros['id_consultorio'])) {
+
+            $sql .= " AND c.id_consultorio = :consultorio";
+            $params[':consultorio'] = $filtros['id_consultorio'];
+        }
+
+        /*
+        ===================================
+        FILTRO TRATAMIENTO
+        ===================================
+        */
+
+        if (!empty($filtros['id_tratamiento'])) {
+
+            $sql .= "
+            AND EXISTS(
+                SELECT 1
+                FROM cita_tratamiento ct
+                WHERE ct.id_cita = c.id
+                AND ct.id_tratamiento = :tratamiento
+            )
+            ";
+
+            $params[':tratamiento'] = $filtros['id_tratamiento'];
+        }
+
+        /*
+        ===================================
+        FILTRO FECHA DESDE
+        ===================================
+        */
+
+        if (!empty($filtros['fecha_desde'])) {
+
+            $sql .= " AND DATE(c.inicio) >= :fecha_desde";
+            $params[':fecha_desde'] = $filtros['fecha_desde'];
+        }
+
+        /*
+        ===================================
+        FILTRO FECHA HASTA
+        ===================================
+        */
+
+        if (!empty($filtros['fecha_hasta'])) {
+
+            $sql .= " AND DATE(c.inicio) <= :fecha_hasta";
+            $params[':fecha_hasta'] = $filtros['fecha_hasta'];
+        }
+
+        /*
+        ===================================
+        RESTRICCION POR ROL
+        ===================================
+        */
+
+        if ($rol === "Doctor") {
+
+            $sql .= " AND c.id_doctor = :doctorSesion";
+            $params[':doctorSesion'] = $id_usuario;
+        }
+
+        if ($rol === "Secretario" && $id_consultorio) {
+
+            $sql .= " AND c.id_consultorio = :consultorioSesion";
+            $params[':consultorioSesion'] = $id_consultorio;
+        }
+
+        /*
+        ===================================
+        ORDEN Y PAGINACION
+        ===================================
+        */
+
+        $sql .= "
+        ORDER BY c.inicio DESC
+        LIMIT :limite OFFSET :offset
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value);
+        }
+
+        $stmt->bindValue(':limite', (int)$limite, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
+
+        $stmt->execute();
+
+        $resultado['citas'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return $resultado;
+
+    } catch (PDOException $e) {
+
+        error_log("Error BuscarEnHistorialM: " . $e->getMessage());
+
+        return [
+            'paciente' => null,
+            'citas' => []
+        ];
     }
+}
+
 
     public function AsociarTratamientosACita($id_cita, $tratamientos) {
         $conexion = $this->pdo;
@@ -806,6 +949,149 @@ class CitasM {
             if ($pdo->inTransaction()) $pdo->rollBack();
             error_log("MarcarAusentesAutomaticoM error: " . $e->getMessage());
             return 0;
+        }
+    }
+
+
+
+public function ListarCitasCalendarioM($filtros) {
+    try {
+        // Nota: id_cobertura_aplicada → paciente_cobertura → obras_sociales
+        // El JOIN directo a obras_sociales con ese campo devolvía siempre NULL.
+        $sql = "SELECT
+                    c.id,
+                    c.inicio,
+                    c.fin,
+                    c.estado,
+                    c.motivo,
+                    c.id_doctor,
+                    c.id_consultorio,
+                    c.id_paciente,
+                    p.numero_documento  AS dni,
+                    p.nombre            AS nombre_p,
+                    p.apellido          AS apellido_p,
+                    d.nombre            AS nombre_d,
+                    d.apellido          AS apellido_d,
+                    con.nombre          AS consultorio,
+                    COALESCE(os.nombre, 'Particular') AS cobertura,
+                    t.nombre            AS tratamiento
+                FROM citas AS c
+                INNER JOIN pacientes    AS p   ON p.id   = c.id_paciente
+                INNER JOIN doctores     AS d   ON d.id   = c.id_doctor
+                INNER JOIN consultorios AS con ON con.id = c.id_consultorio
+                LEFT  JOIN paciente_cobertura AS pc ON pc.id  = c.id_cobertura_aplicada
+                LEFT  JOIN obras_sociales     AS os ON os.id  = pc.id_obra_social
+                LEFT  JOIN cita_tratamiento   AS ct ON ct.id_cita      = c.id
+                LEFT  JOIN tratamientos       AS t  ON t.id            = ct.id_tratamiento
+                WHERE c.inicio BETWEEN :start AND :end";
+
+        $parametros = [
+            ':start' => $filtros['start'] . ' 00:00:00',
+            ':end'   => $filtros['end']   . ' 23:59:59',
+        ];
+
+        if (!empty($filtros['id_consultorio'])) {
+            $sql .= " AND c.id_consultorio = :id_con";
+            $parametros[':id_con'] = (int)$filtros['id_consultorio'];
+        }
+
+        if (!empty($filtros['id_doctor'])) {
+            $sql .= " AND c.id_doctor = :id_doc";
+            $parametros[':id_doc'] = (int)$filtros['id_doctor'];
+        }
+
+        // GROUP BY para evitar filas duplicadas cuando hay múltiples tratamientos
+        $sql .= " GROUP BY c.id
+                  ORDER BY c.inicio ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($parametros);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    } catch (PDOException $e) {
+        error_log("Error en ListarCitasCalendarioM: " . $e->getMessage());
+        return [];
+    }
+}
+
+
+    public function ActualizarTiemposCitaM($id_cita, $nuevo_estado, $id_usuario, $rol_usuario) {
+        try {
+            $this->pdo->beginTransaction();
+            
+            // 1. Obtener estado anterior para el log
+            $stmtPrev = $this->pdo->prepare("SELECT estado FROM citas WHERE id = :id");
+            $stmtPrev->execute([':id' => $id_cita]);
+            $citaPrev = $stmtPrev->fetch(PDO::FETCH_ASSOC);
+            $estado_anterior = $citaPrev['estado'] ?? '';
+
+            // 2. Preparar el cronómetro exacto
+            $columna_tiempo = "";
+            if ($nuevo_estado === 'En Espera') {
+                $columna_tiempo = ", hora_llegada = NOW()";
+            } elseif ($nuevo_estado === 'En Curso') {
+                $columna_tiempo = ", hora_atencion = NOW()";
+            }
+
+            // 3. Actualizar la base de datos
+            $sql = "UPDATE citas SET estado = :estado {$columna_tiempo} WHERE id = :id";
+            $stmt = $this->pdo->prepare($sql);
+            $exito = $stmt->execute([':estado' => $nuevo_estado, ':id' => $id_cita]);
+
+            if ($exito) {
+                // 4. Registrar en el historial de cambios
+                $this->RegistrarCambiosCita($id_cita, 'Estado (Semáforo)', $estado_anterior, $nuevo_estado, 'Usuario', $id_usuario, $rol_usuario);
+                $this->pdo->commit();
+                return ['success' => true];
+            } else {
+                $this->pdo->rollBack();
+                return ['success' => false, 'error' => 'No se pudo actualizar el estado en BD.'];
+            }
+
+        } catch (Exception $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            error_log("Error en ActualizarTiemposCitaM: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Error interno de base de datos.'];
+        }
+    }
+
+    public function ObtenerBloqueosCalendarioM($filtros) {
+        try {
+            $sql = "SELECT id, id_doctor, inicio, fin, motivo FROM bloqueos_doctor WHERE inicio BETWEEN :start AND :end";
+            $params = [':start' => $filtros['start'], ':end' => $filtros['end']];
+
+            if (!empty($filtros['id_consultorio'])) {
+                $sql .= " AND id_consultorio = :id_consultorio";
+                $params[':id_consultorio'] = $filtros['id_consultorio'];
+            }
+            if (!empty($filtros['id_doctor'])) {
+                $sql .= " AND id_doctor = :id_doctor";
+                $params[':id_doctor'] = $filtros['id_doctor'];
+            }
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+
+    public function ObtenerMantenimientoConsultoriosM($filtros) {
+        try {
+            $sql = "SELECT id, fecha, motivo FROM estados_consultorios WHERE estado IN ('mantenimiento', 'ocupado') AND fecha BETWEEN :start AND :end";
+            $params = [':start' => $filtros['start'], ':end' => $filtros['end']];
+
+            if (!empty($filtros['id_consultorio'])) {
+                $sql .= " AND id_consultorio = :id_consultorio";
+                $params[':id_consultorio'] = $filtros['id_consultorio'];
+            }
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            return [];
         }
     }
 }

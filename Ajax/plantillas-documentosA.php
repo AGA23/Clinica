@@ -1,65 +1,91 @@
 <?php
-// Ajax/plantillas-documentosA.php
+/**
+ * Ajax/plantillas-documentosA.php
+ * Endpoint para la gestión de Plantillas de Documentos Médicos (Certificados/Recetas).
+ */
 
+ob_start();
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
+$autoloadPath = __DIR__ . '/../vendor/autoload.php';
+if (file_exists($autoloadPath)) require_once $autoloadPath;
 require_once __DIR__ . '/../loader.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
+if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-try {
-    if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
-        http_response_code(403);
-        echo json_encode(['data' => [], 'error' => 'Acceso no autorizado']);
-        exit();
-    }
+if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
+    if (ob_get_length()) ob_clean();
+    http_response_code(403);
+    exit(json_encode(['data' => [], 'error' => 'Acceso no autorizado']));
+}
 
-    $accion = $_REQUEST['action'] ?? '';
+try {
+    $accion = $_REQUEST['action'] ?? $_REQUEST['accion'] ?? '';
+    
+    if (!class_exists('PlantillasDocumentosC')) {
+        throw new Exception("El controlador PlantillasDocumentosC no está disponible.");
+    }
+    
     $controlador = new PlantillasDocumentosC();
 
     switch($accion){
-
         case 'listar':
             $plantillas = $controlador->ListarPlantillasC();
-            echo json_encode(["data" => is_array($plantillas) ? $plantillas : []]);
+            $respuesta = ["data" => is_array($plantillas) ? $plantillas : []];
             break;
 
         case 'obtener':
-            // No usamos FILTER_SANITIZE_NUMBER_INT porque el ID puede ser "def_receta"
             $id = htmlspecialchars($_POST['id_plantilla'] ?? '', ENT_QUOTES, 'UTF-8');
-            $plantilla = $controlador->ObtenerPlantillaPorIdC($id);
-            echo json_encode($plantilla ?: []);
+            if ($id !== '') {
+                $plantilla = $controlador->ObtenerPlantillaPorIdC($id);
+                $respuesta = $plantilla ?: [];
+            } else {
+                $respuesta = ['error' => 'ID de plantilla no válido.'];
+            }
             break;
 
         case 'eliminar':
             $id = filter_input(INPUT_POST, 'id_plantilla', FILTER_SANITIZE_NUMBER_INT) ?? 0;
-            $respuesta = $controlador->BorrarPlantillaC($id);
-            echo json_encode($respuesta);
+            if ($id > 0) {
+                $respuesta = $controlador->BorrarPlantillaC($id);
+            } else {
+                $respuesta = ['success' => false, 'error' => 'ID de plantilla no válido.'];
+            }
             break;
 
         case 'obtenerEjemplo':
             $tipo = filter_input(INPUT_POST, 'tipo', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-            $ejemplo = $controlador->ObtenerEjemploPlantillaC($tipo);
-            $placeholders = $controlador->ObtenerPlaceholdersC($tipo);
-            
-            echo json_encode([
-                'ejemplo' => $ejemplo,
-                'placeholders' => $placeholders
-            ]);
+            if ($tipo !== '') {
+                $ejemplo = $controlador->ObtenerEjemploPlantillaC($tipo);
+                $placeholders = $controlador->ObtenerPlaceholdersC($tipo);
+                $respuesta = [
+                    'ejemplo' => $ejemplo,
+                    'placeholders' => $placeholders
+                ];
+            } else {
+                $respuesta = ['error' => 'Tipo de plantilla no especificado.'];
+            }
             break;
 
         default:
-            echo json_encode(['data' => [], 'error' => 'Acción no válida']);
+            http_response_code(400);
+            $respuesta = ['data' => [], 'error' => 'Acción no válida: ' . htmlspecialchars($accion)];
             break;
     }
 
-} catch (Exception $e) {
+    if (ob_get_length()) ob_clean();
+    echo json_encode($respuesta);
+
+} catch (Throwable $e) {
+    if (ob_get_length()) ob_clean();
     http_response_code(500);
     echo json_encode([
         'data' => [], 
-        'error' => 'Error interno', 
-        'detalle' => $e->getMessage()
+        'error' => 'Error interno en el servidor.', 
+        'detalle' => $e->getMessage(),
+        'file' => basename($e->getFile()),
+        'line' => $e->getLine()
     ]);
 }

@@ -147,20 +147,33 @@ class BloqueosM {
             $bloqueo = $stmt_verif->fetch(PDO::FETCH_ASSOC);
 
             if (!$bloqueo) {
-                return "Error: El bloqueo que intenta eliminar no existe.";
+                return "Error: El bloqueo no existe.";
             }
 
-            if ($rol === 'Doctor' && $bloqueo['id_doctor'] != $id_usuario) {
-                return "Error: No tiene permisos para eliminar este bloqueo.";
-            }
+            // REGLA DE NEGOCIO PARA DOCTORES
+          if ($rol === 'Doctor') {
+    if ($bloqueo['id_doctor'] != $id_usuario) {
+        return "Error: No tienes permiso.";
+    }
 
-            if ($rol === 'Doctor') {
-                $inicio_bloqueo = strtotime($bloqueo['inicio']);
-                if ($inicio_bloqueo <= time()) {
-                    return "Error: Los doctores solo pueden eliminar bloqueos futuros.";
-                }
-            }
+    $tz = new DateTimeZone('America/Argentina/Buenos_Aires');
+    $ahora = new DateTime('now', $tz); 
+    $inicio_bloqueo = new DateTime($bloqueo['inicio'], $tz);
+    
+    // Creamos el límite (Inicio + 10 minutos)
+    $limite_gracia = clone $inicio_bloqueo;
+    $limite_gracia->modify('+10 minutes');
 
+    // COMPARACIÓN MATEMÁTICA DE TIMESTAMPS (Segundos desde 1970)
+    // Es la forma más precisa de comparar dos momentos en el tiempo.
+    if ($ahora->getTimestamp() > $limite_gracia->getTimestamp()) {
+        return "Error: Plazo vencido. <br>" . 
+               "Actual: " . $ahora->format('Y-m-d H:i') . "<br>" .
+               "Límite: " . $limite_gracia->format('Y-m-d H:i');
+    }
+}
+
+            // Si es Administrador, o el Doctor cumple la regla, procedemos:
             $sql_delete = "DELETE FROM bloqueos_doctor WHERE id = :id";
             $stmt_delete = $pdo->prepare($sql_delete);
             $stmt_delete->execute([':id' => $id_bloqueo]);
@@ -169,7 +182,7 @@ class BloqueosM {
 
         } catch (PDOException $e) {
             error_log("Error en EliminarBloqueoM: " . $e->getMessage());
-            return "Error interno al eliminar el bloqueo.";
+            return "Error interno del servidor.";
         }
     }
 }

@@ -1,11 +1,10 @@
 <?php
-/* Lógica de enrutamiento y control de sesión */
+
 $url = $_GET['url'] ?? 'inicio';
 if ($url === '') $url = 'inicio';
 
 $rol = $_SESSION['rol'] ?? '';
 
-// 1. CARGA DEL MENÚ POR ROL
 $mapa_menus = [
     'Administrador' => 'menuAdmin.php',
     'Doctor'        => 'menuDoctor.php',
@@ -21,57 +20,69 @@ if (!isset($mapa_menus[$rol])) {
 
 $menuPath = VIEWS_PATH . "modulos/" . $mapa_menus[$rol];
 
-// 2. MATRIZ DE PERMISOS (LISTA BLANCA)
-// Definimos exactamente a qué módulos puede acceder cada rol.
 $rutasPermitidas = [
+
     'Administrador' => [
-        'inicio', 'obras-sociales', 'calendario-admin', 'historial-d', 
-        'reportes', 'exportar-reportes', 'secretarios', 'admins', 
-        'doctores', 'consultorios', 'tratamientos', 'medicamentos', 
-        'pacientes', 'citas-log', 'plantillas-correo', 'clinica', 
-        'plantillas-documentos', 'salir', 'perfil' , 'perfil-Administrador'
+        'inicio','obras-sociales','calendario','historial-d',
+        'reportes','exportar-reportes','secretarios','admins',
+        'doctores','consultorios','tratamientos','medicamentos',
+        'pacientes','citas-log','plantillas-correo','clinica',
+        'plantillas-documentos','salir','perfil','perfil-Administrador',
+        'paciente','editar-paciente'
     ],
+
     'Secretario' => [
-        'inicio', 'calendario-citas', 'historial-d', 'reportes', 
-        'pacientes', 'doctores', 'consultorios', 'tratamientos', 
-        'plantillas-correo', 'salir', 'perfil', 'perfil-Secretario'
+        'inicio','calendario','historial-d','reportes',
+        'pacientes','doctores','consultorios','tratamientos',
+        'plantillas-correo','salir','perfil','perfil-Secretario',
+        'paciente','editar-paciente'
     ],
+
     'Doctor' => [
-        'inicio', 'citas_doctor', 'mis-pacientes', 'historial-d', 
-        'historia-clinica', 'salir', 'perfil' , 'perfil-Doctor'
+        'inicio','calendario','mis-pacientes','historial-d',
+        'historia-clinica','salir','perfil','perfil-Doctor',
+        'paciente'
     ],
+
     'Paciente' => [
-        'inicio', 'perfil-Paciente', 'mi-historia-clinica', 'citas', 
-        'historial', 'Ver-consultorios', 'salir' , 'perfil-Paciente'
-    ]
+        'inicio','citas','mi-historia-clinica','perfil-Paciente',
+        'salir','historial','Ver-consultorios'
+    ],
+
 ];
 
-// 3. MOTOR DE SEGURIDAD
+$moduloPath = VIEWS_PATH . "modulos/404.php";
+
 if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
-    // La ruta es válida y el usuario tiene permiso
-    $moduloPath = VIEWS_PATH . "modulos/" . $url . ".php";
-    if (!file_exists($moduloPath)) {
-        $moduloPath = VIEWS_PATH . "modulos/404.php"; 
+
+    $rutaArchivo = VIEWS_PATH . "modulos/" . $url . ".php";
+
+    if (file_exists($rutaArchivo)) {
+        $moduloPath = $rutaArchivo;
     }
+
 } else {
-    // INTENTO DE ACCESO NO AUTORIZADO
-    // Si intenta entrar a una ruta prohibida, lo devolvemos a inicio
-    if ($url !== 'inicio') {
-        header("Location: " . BASE_URL . "index.php?url=inicio");
-        exit();
-    }
+
+    header("Location: " . BASE_URL . "index.php?url=inicio");
+    exit();
+
 }
+
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
+
     <meta charset="utf-8">
     <title>Clinica - <?= htmlspecialchars($rol) ?></title>
-    
     <base href="<?= BASE_URL ?>">
 
+    <!--
+        BASE_URL se define como var (no const) para que sea accesible
+        como variable global desde cualquier archivo .js externo.
+    -->
     <script>
-        const BASE_URL = "<?= BASE_URL ?>";
+        var BASE_URL = "<?= BASE_URL ?>";
     </script>
 
     <link rel="stylesheet" href="Vistas/bower_components/bootstrap/dist/css/bootstrap.min.css">
@@ -82,17 +93,17 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
     <link rel="stylesheet" href="Vistas/dist/css/skins/skin-blue.min.css">
     <link rel="stylesheet" href="Vistas/plugins/sweetalert2/sweetalert2.min.css">
     <link rel="stylesheet" href="Vistas/bower_components/fullcalendar/dist/fullcalendar.min.css">
+
 </head>
 
 <body class="hold-transition skin-blue sidebar-mini">
-
 <div class="wrapper">
 
     <?php include VIEWS_PATH . 'modulos/cabecera.php'; ?>
-    
-    <?php 
+
+    <?php
     if (file_exists($menuPath)) {
-        include $menuPath; 
+        include $menuPath;
     }
     ?>
 
@@ -101,11 +112,17 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
     </div>
 
     <footer class="main-footer">
-        <strong>Clinica © <?= date('Y') ?></strong>
+        <strong>Clinica &copy; <?= date('Y') ?></strong>
     </footer>
 
 </div>
 
+<!--
+    SCRIPTS GLOBALES — disponibles en todos los módulos.
+    IMPORTANTE: calendario.js NO se incluye acá porque solo
+    debe cargarse en el módulo calendario.php via $scriptDinamico.
+    Incluirlo acá causaría doble instancia de FullCalendar.
+-->
 <script src="Vistas/bower_components/jquery/dist/jquery.min.js"></script>
 <script src="Vistas/bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="Vistas/bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
@@ -120,14 +137,19 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 
 <script src="Vistas/js/plantilla.js"></script>
 <script src="Vistas/js/gestorImagenes.js"></script>
-<script src="Vistas/js/calendario-admin.js"></script>
 <script src="Vistas/js/gestorConsultorios.js"></script>
 <script src="Vistas/js/historiaClinica.js"></script>
 <script src="Vistas/js/medicamentos.js"></script>
 
-<?php 
+<!--
+    $scriptDinamico: cada módulo inyecta acá su JS específico.
+    El módulo calendario.php carga calendario.js desde acá,
+    garantizando una sola instancia de FullCalendar.
+-->
+<?php
 global $scriptDinamico;
-if(isset($scriptDinamico)) echo $scriptDinamico; 
+if (isset($scriptDinamico)) echo $scriptDinamico;
 ?>
+
 </body>
 </html>

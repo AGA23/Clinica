@@ -25,12 +25,18 @@ class CitasC {
     }
     
     public function VerHistorialClinicoC($filtros) {
+
         $rol = $_SESSION['rol'] ?? null;
         $id_usuario = $_SESSION['id'] ?? null;
         $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        return (new CitasM())->BuscarEnHistorialM($filtros, $rol, $id_usuario, $id_consultorio);
-    }
 
+        return (new CitasM())->BuscarEnHistorialM(
+         $filtros,
+         $rol,
+         $id_usuario,
+         $id_consultorio
+       );
+      }
     public function ListarDoctoresParaAgendaC() {
         if (!isset($_SESSION['rol'])) return [];
         if ($_SESSION['rol'] === 'Administrador') { 
@@ -109,6 +115,153 @@ class CitasC {
     // =========================================================================
     // MÉTODOS PÚBLICOS DE CREACIÓN DE CITAS
     // =========================================================================
+
+public function ListarCitasCalendarioC($filtros, $rol_sesion = null, $id_usuario_sesion = null) {
+
+    // =========================================================================
+    // 1. NORMALIZAR FECHAS — el modelo ListarCitasCalendarioM necesita hora,
+    //    ObtenerBloqueosCalendarioM y ObtenerMantenimientoConsultoriosM también.
+    // =========================================================================
+    $filtros_con_hora = $filtros;
+    $filtros_con_hora['start'] = $filtros['start'] . ' 00:00:00';
+    $filtros_con_hora['end']   = $filtros['end']   . ' 23:59:59';
+
+    // =========================================================================
+    // 2. OBTENER CITAS DESDE EL MODELO
+    // =========================================================================
+    $citas = (new CitasM())->ListarCitasCalendarioM($filtros);
+    if (!is_array($citas)) $citas = [];
+
+    $eventos  = [];
+    $ahora    = new DateTime();
+
+    // =========================================================================
+    // 3. TRANSFORMAR CADA CITA EN EVENTO FULLCALENDAR (SEMÁFORO DE COLORES)
+    // =========================================================================
+    foreach ($citas as $cita) {
+
+        // Seguridad: el Doctor solo ve sus propias citas
+        if ($rol_sesion === 'Doctor' && (int)$cita['id_doctor'] !== (int)$id_usuario_sesion) {
+            continue;
+        }
+
+        // Usar los nombres correctos de columna que devuelve la query (inicio/fin)
+        $inicio       = new DateTime($cita['inicio']);
+        $fin_estimado = new DateTime($cita['fin']);
+        $estado       = $cita['estado'] ?? 'Pendiente';
+        $retraso      = 'NO';
+
+        // --- Lógica del semáforo ---
+      if (in_array($estado, ['Completada', 'Finalizada'])) {
+    $color = '#27ae60';         // Verde — atendida
+
+} elseif ($estado === 'En Curso') {
+    if ($ahora > $fin_estimado) {
+        $color   = '#e67e22';   // Naranja Fuerte — ATRASADO (se extendió)
+        $retraso = 'SI';
+    } else {
+        $color = '#2980b9';     // Azul — atendiendo a tiempo
+    }
+
+} elseif ($estado === 'En Espera') {
+    if ($ahora > $inicio) {
+        $color   = '#c0392b';   // Rojo — lleva rato esperando sin ser atendido
+        $retraso = 'SI';
+    } else {
+        $color = '#d68910';     // Naranja — llegó y espera en sala
+    }
+
+} elseif ($estado === 'Pendiente') {
+    // Pendiente siempre es futura o muy reciente — el cron ya convierte las vencidas a Ausente
+    $color = '#647687';         // Gris Pizarra — cita programada
+
+} elseif ($estado === 'Ausente') {
+    $color = '#8c6b9e';         // Púrpura — paciente no se presentó (viene del cron)
+
+} elseif ($estado === 'Cancelada') {
+    $color = '#34495e';         // Gris Oscuro
+
+} else {
+    $color = '#647687';         // Fallback
+}
+
+        // --- Armar el evento con los nombres de columna correctos ---
+        $eventos[] = [
+            'id'    => $cita['id'],
+            'title' => trim($cita['apellido_p'] . ' ' . $cita['nombre_p']),
+            'start' => $cita['inicio'],
+            'end'   => $cita['fin'],
+            'color' => $color,
+            'tipo'  => 'cita',
+            'extendedProps' => [
+                'paciente'    => trim($cita['apellido_p'] . ' ' . $cita['nombre_p']),
+                'dni'         => $cita['dni']         ?? 'S/D',
+                'doctor'      => 'Dr/a. ' . trim($cita['apellido_d'] . ' ' . $cita['nombre_d']),
+                'consultorio' => $cita['consultorio'] ?? 'S/D',
+                'tratamiento' => $cita['tratamiento'] ?? 'Consulta Gral.',
+                'cobertura'   => $cita['cobertura']   ?? 'Particular',
+                'motivo'      => $cita['motivo']      ?? '',
+                'estado'      => $estado,
+                'retraso'     => $retraso,
+            ]
+        ];
+    }
+
+    // =========================================================================
+    // 4. OBTENER Y AGREGAR BLOQUEOS DE DOCTORES
+    //    Usa $filtros_con_hora para que el BETWEEN funcione correctamente
+    // =========================================================================
+    $bloqueos = (new CitasM())->ObtenerBloqueosCalendarioM($filtros_con_hora);
+    if (!is_array($bloqueos)) $bloqueos = [];
+
+    foreach ($bloqueos as $bloq) {
+
+        // El Doctor solo ve sus propios bloqueos
+        if ($rol_sesion === 'Doctor' && (int)$bloq['id_doctor'] !== (int)$id_usuario_sesion) {
+            continue;
+        }
+
+        $eventos[] = [
+            'id'    => 'B' . $bloq['id'],
+            'title' => 'BLOQUEADO: ' . ($bloq['motivo'] ?? ''),
+            'start' => $bloq['inicio'],
+            'end'   => $bloq['fin'],
+            'color' => '#2c3e50',
+            'tipo'  => 'bloqueo',
+            'extendedProps' => [
+                'motivo' => $bloq['motivo'] ?? ''
+            ]
+        ];
+    }
+
+    // =========================================================================
+    // 5. OBTENER Y AGREGAR MANTENIMIENTOS DE CONSULTORIOS
+    // =========================================================================
+    $mantenimientos = (new CitasM())->ObtenerMantenimientoConsultoriosM($filtros_con_hora);
+    if (!is_array($mantenimientos)) $mantenimientos = [];
+
+    foreach ($mantenimientos as $mant) {
+        $eventos[] = [
+            'id'    => 'M' . $mant['id'],
+            'title' => 'SEDE EN MANTENIMIENTO',
+            'start' => $mant['fecha'],
+            'color' => '#922b21',
+            'tipo'  => 'bloqueo',
+            'allDay'=> true,
+            'extendedProps' => [
+                'motivo' => $mant['motivo'] ?? ''
+            ]
+        ];
+    }
+
+    return $eventos;
+}
+
+   public function CambiarEstadoSemaforoC($id_cita, $nuevo_estado) {
+        $id_usuario = $_SESSION['id'] ?? 0;
+        $rol_usuario = $_SESSION['rol'] ?? 'Sistema';
+        return (new CitasM())->ActualizarTiemposCitaM($id_cita, $nuevo_estado, $id_usuario, $rol_usuario);
+    }
 
     public function CrearCitaC() {
         if (isset($_POST["crear_cita_doctor"])) {
@@ -525,4 +678,6 @@ class CitasC {
 
         return ['success' => true, 'datos' => $cita];
     }
+
+    
 }

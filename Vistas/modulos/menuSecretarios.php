@@ -9,7 +9,7 @@ $url_reporte = 'reportes';
             
             <?= MenuHelper::header('Panel de Recepción') ?>
             <?= MenuHelper::item('inicio', 'Dashboard', 'fa-dashboard', BASE_URL . 'inicio') ?>
-            <?= MenuHelper::item('calendario-citas', 'Calendario de Citas', 'fa-calendar', BASE_URL . 'calendario-citas') ?>
+            <?= MenuHelper::item('calendario', 'Calendario de Citas', 'fa-calendar', BASE_URL . 'calendario') ?>
             <?= MenuHelper::item('historial-d', 'Historial Clínico', 'fa-book', BASE_URL . 'historial-d') ?>
             <?= MenuHelper::item($url_reporte, 'Reportes', 'fa-pie-chart', BASE_URL . $url_reporte) ?>
             
