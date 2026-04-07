@@ -1,6 +1,4 @@
 <?php
-// En Vistas/modulos/obras-sociales.php
-
 // 1. SEGURIDAD
 if (!isset($_SESSION["rol"]) || $_SESSION["rol"] !== "Administrador") {
     echo '<script>window.location = "inicio";</script>';
@@ -8,7 +6,6 @@ if (!isset($_SESSION["rol"]) || $_SESSION["rol"] !== "Administrador") {
 }
 
 // 2. PROCESAMIENTO DE ACCIONES (POST Y GET)
-// Centralizamos todas las llamadas a los controladores de escritura aqui arriba
 $controlador = new ObrasSocialesC();
 $controlador->CrearPlanC();
 $controlador->CrearObraSocialC();
@@ -51,8 +48,17 @@ $obras = ObrasSocialesC::ObtenerTodasC() ?: [];
                     </thead>
                     <tbody>
                         <?php foreach ($obras as $key => $value): 
-                            $planes = ObrasSocialesC::ObtenerPlanesPorOSC($value["id"]) ?: [];
+                            // Obtenemos los planes de la tabla planes_obras
+                            $idOS = (int)$value["id"];
+                            $planes = ObrasSocialesC::ObtenerPlanesPorOSC($idOS) ?: [];
                             $cantPlanes = count($planes);
+                            
+                            /**
+                             * CORRECCIÓN ESTRUCTURAL:
+                             * Convertimos el array de planes a Base64. Esto evita que comillas o
+                             * acentos rompan el atributo HTML 'data-planes'.
+                             */
+                            $jsonPlanesB64 = base64_encode(json_encode($planes));
                         ?>
                             <tr>
                                 <td><?= ($key + 1) ?></td>
@@ -70,16 +76,16 @@ $obras = ObrasSocialesC::ObtenerTodasC() ?: [];
                                     <div class="btn-group">
                                         <?php if($value["tipo"] != "particular"): ?>
                                             <button class="btn btn-info btnGestionarPlanes" 
-                                                data-id="<?= $value["id"] ?>" 
+                                                data-id="<?= $idOS ?>" 
                                                 data-nombre="<?= htmlspecialchars($value["nombre"]) ?>" 
-                                                data-planes='<?= htmlspecialchars(json_encode($planes), ENT_QUOTES, 'UTF-8') ?>'
+                                                data-planes="<?= $jsonPlanesB64 ?>"
                                                 data-toggle="modal" data-target="#modalGestionarPlanes">
                                                 <i class="fa fa-list-alt"></i> Planes
                                             </button>
                                         <?php endif; ?>
 
                                         <button class="btn btn-warning btnEditarOS" 
-                                            data-id="<?= $value["id"] ?>" 
+                                            data-id="<?= $idOS ?>" 
                                             data-nombre="<?= htmlspecialchars($value["nombre"]) ?>" 
                                             data-sigla="<?= htmlspecialchars($value["sigla"] ?? '') ?>" 
                                             data-tipo="<?= $value["tipo"] ?>" 
@@ -88,9 +94,9 @@ $obras = ObrasSocialesC::ObtenerTodasC() ?: [];
                                             <i class="fa fa-pencil"></i>
                                         </button>
                                         
-                                        <?php if($value["id"] != 1): ?>
+                                        <?php if($idOS != 1): ?>
                                             <button class="btn btn-danger btnEliminarOS" 
-                                                data-id="<?= $value["id"] ?>" 
+                                                data-id="<?= $idOS ?>" 
                                                 data-nombre="<?= htmlspecialchars($value["nombre"]) ?>">
                                                 <i class="fa fa-times"></i>
                                             </button>
@@ -126,8 +132,7 @@ $obras = ObrasSocialesC::ObtenerTodasC() ?: [];
                 <hr>
                 <table class="table table-bordered table-hover">
                     <thead><tr><th>Nombre del Plan</th><th style="width:50px">Borrar</th></tr></thead>
-                    <tbody id="tabla_planes_body">
-                        </tbody>
+                    <tbody id="tabla_planes_body"></tbody>
                 </table>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button></div>
@@ -217,3 +222,5 @@ $obras = ObrasSocialesC::ObtenerTodasC() ?: [];
         </form>
     </div>
 </div>
+
+<script src="<?= BASE_URL ?>Vistas/js/obras-sociales.js"></script>

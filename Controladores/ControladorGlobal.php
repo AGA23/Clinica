@@ -1,6 +1,5 @@
 <?php
 
-
 class ControladorGlobal {
 
     /**
@@ -21,7 +20,10 @@ class ControladorGlobal {
 
         // 2. Ejecutar la tarea de fondo de forma segura
         try {
-            CitasM::MarcarAusentesAutomaticoM();
+            // SOLUCIÓN: Instanciar el modelo primero
+            $citasModelo = new CitasM();
+            $citasModelo->MarcarAusentesAutomaticoM();
+            
         } catch (Exception $e) {
             // SILENCIADOR DE ERRORES FRONTEND:
             // Si la tarea falla (ej. base de datos caída), el usuario no verá el error

@@ -84,46 +84,52 @@ class BloqueosM {
                 return "Error: La hora de inicio debe ser anterior a la hora de fin.";
             }
 
-            // 1. Validar solapamiento con citas
+            // 1. Validar solapamiento con OTROS BLOQUEOS del mismo doctor
+            $sql_bloqueos = "SELECT COUNT(*) FROM bloqueos_doctor 
+                             WHERE id_doctor = :id_doctor 
+                               AND (inicio < :fin_nuevo AND fin > :inicio_nuevo)";
+            
+            $stmt_bloqueos = $pdo->prepare($sql_bloqueos);
+            $stmt_bloqueos->execute([
+                ':id_doctor'    => $datos['id_doctor'],
+                ':inicio_nuevo' => $datos['inicio'],
+                ':fin_nuevo'    => $datos['fin']
+            ]);
+            
+            if ($stmt_bloqueos->fetchColumn() > 0) {
+                return "Error: Ya tienes un bloqueo registrado en ese rango de horario.";
+            }
+
+            // 2. Validar solapamiento con CITAS YA EXISTENTES (Nombres de parámetros únicos)
             $sql_citas = "SELECT COUNT(*) FROM citas 
                           WHERE id_doctor = :id_doctor 
-                          AND estado IN ('Pendiente', 'Confirmada')
-                          AND (inicio < :fin AND fin > :inicio)";
+                          AND estado NOT IN ('Cancelada', 'Completada', 'Finalizada', 'Ausente')
+                          AND (
+                              (fin IS NOT NULL AND inicio < :fin1 AND fin > :inicio1)
+                              OR
+                              (fin IS NULL AND inicio < :fin2 AND DATE_ADD(inicio, INTERVAL 30 MINUTE) > :inicio2)
+                          )";
             $stmt_citas = $pdo->prepare($sql_citas);
             $stmt_citas->execute([
                 ':id_doctor' => $datos['id_doctor'],
-                ':inicio' => $datos['inicio'], 
-                ':fin' => $datos['fin']       
+                ':inicio1' => $datos['inicio'], ':fin1' => $datos['fin'],
+                ':inicio2' => $datos['inicio'], ':fin2' => $datos['fin']
             ]);
             if ($stmt_citas->fetchColumn() > 0) {
-                return "Error: El bloqueo se superpone con una cita ya agendada.";
+                return "Error: No puedes bloquear este horario porque choca con citas ya agendadas. Debes reprogramar a los pacientes primero.";
             }
 
-            // 2. Validar solapamiento con otros bloqueos
-            $sql_bloqueos = "SELECT COUNT(*) FROM bloqueos_doctor 
-                             WHERE id_doctor = :id_doctor 
-                             AND (inicio < :fin AND fin > :inicio)"; 
-            $stmt_bloqueos = $pdo->prepare($sql_bloqueos);
-            $stmt_bloqueos->execute([
-                ':id_doctor' => $datos['id_doctor'],
-                ':inicio' => $datos['inicio'], 
-                ':fin' => $datos['fin']       
-            ]);
-            if ($stmt_bloqueos->fetchColumn() > 0) {
-                return "Error: El bloqueo se superpone con otro bloqueo ya existente.";
-            }
-
-            // 3. Insertar el Bloqueo (AHORA SÍ RECIBE id_consultorio)
+            // 3. Insertar el Bloqueo
             $sql_insert = "INSERT INTO bloqueos_doctor (id_doctor, id_consultorio, inicio, fin, motivo, creado_por) 
                            VALUES (:id_doctor, :id_consultorio, :inicio, :fin, :motivo, :creado_por)";
             $stmt_insert = $pdo->prepare($sql_insert);
             $stmt_insert->execute([
-                ':id_doctor' => $datos['id_doctor'],
+                ':id_doctor'      => $datos['id_doctor'],
                 ':id_consultorio' => $datos['id_consultorio'],
-                ':inicio' => $datos['inicio'],     
-                ':fin' => $datos['fin'],        
-                ':motivo' => $datos['motivo'],
-                ':creado_por' => $datos['creado_por'] 
+                ':inicio'         => $datos['inicio'],     
+                ':fin'            => $datos['fin'],        
+                ':motivo'         => $datos['motivo'],
+                ':creado_por'     => $datos['creado_por'] 
             ]);
             
             return true;
@@ -132,7 +138,7 @@ class BloqueosM {
             error_log("Error en CrearBloqueoM: " . $e->getMessage());
             return "Error interno al guardar el bloqueo.";
         }
-    }
+    } // <-- Aquí faltaba esta llave
 
     // =========================================================================
     //  ELIMINAR BLOQUEO
@@ -147,42 +153,39 @@ class BloqueosM {
             $bloqueo = $stmt_verif->fetch(PDO::FETCH_ASSOC);
 
             if (!$bloqueo) {
-                return "Error: El bloqueo no existe.";
+                return "Error: El bloqueo ya no existe en la base de datos.";
             }
 
-            // REGLA DE NEGOCIO PARA DOCTORES
-          if ($rol === 'Doctor') {
-    if ($bloqueo['id_doctor'] != $id_usuario) {
-        return "Error: No tienes permiso.";
-    }
+            if ($rol === 'Doctor') {
+                if ($bloqueo['id_doctor'] != $id_usuario) {
+                    return "Error: No tienes permiso para borrar un bloqueo que no te pertenece.";
+                }
 
-    $tz = new DateTimeZone('America/Argentina/Buenos_Aires');
-    $ahora = new DateTime('now', $tz); 
-    $inicio_bloqueo = new DateTime($bloqueo['inicio'], $tz);
-    
-    // Creamos el límite (Inicio + 10 minutos)
-    $limite_gracia = clone $inicio_bloqueo;
-    $limite_gracia->modify('+10 minutes');
+                $tz = new DateTimeZone('America/Argentina/Buenos_Aires');
+                $ahora = new DateTime('now', $tz); 
+                $inicio_bloqueo = new DateTime($bloqueo['inicio'], $tz);
+                
+                $limite_gracia = clone $inicio_bloqueo;
+                $limite_gracia->modify('+5 minutes');
 
-    // COMPARACIÓN MATEMÁTICA DE TIMESTAMPS (Segundos desde 1970)
-    // Es la forma más precisa de comparar dos momentos en el tiempo.
-    if ($ahora->getTimestamp() > $limite_gracia->getTimestamp()) {
-        return "Error: Plazo vencido. <br>" . 
-               "Actual: " . $ahora->format('Y-m-d H:i') . "<br>" .
-               "Límite: " . $limite_gracia->format('Y-m-d H:i');
-    }
-}
+                if ($ahora->getTimestamp() > $limite_gracia->getTimestamp()) {
+                    return "Error: Plazo de cancelación vencido (5 min). Para liberar este horario, contacte al secretario o administrador.";
+                }
+            }
 
-            // Si es Administrador, o el Doctor cumple la regla, procedemos:
             $sql_delete = "DELETE FROM bloqueos_doctor WHERE id = :id";
             $stmt_delete = $pdo->prepare($sql_delete);
-            $stmt_delete->execute([':id' => $id_bloqueo]);
+            $resultado = $stmt_delete->execute([':id' => $id_bloqueo]);
 
-            return true;
+            if ($resultado) {
+                return true;
+            } else {
+                return "Error: No se pudo eliminar el registro de la base de datos.";
+            }
 
         } catch (PDOException $e) {
             error_log("Error en EliminarBloqueoM: " . $e->getMessage());
-            return "Error interno del servidor.";
+            return "Error interno del servidor al procesar la baja.";
         }
     }
 }

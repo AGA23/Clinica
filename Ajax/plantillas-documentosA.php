@@ -15,7 +15,8 @@ require_once __DIR__ . '/../loader.php';
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
+// --- SEGURIDAD GLOBAL: Permitimos Admin, Secretario y Doctor ---
+if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Administrador', 'Secretario', 'Doctor'])) {
     if (ob_get_length()) ob_clean();
     http_response_code(403);
     exit(json_encode(['data' => [], 'error' => 'Acceso no autorizado']));
@@ -47,6 +48,12 @@ try {
             break;
 
         case 'eliminar':
+            // --- SEGURIDAD ESTRICTA: Solo el Admin puede borrar ---
+            if ($_SESSION['rol'] !== 'Administrador') {
+                $respuesta = ['success' => false, 'error' => 'Solo el administrador puede eliminar plantillas.'];
+                break;
+            }
+
             $id = filter_input(INPUT_POST, 'id_plantilla', FILTER_SANITIZE_NUMBER_INT) ?? 0;
             if ($id > 0) {
                 $respuesta = $controlador->BorrarPlantillaC($id);
@@ -89,3 +96,4 @@ try {
         'line' => $e->getLine()
     ]);
 }
+?>

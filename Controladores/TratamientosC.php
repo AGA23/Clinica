@@ -15,12 +15,18 @@ class TratamientosC {
         return (new TratamientosM())->ListarTratamientosM($id_consultorio_secretario);
     }
 
-    // 🟢 NUEVO MÉTODO: Requerido por la vista citas_doctor para cargar el menú desplegable
+    
     public function ObtenerPorConsultorioC($id_consultorio) {
         if (!$id_consultorio) return [];
         return (new TratamientosM())->ObtenerTratamientosPorConsultorioM($id_consultorio);
     }
 
+    public function ListarTratamientosPorDoctorC($id_doctor) {
+        if (empty($id_doctor)) {
+            return [];
+        }
+        return TratamientosM::ListarTratamientosPorDoctorM($id_doctor);
+    }
     // =========================================================================
     //  ESCRITURA (CREAR/EDITAR)
     // =========================================================================

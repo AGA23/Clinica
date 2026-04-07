@@ -8,19 +8,56 @@ $rol_sesion            = $_SESSION["rol"];
 $id_consultorio_sesion = $_SESSION["id_consultorio"] ?? null;
 $id_usuario_sesion     = $_SESSION["id"];
 
+// ── 1. INSTANCIAS DE CONTROLADORES PRINCIPALES ───────────────────────────
 $citasControlador        = new CitasC();
 $consultoriosControlador = new ConsultoriosC();
 $pacientesControlador    = new PacientesC();
 $bloqueosControlador     = new BloqueosC();
 
+// ── 2. PROCESAMIENTO DE FORMULARIOS (POST) ───────────────────────────────
 if (isset($_POST['crear_cita_secretario']))  $citasControlador->CrearCitaSecretarioC();
 if (isset($_POST['editar_cita_secretario'])) $citasControlador->ActualizarCitaC();
 if (isset($_POST['guardar_bloqueo_doctor'])) $bloqueosControlador->CrearBloqueoMaestroC();
 
+// ── 3. CARGA DE DATOS BÁSICOS DE LA AGENDA ───────────────────────────────
 $lista_completa_consultorios = ($rol_sesion === 'Administrador')
     ? $consultoriosControlador->ObtenerListaConsultoriosC()
     : [];
 $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
+
+// ── 4. CARGA DE DATOS PARA EL MODAL MÉDICO (Recetas, Historial, Docs) ────
+
+// A. Obtener tratamientos
+$tratamientos_disponibles = [];
+if (class_exists('TratamientosC') && $rol_sesion === 'Doctor' && $id_usuario_sesion) {
+    $tratamientos_disponibles = (new TratamientosC())->ListarTratamientosPorDoctorC($id_usuario_sesion);
+}
+
+// B. Obtener el inventario de medicamentos
+$presentaciones_agrupadas = [];
+if (class_exists('MedicamentosC')) {
+    $presentaciones_agrupadas = (new MedicamentosC())->ObtenerPresentacionesAgrupadasC();
+}
+
+// C. Obtener plantillas
+$plantillas_certificados = [];
+$plantillas_recetas      = [];
+if (class_exists('PlantillasC')) {
+    $plantillasC = new PlantillasC();
+    $plantillas_certificados = $plantillasC->MostrarPlantillasC('certificado');
+    $plantillas_recetas      = $plantillasC->MostrarPlantillasC('receta');
+}
+
+// --- INYECCIÓN DE PLANTILLAS DEFAULT ---
+array_unshift($plantillas_recetas, [
+    'id'     => 'def_receta',
+    'titulo' => '★ Receta Base (Sistema)'
+]);
+
+array_unshift($plantillas_certificados, [
+    'id'     => 'def_certificado',
+    'titulo' => '★ Certificado Base (Sistema)'
+]);
 ?>
 
 <style>
@@ -56,7 +93,6 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
         <?php unset($_SESSION['mensaje_calendario'], $_SESSION['tipo_mensaje_calendario']); ?>
     <?php endif; ?>
 
-    <!-- FILTROS -->
     <div class="box box-primary">
         <div class="box-header with-border">
             <h3 class="box-title"><i class="fa fa-filter text-blue"></i> Filtros de Agenda</h3>
@@ -147,7 +183,6 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
         </div>
     </div>
 
-    <!-- CALENDARIO -->
     <div class="box box-solid">
         <div class="box-header with-border">
             <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nueva-cita">
@@ -163,9 +198,8 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
             <div class="pull-right" style="margin-top:5px;">
                 <span class="legend-label" style="background-color:#647687;">Pendiente</span>
                 <span class="legend-label" style="background-color:#d68910;">En Sala</span>
-                <span class="legend-label" style="background-color:#c0392b;">Esperando (retraso)</span>
+                <span class="legend-label" style="background-color:#c0392b;">Esperando</span>
                 <span class="legend-label" style="background-color:#2980b9;">Atendiendo</span>
-                <span class="legend-label" style="background-color:#e67e22;">Atrasado (se extendió)</span>
                 <span class="legend-label" style="background-color:#27ae60;">Finalizada</span>
                 <span class="legend-label" style="background-color:#8c6b9e;">Ausente</span>
                 <span class="legend-label" style="background-color:#2c3e50;"><i class="fa fa-lock"></i> Bloqueo</span>
@@ -178,7 +212,6 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
 
 </section>
 
-<!-- MODAL DETALLE CITA -->
 <div class="modal fade" id="modal-detalle-cita">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -187,48 +220,53 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
                 <h4 class="modal-title">Gestión de Cita</h4>
             </div>
             <div class="modal-body">
+                <div id="semaforo-cita" style="display:none;"></div>
+                
                 <dl class="dl-horizontal" style="font-size:16px;">
-                    <dt>Paciente:</dt>  <dd id="det-paciente"></dd>
-                    <dt>Doctor:</dt>    <dd id="det-doctor"></dd>
-                    <dt>Sede:</dt>      <dd id="det-consultorio"></dd>
-                    <dt>Fecha/Hora:</dt><dd id="det-fecha"></dd>
-                    <dt>Motivo:</dt>    <dd id="det-motivo"></dd>
-                    <dt>Cobertura:</dt> <dd id="det-cobertura"></dd>
-                    <dt>Estado:</dt>    <dd id="det-estado"></dd>
+                    <dt>Paciente:</dt>  <dd id="detalle-paciente"></dd>
+                    <dt>Doctor:</dt>    <dd id="detalle-doctor"></dd>
+                    <dt>Sede:</dt>      <dd id="detalle-consultorio"></dd>
+                    <dt>Inicio:</dt>    <dd id="detalle-inicio"></dd>
+                    <dt>Motivo:</dt>    <dd id="detalle-motivo"></dd>
+                    <dt>Estado:</dt>    <dd id="detalle-estado"></dd>
                     <dt>Alerta:</dt>
-                    <dd id="det-retraso" class="text-danger" style="display:none;">
+                    <dd id="detalle-retraso" class="text-danger" style="display:none;">
                         <i class="fa fa-warning"></i> Retraso Detectado
                     </dd>
                 </dl>
             </div>
             <div class="modal-footer" style="background:#f4f4f4;">
                 <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cerrar</button>
-                <button type="button" class="btn btn-warning btn-flat btn-accion-estado"
-                    id="btn-estado-espera" data-estado="En Espera" style="display:none;">
+                
+                <button type="button" class="btn btn-warning btn-flat btn-semaforo"
+                    id="btn-estado-espera" data-estado="En Espera" data-label="<i class='fa fa-clock-o'></i> En Sala">
                     <i class="fa fa-clock-o"></i> En Sala
                 </button>
-                <button type="button" class="btn btn-success btn-flat btn-accion-estado"
-                    id="btn-estado-curso" data-estado="En Curso" style="display:none;">
+                <button type="button" class="btn btn-success btn-flat btn-semaforo"
+                    id="btn-estado-curso" data-estado="En Curso" data-label="<i class='fa fa-stethoscope'></i> Iniciar Atención">
                     <i class="fa fa-stethoscope"></i> Iniciar Atención
                 </button>
-                <button type="button" class="btn btn-primary btn-flat"
-                    id="btn-estado-finalizar" style="display:none;">
-                    <i class="fa fa-check-square-o"></i> Finalizar
-                </button>
-                <?php if ($rol_sesion !== 'Doctor'): ?>
-                <button type="button" class="btn btn-default btn-flat btn-editar-cita" style="display:none;">
-                    Reprogramar
-                </button>
-                <button type="button" class="btn btn-danger btn-flat btn-cancelar-cita" style="display:none;">
-                    Cancelar
-                </button>
+                
+                <?php if ($rol_sesion === 'Doctor'): ?>
+                    <button type="button" class="btn btn-primary btn-flat" id="btn-abrir-modal-finalizar">
+                        <i class="fa fa-user-md"></i> Atender / Formulario Médico
+                    </button>
                 <?php endif; ?>
+                
+                <?php if ($rol_sesion === 'Administrador' || $rol_sesion === 'Secretario'): ?>
+                    <button type="button" class="btn btn-default btn-flat btn-editar-cita" style="display:none;">
+                        Reprogramar
+                    </button>
+                <?php endif; ?>
+
+                <button type="button" class="btn btn-danger btn-flat btn-cancelar-cita" id="btn-abrir-modal-cancelar" style="display:none;">
+                    Cancelar Cita
+                </button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- MODAL NUEVA CITA -->
 <div class="modal fade" id="modal-nueva-cita">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -240,50 +278,52 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
                 </div>
                 <div class="modal-body">
 
-                    <?php if ($rol_sesion === 'Administrador'): ?>
                     <div class="form-group">
                         <label>Sede:</label>
-                        <select name="id_consultorio" class="form-control select-consultorio" required>
-                            <option value="">Seleccione sede...</option>
-                            <?php foreach ($lista_completa_consultorios as $con): ?>
-                                <option value="<?= $con['id'] ?>"><?= htmlspecialchars($con['nombre']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php if ($rol_sesion === 'Administrador'): ?>
+                            <select name="id_consultorio" class="form-control select-consultorio" required>
+                                <option value="">Seleccione sede...</option>
+                                <?php foreach ($lista_completa_consultorios as $con): ?>
+                                    <option value="<?= $con['id'] ?>"><?= htmlspecialchars($con['nombre']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php else: ?>
+                            <input type="hidden" name="id_consultorio" value="<?= htmlspecialchars($id_consultorio_sesion) ?>" class="select-consultorio-oculto">
+                            <input type="text" class="form-control" value="Sede Asignada" disabled>
+                        <?php endif; ?>
                     </div>
-                    <?php else: ?>
-                        <input type="hidden" name="id_consultorio"
-                            value="<?= htmlspecialchars($id_consultorio_sesion) ?>"
-                            class="select-consultorio">
-                    <?php endif; ?>
 
                     <div class="form-group">
                         <label>Doctor:</label>
                         <?php if ($rol_sesion !== 'Doctor'): ?>
-                            <select name="id_doctor" class="form-control select-doctor" required
-                                <?= ($rol_sesion === 'Administrador') ? 'disabled' : '' ?>>
-                                <option value="">
-                                    <?= ($rol_sesion === 'Administrador') ? 'Seleccione sede primero...' : 'Seleccione Doctor...' ?>
-                                </option>
+                            <select name="id_doctor" class="form-control select-doctor" required <?= ($rol_sesion === 'Administrador') ? 'disabled' : '' ?>>
+                                <option value=""><?= ($rol_sesion === 'Administrador') ? 'Seleccione sede primero...' : 'Seleccione Doctor...' ?></option>
                             </select>
                         <?php else: ?>
-                            <input type="hidden" name="id_doctor" value="<?= htmlspecialchars($id_usuario_sesion) ?>" class="select-doctor">
-                            <input type="text" class="form-control"
-                                value="Dr/a. <?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido']) ?>"
-                                disabled>
+                            <input type="hidden" name="id_doctor" value="<?= htmlspecialchars($id_usuario_sesion) ?>" class="doctor-oculto">
+                            <input type="text" class="form-control" value="Dr/a. <?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido']) ?>" disabled>
                         <?php endif; ?>
                     </div>
 
                     <div class="form-group">
                         <label>Tratamiento:</label>
-                        <select name="id_tratamiento" class="form-control select-tratamiento" required disabled>
-                            <option>Seleccione Doctor primero</option>
-                        </select>
+                        <?php if ($rol_sesion === 'Doctor'): ?>
+                            <select name="id_tratamiento" class="form-control select2" required style="width: 100%;">
+                                <option value="">Seleccione tratamiento...</option>
+                                <?php foreach ($tratamientos_disponibles as $trat): ?>
+                                    <option value="<?= $trat['id'] ?>"><?= htmlspecialchars($trat['nombre']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php else: ?>
+                            <select name="id_tratamiento" class="form-control select-tratamiento" required disabled>
+                                <option>Seleccione Doctor primero</option>
+                            </select>
+                        <?php endif; ?>
                     </div>
 
                     <div class="form-group">
                         <label>Paciente:</label>
-                        <select name="id_paciente" class="form-control select2 select-paciente"
-                            style="width:100%;" required>
+                        <select name="id_paciente" class="form-control select2 select-paciente" style="width:100%;" required>
                             <option value="">-- Buscar Paciente --</option>
                             <?php foreach ($pacientes_agenda as $pac): ?>
                                 <option value="<?= $pac['id'] ?>">
@@ -296,23 +336,18 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
 
                     <div class="form-group">
                         <label>Cobertura:</label>
-                        <select name="id_tipo_pago" class="form-control select-tipo-pago" required disabled></select>
+                        <select name="id_tipo_pago" class="form-control select-tipo-pago select-cobertura" required disabled></select>
                         <input type="hidden" name="id_cobertura_aplicada" class="input-cobertura-aplicada">
                     </div>
 
                     <div class="row">
-                        <div class="col-md-5">
+                        <div class="col-md-6">
                             <label>Fecha:</label>
-                            <input type="date" name="fecha" class="form-control input-fecha"
-                                required min="<?= date('Y-m-d') ?>">
+                            <input type="date" name="fecha" class="form-control input-fecha" required min="<?= date('Y-m-d') ?>">
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label>Hora Inicio:</label>
                             <select name="hora_inicio" class="form-control select-hora-inicio" required disabled></select>
-                        </div>
-                        <div class="col-md-3">
-                            <label>Fin Aprox:</label>
-                            <input type="time" name="hora_fin" class="form-control input-hora-fin" readonly>
                         </div>
                     </div>
 
@@ -326,7 +361,6 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
     </div>
 </div>
 
-<!-- MODAL EDITAR CITA -->
 <?php if ($rol_sesion !== 'Doctor'): ?>
 <div class="modal fade" id="modal-editar-cita">
     <div class="modal-dialog">
@@ -341,61 +375,46 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
                     <?php if ($rol_sesion === 'Administrador'): ?>
                     <div class="form-group">
                         <label>Sede:</label>
-                        <select name="id_consultorio" id="consultorio_display_editar"
-                            class="form-control select-consultorio" required>
+                        <select name="id_consultorio" id="consultorio_display_editar" class="form-control select-consultorio" required>
                             <?php foreach ($lista_completa_consultorios as $con): ?>
                                 <option value="<?= $con['id'] ?>"><?= htmlspecialchars($con['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <?php else: ?>
-                        <input type="hidden" name="id_consultorio" id="consultorio_display_editar"
-                            value="<?= htmlspecialchars($id_consultorio_sesion) ?>"
-                            class="select-consultorio">
+                        <input type="hidden" name="id_consultorio" id="consultorio_display_editar" value="<?= htmlspecialchars($id_consultorio_sesion) ?>" class="select-consultorio">
                     <?php endif; ?>
+                    
                     <div class="form-group">
                         <label>Doctor:</label>
-                        <select name="id_doctor_editar" id="id_doctor_editar"
-                            class="form-control select-doctor" required></select>
+                        <select name="id_doctor_editar" id="id_doctor_editar" class="form-control select-doctor" required></select>
                     </div>
                     <div class="form-group">
                         <label>Tratamiento:</label>
-                        <select name="id_tratamiento_editar" id="id_tratamiento_editar"
-                            class="form-control select-tratamiento" required></select>
+                        <select name="id_tratamiento_editar" id="id_tratamiento_editar" class="form-control select-tratamiento" required></select>
                     </div>
                     <div class="form-group">
                         <label>Paciente:</label>
-                        <select name="id_paciente_editar" id="id_paciente_editar"
-                            class="form-control select2 select-paciente" style="width:100%;" required>
+                        <select name="id_paciente_editar" id="id_paciente_editar" class="form-control select2 select-paciente" style="width:100%;" required>
                             <?php foreach ($pacientes_agenda as $pac): ?>
-                                <option value="<?= $pac['id'] ?>">
-                                    <?= htmlspecialchars($pac['apellido'] . ' ' . $pac['nombre']) ?>
-                                </option>
+                                <option value="<?= $pac['id'] ?>"><?= htmlspecialchars($pac['apellido'] . ' ' . $pac['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="form-group">
                         <label>Cobertura:</label>
-                        <select name="id_tipo_pago_editar" id="id_tipo_pago_editar"
-                            class="form-control select-tipo-pago" required></select>
-                        <input type="hidden" name="id_cobertura_aplicada_editar"
-                            id="id_cobertura_aplicada_editar" class="input-cobertura-aplicada">
+                        <select name="id_tipo_pago_editar" id="id_tipo_pago_editar" class="form-control select-tipo-pago select-cobertura" required></select>
+                        <input type="hidden" name="id_cobertura_aplicada_editar" id="id_cobertura_aplicada_editar" class="input-cobertura-aplicada">
                     </div>
+                    
                     <div class="row">
-                        <div class="col-md-5">
+                        <div class="col-md-6">
                             <label>Fecha:</label>
-                            <input type="date" name="fecha_editar" id="fecha_editar"
-                                class="form-control input-fecha" required>
+                            <input type="date" name="fecha_editar" id="fecha_editar" class="form-control input-fecha" required>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label>Hora Inicio:</label>
-                            <select name="hora_inicio_editar" id="hora_inicio_editar"
-                                class="form-control select-hora-inicio" required></select>
-                        </div>
-                        <div class="col-md-3">
-                            <label>Fin Aprox:</label>
-                            <input type="time" name="hora_fin_editar" id="hora_fin_editar"
-                                class="form-control input-hora-fin" readonly>
+                            <select name="hora_inicio_editar" id="hora_inicio_editar" class="form-control select-hora-inicio" required></select>
                         </div>
                     </div>
                 </div>
@@ -409,7 +428,6 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
 </div>
 <?php endif; ?>
 
-<!-- MODAL BLOQUEO -->
 <div class="modal fade" id="modal-bloqueo-doctor">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -418,39 +436,32 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
                     <h4 class="modal-title"><i class="fa fa-lock"></i> Bloquear Agenda</h4>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="id_doctor"
-                        value="<?= ($rol_sesion === 'Doctor') ? $id_usuario_sesion : '' ?>"
-                        id="id_doctor_bloqueo">
+                    <input type="hidden" name="id_doctor" value="<?= ($rol_sesion === 'Doctor') ? $id_usuario_sesion : '' ?>" id="id_doctor_bloqueo">
                     <input type="hidden" name="id_consultorio" value="<?= $id_consultorio_sesion ?>">
                     <div class="row">
                         <div class="col-md-6">
                             <label>Inicio:</label>
-                            <input type="datetime-local" name="inicio_bloqueo"
-                                id="inicio_bloqueo_input" class="form-control" required>
+                            <input type="datetime-local" name="inicio_bloqueo" id="inicio_bloqueo_input" class="form-control" required>
                         </div>
                         <div class="col-md-6">
                             <label>Fin:</label>
-                            <input type="datetime-local" name="fin_bloqueo"
-                                id="fin_bloqueo_input" class="form-control" required>
+                            <input type="datetime-local" name="fin_bloqueo" id="fin_bloqueo_input" class="form-control" required>
                         </div>
                     </div>
                     <div class="form-group" style="margin-top:10px;">
                         <label>Motivo:</label>
-                        <input type="text" name="motivo_bloqueo" class="form-control"
-                            placeholder="Ej: Congreso, Emergencia..." required>
+                        <input type="text" name="motivo_bloqueo" class="form-control" placeholder="Ej: Congreso, Emergencia..." required>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cerrar</button>
-                    <button type="submit" name="guardar_bloqueo_doctor" class="btn btn-flat"
-                        style="background:#2c3e50; color:white;">Confirmar Bloqueo</button>
+                    <button type="submit" name="guardar_bloqueo_doctor" class="btn btn-flat" style="background:#2c3e50; color:white;">Confirmar Bloqueo</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- MODAL RESUMEN DÍA -->
 <div class="modal fade" id="modal-resumen-dia">
     <div class="modal-dialog modal-lg">
         <div class="modal-content" style="border-radius:8px;">
@@ -484,6 +495,212 @@ $pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modal-cancelar-cita">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="form-cancelar-cita">
+                <div class="modal-header bg-danger text-white">
+                    <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-ban"></i> Cancelar Cita</h4>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id_cita" id="id_cita_cancelar">
+                    <p>¿Está seguro que desea cancelar esta cita? Esta acción no se puede deshacer.</p>
+                    <div class="form-group">
+                        <label>Motivo de cancelación (Obligatorio):</label>
+                        <textarea name="motivo" id="motivo_cancelacion" class="form-control" rows="3" required placeholder="Ej: El paciente llamó para cancelar..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cerrar</button>
+                    <button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> Confirmar Cancelación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php if ($rol_sesion === 'Doctor'): ?>
+<div class="modal fade" id="modal-finalizar-cita" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <form id="form-finalizar-cita">
+            <div class="modal-content">
+                <div class="modal-header bg-green text-white">
+                    <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-user-md"></i> Finalizar Atención Médica</h4>
+                </div>
+
+                <div class="modal-body" style="max-height: 75vh; overflow-y: auto; background-color: #f9fafc;">
+                    
+                    <input type="hidden" name="id_cita_finalizar" id="id_cita_finalizar">
+
+                    <div class="box box-solid box-default">
+                        <div class="box-header with-border">
+                            <h4 class="box-title text-green"><i class="fa fa-credit-card"></i> 1. Facturación / Cobertura</h4>
+                        </div>
+                        <div class="box-body">
+                            <label>Cobertura Aplicada a esta Cita:</label>
+                            <select name="id_tipo_pago_finalizar" class="form-control select-cobertura select2" style="width:100%" required>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="box box-solid box-default">
+                        <div class="box-header with-border">
+                            <h4 class="box-title text-green"><i class="fa fa-heartbeat"></i> 2. Historia Clínica</h4>
+                        </div>
+                        <div class="box-body">
+                            <div class="row">
+                                <div class="col-md-6 form-group">
+                                    <label>Peso (kg):</label>
+                                    <input type="number" step="0.1" name="peso" class="form-control" placeholder="Ej: 75.5">
+                                </div>
+                                <div class="col-md-6 form-group">
+                                    <label>Presión Arterial:</label>
+                                    <input type="text" name="presion_arterial" class="form-control" placeholder="Ej: 120/80">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Tratamientos Realizados:</label>
+                                <select class="form-control select2" name="tratamientos[]" multiple style="width: 100%;">
+                                    <?php foreach ($tratamientos_disponibles as $trat): ?>
+                                        <option value="<?= $trat['id'] ?>"><?= htmlspecialchars($trat['nombre']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Diagnóstico / Observaciones Clínicas:</label>
+                                <textarea class="form-control" name="observaciones" rows="3" required placeholder="Evolución..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="box box-solid box-default">
+                        <div class="box-header with-border">
+                            <h4 class="box-title text-green"><i class="fa fa-medkit"></i> 3. Receta Médica</h4>
+                        </div>
+                        <div class="box-body">
+                            
+                            <div class="row" style="margin-bottom: 15px;">
+                                <div class="col-md-6">
+                                    <label>Medicamento en Inventario:</label>
+                                    <div class="input-group">
+                                        <select class="form-control select2" id="select-medicamento-inventario" style="width: 100%;">
+                                            <option value="">Buscar en inventario...</option>
+                                            <?php foreach ($presentaciones_agrupadas as $farmaco => $presentaciones): ?>
+                                                <optgroup label="<?= htmlspecialchars($farmaco) ?>">
+                                                    <?php foreach ($presentaciones as $pres): ?>
+                                                        <option value="<?= $pres['id'] ?>" data-nombre="<?= htmlspecialchars($farmaco . ' - ' . $pres['presentacion']) ?>">
+                                                            <?= htmlspecialchars($pres['presentacion']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </optgroup>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn btn-success btn-flat" id="btn-anadir-de-inventario"><i class="fa fa-plus"></i></button>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Medicamento Manual / Libre:</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="input-medicamento-manual" placeholder="Ej: Paracetamol 500mg">
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn btn-primary btn-flat" id="btn-anadir-manual"><i class="fa fa-pencil"></i> Añadir</button>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-bordered">
+                                    <thead class="bg-gray">
+                                        <tr>
+                                            <th>Medicamento</th>
+                                            <th width="15%">Dosis</th>
+                                            <th width="20%">Frecuencia</th>
+                                            <th width="25%">Instrucciones</th>
+                                            <th width="5%"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody-receta-actual"></tbody>
+                                </table>
+                            </div>
+                            <input type="hidden" name="receta_json" id="receta_json_hidden">
+                            <div class="form-group">
+                                <label>Indicaciones Generales:</label>
+                                <textarea class="form-control" name="indicaciones_receta" rows="2" placeholder="Reposo, dieta, etc..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="box box-solid box-default">
+                        <div class="box-header with-border">
+                            <h4 class="box-title text-green"><i class="fa fa-file-pdf-o"></i> 4. Generación de Documentos</h4>
+                        </div>
+                        <div class="box-body">
+                            <div class="row">
+                                <div class="col-md-6"><label><input type="checkbox" id="generar_certificado_check"> Emitir Certificado Médico</label></div>
+                                <div class="col-md-6"><label><input type="checkbox" id="generar_receta_check"> Emitir Receta en PDF</label></div>
+                            </div>
+
+                            <div id="contenedor_certificado" style="display:none; margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Plantilla Certificado:</label>
+                                            <select class="form-control select2" id="select_plantilla_certificado" style="width:100%">
+                                                <option value="">-- Manual --</option>
+                                                <?php foreach($plantillas_certificados as $p): ?>
+                                                    <option value="<?= $p['id'] ?>"><?= $p['titulo'] ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Desde:</label>
+                                            <input type="date" class="form-control" id="input_inicio_reposo" value="<?= date('Y-m-d') ?>">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Hasta:</label>
+                                            <input type="date" class="form-control" id="input_fin_reposo" value="<?= date('Y-m-d') ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                                <textarea class="form-control" name="certificado_texto_final" id="certificado_texto_final" rows="4"></textarea>
+                            </div>
+
+                            <div id="contenedor_receta_pdf" style="display:none; margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
+                                <div class="form-group">
+                                    <label>Plantilla Receta:</label>
+                                    <select class="form-control select2" id="select_plantilla_receta" style="width:100%">
+                                        <option value="">-- Manual --</option>
+                                        <?php foreach($plantillas_recetas as $p): ?>
+                                            <option value="<?= $p['id'] ?>"><?= $p['titulo'] ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <textarea class="form-control" name="receta_texto_final" id="receta_texto_final" rows="4"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer" style="background:#f4f4f4;">
+                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success btn-flat"><i class="fa fa-save"></i> Finalizar y Guardar</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php ob_start(); ?>
 <script>

@@ -141,6 +141,7 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 <script src="Vistas/js/historiaClinica.js"></script>
 <script src="Vistas/js/medicamentos.js"></script>
 
+
 <!--
     $scriptDinamico: cada módulo inyecta acá su JS específico.
     El módulo calendario.php carga calendario.js desde acá,

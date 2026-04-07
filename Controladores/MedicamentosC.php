@@ -16,6 +16,9 @@ class MedicamentosC {
         return (new MedicamentosM())->ObtenerTodasPresentacionesAprobadasM();
     }
 
+    public function ObtenerPresentacionesAgrupadasC() {
+        return MedicamentosM::ObtenerPresentacionesAprobadasAgrupadasM();
+    }
     // =========================================================================
     //  CREAR FÁRMACO (Solo Administrador)
     // =========================================================================

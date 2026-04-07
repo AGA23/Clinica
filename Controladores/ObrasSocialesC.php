@@ -15,9 +15,12 @@ class ObrasSocialesC {
         return ObrasSocialesM::ObtenerNombrePorCitaM("citas", "obras_sociales", $idCita);
     }
 
-    static public function ObtenerPlanesPorOSC($id_os) {
-        return ObrasSocialesM::VerPlanesM($id_os);
-    }
+   static public function ObtenerPlanesPorOSC($id_os) {
+    // Validamos que el ID sea numérico antes de ir al modelo
+    if (!is_numeric($id_os) || $id_os <= 0) return [];
+    
+    return ObrasSocialesM::VerPlanesM($id_os);
+}
 
     // =========================================================================
     // GESTIÓN DE OBRAS SOCIALES

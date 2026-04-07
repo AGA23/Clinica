@@ -3,382 +3,677 @@
 class CitasC {
 
     // =========================================================================
-    // MÉTODOS PARA OBTENER DATOS (VISTAS)
+    // HELPERS PRIVADOS
     // =========================================================================
 
-    public function VerCitasC() {
-        $id_consultorio = ($_SESSION['rol'] === 'Secretario') ? ($_SESSION['id_consultorio'] ?? null) : null;
-        return (new CitasM())->VerTodasLasCitasM($id_consultorio);
-    }
-
-    public function VerCitasPacienteC($id_paciente) {
-        return (new CitasM())->VerCitasPacienteM($id_paciente);
-    }
-
-    public function ObtenerCitaC($id_cita) {
-        if (!is_numeric($id_cita) || $id_cita <= 0) { return false; }
-        return (new CitasM())->ObtenerCitaM($id_cita);
-    }
-
-    public function VerCitasDoctorC($id_doctor) {
-        return (new CitasM())->VerCitasDoctorM($id_doctor); 
-    }
-    
-    public function VerHistorialClinicoC($filtros) {
-
-        $rol = $_SESSION['rol'] ?? null;
-        $id_usuario = $_SESSION['id'] ?? null;
-        $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-
-        return (new CitasM())->BuscarEnHistorialM(
-         $filtros,
-         $rol,
-         $id_usuario,
-         $id_consultorio
-       );
-      }
-    public function ListarDoctoresParaAgendaC() {
-        if (!isset($_SESSION['rol'])) return [];
-        if ($_SESSION['rol'] === 'Administrador') { 
-            return (new DoctoresM())->ListarDoctoresM(); 
-        } elseif ($_SESSION['rol'] === 'Secretario' && isset($_SESSION['id_consultorio'])) {
-            return (new DoctoresM())->ListarDoctoresPorConsultorioM($_SESSION['id_consultorio']);
-        }
-        return [];
-    }
-
-    public function ObtenerHorariosDisponiblesC($id_doctor, $fecha) {
-        return (new CitasM())->ObtenerHorariosDisponiblesM($id_doctor, $fecha);
-    }
-    
-    public function ObtenerNombreCoberturaC($idCita) {
-        $citasM = new CitasM();
-        $datosCita = $citasM->ObtenerIdsPagoCitaM("citas", $idCita);
-        if ($datosCita) {
-            $nombre = $citasM->ObtenerNombreCoberturaCitaM($datosCita['id_cobertura_aplicada'], $datosCita['id_tipo_pago']);
-            return ["success" => true, "nombre" => $nombre];
-        } else {
-            return ["success" => false, "nombre" => "Cita no encontrada"];
-        }
-    }
-
-    public function MarcarAusentesAutomaticoC() {
-        return (new CitasM())->MarcarAusentesAutomaticoM();
-    }
-
-    // =========================================================================
-    // MOTOR PRIVADO: CREACIÓN DE CITAS
-    // =========================================================================
-    
-    private function ejecutarCreacionCita($id_doctor, $id_consultorio, $id_paciente, $id_tratamiento, $fecha, $hora_inicio, $hora_fin, $id_tipo_pago, $id_cobertura_aplicada) {
-        
-        // [BLINDAJE DOCKER/STRICT MODE]: Convertir string vacío "" a NULL
-        $id_tipo_pago_final = empty($id_tipo_pago) ? null : $id_tipo_pago;
-        $id_cobertura_final = empty($id_cobertura_aplicada) ? null : $id_cobertura_aplicada;
-
-        $datosCita = [
-            "id_doctor"             => $id_doctor,
-            "id_consultorio"        => $id_consultorio,
-            "id_paciente"           => $id_paciente,
-            "nyaP"                  => (new PacientesM())->ObtenerNombrePacienteM($id_paciente),
-            "motivo"                => (new TratamientosM())->ObtenerNombreTratamientoM($id_tratamiento),
-            "inicio"                => $fecha . ' ' . $hora_inicio . ':00',
-            "fin"                   => $fecha . ' ' . $hora_fin . ':00',
-            "estado"                => "Pendiente",
-            "observaciones"         => "",
-            "id_tipo_pago"          => $id_tipo_pago_final,
-            "id_cobertura_aplicada" => $id_cobertura_final
+    /**
+     * Devuelve datos de sesión del usuario actual como array tipado.
+     */
+    private function sesion(): array {
+        return [
+            'id'             => (int)($_SESSION['id']             ?? 0),
+            'rol'            => (string)($_SESSION['rol']         ?? ''),
+            'id_consultorio' => (int)($_SESSION['id_consultorio'] ?? 0),
         ];
+    }
+
+    /**
+     * Valida un ID entero positivo.
+     * Retorna el entero, o lanza InvalidArgumentException si es inválido.
+     */
+    private function validarId(mixed $valor, string $nombre = 'ID'): int {
+        $id = filter_var($valor, FILTER_VALIDATE_INT);
+        if ($id === false || $id <= 0) {
+            throw new InvalidArgumentException("{$nombre} inválido.");
+        }
+        return $id;
+    }
+
+    /**
+     * Convierte "" / "0" / false / "null" a null para columnas nullable de BD.
+     */
+    private function normalizarNull(mixed $valor): mixed {
+        return ($valor === '' || $valor === '0' || $valor === false || $valor === 'null') ? null : $valor;
+    }
+
+    /**
+     * Verifica que el usuario de sesión tiene permiso de operar sobre $cita.
+     * Retorna true, o lanza una Exception con el mensaje de error.
+     */
+   private function verificarPropiedadCita(array $cita): void {
+        $s = $this->sesion();
         
-        $citasM = new CitasM();
-        $resultado = $citasM->CrearCitaM("citas", $datosCita);
+        // Fíjate que ahora es solo "return;"
+        if ($s['rol'] === 'Administrador') return;
+        if ($s['rol'] === 'Doctor'     && $cita['id_doctor']     == $s['id'])             return;
+        if ($s['rol'] === 'Secretario' && $cita['id_consultorio'] == $s['id_consultorio']) return;
+        
+        throw new Exception("Permiso denegado sobre esta cita.");
+    }
+
+    // =========================================================================
+    // MOTOR PRIVADO: CREACIÓN
+    // =========================================================================
+
+    /**
+     * Crea la cita con fin = NULL.
+     * hora_fin se ignora — el fin real lo escribe FinalizarCitaC().
+     */
+    private function ejecutarCreacionCita(
+        int $id_doctor, int $id_consultorio, int $id_paciente, int $id_tratamiento,
+        string $fecha, string $hora_inicio,
+        mixed $id_tipo_pago, mixed $id_cobertura_aplicada
+    ): bool|string {
+        $datosCita = [
+            'id_doctor'            => $id_doctor,
+            'id_consultorio'       => $id_consultorio,
+            'id_paciente'          => $id_paciente,
+            'motivo'               => (new TratamientosM())->ObtenerNombreTratamientoM($id_tratamiento),
+            'inicio'               => $fecha . ' ' . $hora_inicio . ':00',
+            'estado'               => 'Pendiente',
+            'observaciones'        => '',
+            'id_tipo_pago'         => $this->normalizarNull($id_tipo_pago),
+            'id_cobertura_aplicada'=> $this->normalizarNull($id_cobertura_aplicada),
+        ];
+
+        $resultado = (new CitasM())->CrearCitaM('citas', $datosCita);
 
         if ($resultado === true) {
-            // [BUENA PRÁCTICA]: Forma segura de obtener el ID sin depender del método getPDO()
-            $id_nueva_cita = ConexionBD::getInstancia()->lastInsertId();
-            $this->registrarLogCreacionCita($id_nueva_cita, $datosCita);
-            return true;
+            $id_nueva = (int)ConexionBD::getInstancia()->lastInsertId();
+            $this->registrarLogCreacionCita($id_nueva, $datosCita);
+
+            // Asociar tratamiento a la cita recién creada
+            if ($id_tratamiento > 0) {
+                (new CitasM())->AsociarTratamientosACita($id_nueva, [$id_tratamiento]);
+            }
         }
         return $resultado;
     }
 
-    private function registrarLogCreacionCita($id_nueva_cita, $datosCita) {
-        $nombreDoctor = (new DoctoresM())->ObtenerNombrePorIdM($datosCita['id_doctor']);
-        $nombrePaciente = $datosCita['nyaP'];
-        $descripcionLog = "Cita creada para '{$nombrePaciente}' con Dr(a). '{$nombreDoctor}'. Motivo: " . $datosCita['motivo'];
+    private function registrarLogCreacionCita(int $id_nueva_cita, array $datosCita): void {
+        if (!class_exists('LogCitasC')) return;
+        $nombreDoctor   = (new DoctoresM())->ObtenerNombrePorIdM($datosCita['id_doctor']);
+        $nombrePaciente = (new CitasM())->obtenerNombrePaciente($datosCita['id_paciente']);
+        $desc = "Cita creada para '{$nombrePaciente}' con Dr(a). '{$nombreDoctor}'. Motivo: " . $datosCita['motivo'];
+        (new LogCitasC())->RegistrarCambioCitaC($id_nueva_cita, 'Creación de Cita', 'N/A', $desc);
+    }
 
-        if (class_exists('LogCitasC')) {
-            (new LogCitasC())->RegistrarCambioCitaC($id_nueva_cita, 'Creación de Cita', 'N/A', $descripcionLog);
+    // =========================================================================
+    // MÉTODOS PÚBLICOS DE CREACIÓN
+    // =========================================================================
+
+    public function CrearCitaC(): bool|string {
+        if (!isset($_POST['crear_cita_doctor'])) return false;
+
+        $s = $this->sesion();
+        if ($s['rol'] !== 'Doctor' || $s['id'] <= 0) {
+            return "Error de permisos: solo doctores pueden usar esta acción.";
+        }
+
+        foreach (['id_consultorio','id_paciente','id_tratamiento','fecha','hora_inicio'] as $campo) {
+            if (empty($_POST[$campo])) return "Falta el campo: {$campo}";
+        }
+
+        return $this->ejecutarCreacionCita(
+            $s['id'],
+            (int)$_POST['id_consultorio'],
+            (int)$_POST['id_paciente'],
+            (int)$_POST['id_tratamiento'],
+            $_POST['fecha'],
+            $_POST['hora_inicio'],
+            $_POST['id_tipo_pago']          ?? null,
+            $_POST['id_cobertura_aplicada'] ?? null
+        );
+    }
+
+    public function CrearCitaAdminC(): void {
+        if (!isset($_POST['id_consultorio'])) return;
+
+        $s = $this->sesion();
+        if ($s['rol'] !== 'Administrador') return;
+
+        if (empty($_POST['id_consultorio'])) {
+            AlertasHelper::redirigir('calendario-admin', 'Debe seleccionar un consultorio.', 'danger', 'mensaje_calendario');
+            return;
+        }
+
+        $resultado = $this->ejecutarCreacionCita(
+            (int)$_POST['id_doctor'],
+            (int)$_POST['id_consultorio'],
+            (int)$_POST['id_paciente'],
+            (int)$_POST['id_tratamiento'],
+            $_POST['fecha'],
+            $_POST['hora_inicio'],
+            $_POST['id_tipo_pago']          ?? null,
+            $_POST['id_cobertura_aplicada'] ?? null
+        );
+
+        if ($resultado === true) {
+            AlertasHelper::redirigir('calendario-admin', 'Cita creada con éxito.', 'success', 'mensaje_calendario');
+        } else {
+            AlertasHelper::redirigir('calendario-admin', 'Error: ' . $resultado, 'danger', 'mensaje_calendario');
+        }
+    }
+
+    public function CrearCitaSecretarioC(): void {
+        if (!isset($_POST['crear_cita_secretario'])) return;
+
+        $s = $this->sesion();
+        $redirect = $_POST['redirect_url'] ?? 'calendario-citas';
+
+        // El consultorio siempre viene de la sesión del secretario
+        $id_consultorio = ($s['rol'] === 'Secretario') ? $s['id_consultorio'] : (int)($_POST['id_consultorio'] ?? 0);
+
+        if ($id_consultorio <= 0) {
+            AlertasHelper::redirigir($redirect, 'Consultorio no detectado.', 'danger', 'mensaje_calendario');
+            return;
+        }
+
+        $resultado = $this->ejecutarCreacionCita(
+            (int)$_POST['id_doctor'],
+            $id_consultorio,
+            (int)$_POST['id_paciente'],
+            (int)$_POST['id_tratamiento'],
+            $_POST['fecha'],
+            $_POST['hora_inicio'],
+            $_POST['id_tipo_pago']          ?? null,
+            $_POST['id_cobertura_aplicada'] ?? null
+        );
+
+        if ($resultado === true) {
+            AlertasHelper::redirigir($redirect, 'Cita creada con éxito.', 'success', 'mensaje_calendario');
+        } else {
+            AlertasHelper::redirigir($redirect, 'Error: ' . $resultado, 'danger', 'mensaje_calendario');
         }
     }
 
     // =========================================================================
-    // MÉTODOS PÚBLICOS DE CREACIÓN DE CITAS
+    // LECTURA
     // =========================================================================
 
-public function ListarCitasCalendarioC($filtros, $rol_sesion = null, $id_usuario_sesion = null) {
+    public function VerCitasC(): array {
+        $s = $this->sesion();
+        $id_con = ($s['rol'] === 'Secretario') ? $s['id_consultorio'] : null;
+        return CitasM::VerTodasLasCitasM($id_con);
+    }
 
-    // =========================================================================
-    // 1. NORMALIZAR FECHAS — el modelo ListarCitasCalendarioM necesita hora,
-    //    ObtenerBloqueosCalendarioM y ObtenerMantenimientoConsultoriosM también.
-    // =========================================================================
-    $filtros_con_hora = $filtros;
-    $filtros_con_hora['start'] = $filtros['start'] . ' 00:00:00';
-    $filtros_con_hora['end']   = $filtros['end']   . ' 23:59:59';
+    public function VerCitasPacienteC(int $id_paciente): array {
+        return (new CitasM())->VerCitasPacienteM($id_paciente);
+    }
 
-    // =========================================================================
-    // 2. OBTENER CITAS DESDE EL MODELO
-    // =========================================================================
-    $citas = (new CitasM())->ListarCitasCalendarioM($filtros);
-    if (!is_array($citas)) $citas = [];
-
-    $eventos  = [];
-    $ahora    = new DateTime();
-
-    // =========================================================================
-    // 3. TRANSFORMAR CADA CITA EN EVENTO FULLCALENDAR (SEMÁFORO DE COLORES)
-    // =========================================================================
-    foreach ($citas as $cita) {
-
-        // Seguridad: el Doctor solo ve sus propias citas
-        if ($rol_sesion === 'Doctor' && (int)$cita['id_doctor'] !== (int)$id_usuario_sesion) {
-            continue;
+    public function ObtenerCitaC(mixed $id_cita): array|false {
+        try {
+            return (new CitasM())->ObtenerCitaM($this->validarId($id_cita));
+        } catch (InvalidArgumentException) {
+            return false;
         }
-
-        // Usar los nombres correctos de columna que devuelve la query (inicio/fin)
-        $inicio       = new DateTime($cita['inicio']);
-        $fin_estimado = new DateTime($cita['fin']);
-        $estado       = $cita['estado'] ?? 'Pendiente';
-        $retraso      = 'NO';
-
-        // --- Lógica del semáforo ---
-      if (in_array($estado, ['Completada', 'Finalizada'])) {
-    $color = '#27ae60';         // Verde — atendida
-
-} elseif ($estado === 'En Curso') {
-    if ($ahora > $fin_estimado) {
-        $color   = '#e67e22';   // Naranja Fuerte — ATRASADO (se extendió)
-        $retraso = 'SI';
-    } else {
-        $color = '#2980b9';     // Azul — atendiendo a tiempo
     }
 
-} elseif ($estado === 'En Espera') {
-    if ($ahora > $inicio) {
-        $color   = '#c0392b';   // Rojo — lleva rato esperando sin ser atendido
-        $retraso = 'SI';
-    } else {
-        $color = '#d68910';     // Naranja — llegó y espera en sala
+    public function VerCitasDoctorC(int $id_doctor): array {
+        return (new CitasM())->VerCitasDoctorM($id_doctor);
     }
 
-} elseif ($estado === 'Pendiente') {
-    // Pendiente siempre es futura o muy reciente — el cron ya convierte las vencidas a Ausente
-    $color = '#647687';         // Gris Pizarra — cita programada
-
-} elseif ($estado === 'Ausente') {
-    $color = '#8c6b9e';         // Púrpura — paciente no se presentó (viene del cron)
-
-} elseif ($estado === 'Cancelada') {
-    $color = '#34495e';         // Gris Oscuro
-
-} else {
-    $color = '#647687';         // Fallback
-}
-
-        // --- Armar el evento con los nombres de columna correctos ---
-        $eventos[] = [
-            'id'    => $cita['id'],
-            'title' => trim($cita['apellido_p'] . ' ' . $cita['nombre_p']),
-            'start' => $cita['inicio'],
-            'end'   => $cita['fin'],
-            'color' => $color,
-            'tipo'  => 'cita',
-            'extendedProps' => [
-                'paciente'    => trim($cita['apellido_p'] . ' ' . $cita['nombre_p']),
-                'dni'         => $cita['dni']         ?? 'S/D',
-                'doctor'      => 'Dr/a. ' . trim($cita['apellido_d'] . ' ' . $cita['nombre_d']),
-                'consultorio' => $cita['consultorio'] ?? 'S/D',
-                'tratamiento' => $cita['tratamiento'] ?? 'Consulta Gral.',
-                'cobertura'   => $cita['cobertura']   ?? 'Particular',
-                'motivo'      => $cita['motivo']      ?? '',
-                'estado'      => $estado,
-                'retraso'     => $retraso,
-            ]
-        ];
-    }
-
-    // =========================================================================
-    // 4. OBTENER Y AGREGAR BLOQUEOS DE DOCTORES
-    //    Usa $filtros_con_hora para que el BETWEEN funcione correctamente
-    // =========================================================================
-    $bloqueos = (new CitasM())->ObtenerBloqueosCalendarioM($filtros_con_hora);
-    if (!is_array($bloqueos)) $bloqueos = [];
-
-    foreach ($bloqueos as $bloq) {
-
-        // El Doctor solo ve sus propios bloqueos
-        if ($rol_sesion === 'Doctor' && (int)$bloq['id_doctor'] !== (int)$id_usuario_sesion) {
-            continue;
-        }
-
-        $eventos[] = [
-            'id'    => 'B' . $bloq['id'],
-            'title' => 'BLOQUEADO: ' . ($bloq['motivo'] ?? ''),
-            'start' => $bloq['inicio'],
-            'end'   => $bloq['fin'],
-            'color' => '#2c3e50',
-            'tipo'  => 'bloqueo',
-            'extendedProps' => [
-                'motivo' => $bloq['motivo'] ?? ''
-            ]
-        ];
-    }
-
-    // =========================================================================
-    // 5. OBTENER Y AGREGAR MANTENIMIENTOS DE CONSULTORIOS
-    // =========================================================================
-    $mantenimientos = (new CitasM())->ObtenerMantenimientoConsultoriosM($filtros_con_hora);
-    if (!is_array($mantenimientos)) $mantenimientos = [];
-
-    foreach ($mantenimientos as $mant) {
-        $eventos[] = [
-            'id'    => 'M' . $mant['id'],
-            'title' => 'SEDE EN MANTENIMIENTO',
-            'start' => $mant['fecha'],
-            'color' => '#922b21',
-            'tipo'  => 'bloqueo',
-            'allDay'=> true,
-            'extendedProps' => [
-                'motivo' => $mant['motivo'] ?? ''
-            ]
-        ];
-    }
-
-    return $eventos;
-}
-
-   public function CambiarEstadoSemaforoC($id_cita, $nuevo_estado) {
-        $id_usuario = $_SESSION['id'] ?? 0;
-        $rol_usuario = $_SESSION['rol'] ?? 'Sistema';
-        return (new CitasM())->ActualizarTiemposCitaM($id_cita, $nuevo_estado, $id_usuario, $rol_usuario);
-    }
-
-    public function CrearCitaC() {
-        if (isset($_POST["crear_cita_doctor"])) {
-            if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Doctor' || !isset($_SESSION['id'])) {
-                return "Error de permisos: Esta acción solo está permitida para doctores.";
+    public function VerHistorialClinicoC(array $filtros): array {
+        $s = $this->sesion();
+        $citas = (new CitasM())->BuscarEnHistorialM($filtros, $s['rol'], $s['id'], $s['id_consultorio']);
+        
+        $paciente_info = null;
+        
+        // Si encontró citas y buscamos a alguien específico, extraemos los datos de ese paciente
+        if (!empty($citas) && !empty($filtros['palabra_clave'])) {
+            $id_paciente_encontrado = $citas[0]['id_paciente'];
+            $pacientesM = new PacientesM();
+            
+            // 1. Traemos los datos básicos del paciente
+            $paciente_info = $pacientesM->ObtenerPacienteM($id_paciente_encontrado);
+            
+            // 2. Traemos las condiciones clínicas y las "inyectamos" en el arreglo del paciente
+            if ($paciente_info) {
+                // Nota: Verifica si en tu base de datos el tipo está en singular ('Alergia') o plural ('Alergias')
+                $paciente_info['alergias']     = $pacientesM->ObtenerCondicionesClinicasM($id_paciente_encontrado, 'Alergia');
+                $paciente_info['enfermedades'] = $pacientesM->ObtenerCondicionesClinicasM($id_paciente_encontrado, 'Enfermedad');
             }
-            
-            $campos_requeridos = ['id_consultorio', 'id_paciente', 'id_tratamiento', 'fecha', 'hora_inicio', 'hora_fin']; 
-            foreach ($campos_requeridos as $campo) {
-                if (!isset($_POST[$campo]) || empty(trim($_POST[$campo]))) return "Error: Falta el campo " . $campo;
-            }
-
-            return $this->ejecutarCreacionCita(
-                $_SESSION["id"], $_POST["id_consultorio"], $_POST["id_paciente"], $_POST["id_tratamiento"], 
-                $_POST["fecha"], $_POST["hora_inicio"], $_POST["hora_fin"], $_POST["id_tipo_pago"] ?? null, $_POST["id_cobertura_aplicada"] ?? null
-            );
         }
-        return false;
+
+        // Empaquetamos la respuesta para la vista
+        return [
+            'paciente' => $paciente_info,
+            'citas'    => $citas
+        ];
     }
 
-    public function CrearCitaAdminC() {
-        if (isset($_POST["id_consultorio"]) && $_SESSION['rol'] === 'Administrador') {
-            if (empty($_POST["id_consultorio"])) {
-                AlertasHelper::redirigir("calendario-admin", "Debe seleccionar un consultorio.", "danger", "mensaje_calendario");
-                return;
-            } 
+    public function ListarDoctoresParaAgendaC(): array {
+        $s = $this->sesion();
+        if ($s['rol'] === 'Administrador') {
+            return (new DoctoresM())->ListarDoctoresM();
+        }
+        if ($s['rol'] === 'Secretario' && $s['id_consultorio'] > 0) {
+            return (new DoctoresM())->ListarDoctoresPorConsultorioM($s['id_consultorio']);
+        }
+        return [];
+    }
+
+    public function ObtenerHorariosDisponiblesC(int $id_doctor, string $fecha): array {
+        return (new CitasM())->ObtenerHorariosDisponiblesM($id_doctor, $fecha);
+    }
+
+    public function ObtenerNombreCoberturaC(int $idCita): array {
+        $citasM = new CitasM();
+        $datos  = $citasM->ObtenerIdsPagoCitaM('citas', $idCita);
+        if (!$datos) {
+            return ['success' => false, 'error' => 'Cita no encontrada.'];
+        }
+        return [
+            'success' => true,
+            'data'    => ['nombre' => $citasM->ObtenerNombreCoberturaCitaM(
+                $datos['id_cobertura_aplicada'],
+                $datos['id_tipo_pago']
+            )],
+        ];
+    }
+
+    public function MarcarAusentesAutomaticoC(): int {
+        return (new CitasM())->MarcarAusentesAutomaticoM();
+    }
+
+    // =========================================================================
+    // CALENDARIO (FULLCALENDAR)
+    // =========================================================================
+
+    /**
+     * Construye el array de eventos para FullCalendar.
+     *
+     * SEMÁFORO v2: basado únicamente en estado + timestamp actual.
+     * NO depende de fin estimado para calcular retrasos.
+     *
+     * Evento sin 'end' cuando fin = NULL → FullCalendar lo muestra como punto.
+     */
+    public function ListarCitasCalendarioC(array $filtros, ?string $rol_sesion = null, ?int $id_usuario_sesion = null): array {
+        $filtros_hora = $filtros;
+        $filtros_hora['start'] = $filtros['start'] . ' 00:00:00';
+        $filtros_hora['end']   = $filtros['end']   . ' 23:59:59';
+
+        $citas = (new CitasM())->ListarCitasCalendarioM($filtros);
+        if (!is_array($citas)) $citas = [];
+
+        $eventos = [];
+        $ahora   = new DateTime();
+
+        foreach ($citas as $cita) {
+            // Doctor solo ve sus propias citas
+            if ($rol_sesion === 'Doctor' && (int)$cita['id_doctor'] !== $id_usuario_sesion) continue;
+
+            $inicio  = new DateTime($cita['inicio']);
+            $estado  = $cita['estado'] ?? 'Pendiente';
+            $retraso = 'NO';
+
+            // ── Semáforo v2: color según estado, sin depender de fin estimado ──
+            $color = match(true) {
+                in_array($estado, ['Completada', 'Finalizada']) => '#27ae60',   // Verde
+                $estado === 'En Curso' && $ahora > $inicio      => '#e67e22',   // Naranja — atrasado
+                $estado === 'En Curso'                          => '#2980b9',   // Azul — atendiendo
+                $estado === 'En Espera' && $ahora > $inicio     => '#c0392b',   // Rojo — lleva rato esperando
+                $estado === 'En Espera'                         => '#d68910',   // Naranja — llegó y espera
+                $estado === 'Ausente'                           => '#8c6b9e',   // Púrpura
+                $estado === 'Cancelada'                         => '#34495e',   // Gris oscuro
+                default                                         => '#647687',   // Gris pizarra (Pendiente)
+            };
+
+            if (($estado === 'En Espera' || $estado === 'En Curso') && $ahora > $inicio) {
+                $retraso = 'SI';
+            }
+
+            // ── Construir evento ─────────────────────────────────────────────
+            $evento = [
+                'id'    => (int)$cita['id'],
+                'title' => trim($cita['apellido_p'] . ' ' . $cita['nombre_p']),
+                'start' => $cita['inicio'],
+                'color' => $color,
+                'tipo'  => 'cita',
+                'extendedProps' => [
+                    'paciente'    => trim($cita['apellido_p'] . ' ' . $cita['nombre_p']),
+                    'dni'         => $cita['dni']         ?? 'S/D',
+                    'doctor'      => 'Dr/a. ' . trim($cita['apellido_d'] . ' ' . $cita['nombre_d']),
+                    'consultorio' => $cita['consultorio'] ?? 'S/D',
+                    'tratamiento' => $cita['tratamiento'] ?? 'Consulta Gral.',
+                    'cobertura'   => $cita['cobertura']   ?? 'Particular',
+                    'motivo'      => $cita['motivo']      ?? '',
+                    'estado'      => $estado,
+                    'retraso'     => $retraso,
+                ],
+            ];
+
+            // Solo agregar 'end' si fin no es NULL (evita calcular duración en frontend)
+            if (!empty($cita['fin'])) {
+                $evento['end'] = $cita['fin'];
+            }
+
+            $eventos[] = $evento;
+        }
+
+      // ── Bloqueos ─────────────────────────────────────────────────────────
+        $bloqueos = (new CitasM())->ObtenerBloqueosCalendarioM($filtros_hora);
+        foreach ((is_array($bloqueos) ? $bloqueos : []) as $bloq) {
+            if ($rol_sesion === 'Doctor' && (int)$bloq['id_doctor'] !== $id_usuario_sesion) continue;
             
-            $resultado = $this->ejecutarCreacionCita(
-                $_POST["id_doctor"], $_POST["id_consultorio"], $_POST["id_paciente"], $_POST["id_tratamiento"], 
-                $_POST["fecha"], $_POST["hora_inicio"], $_POST["hora_fin"], $_POST["id_tipo_pago"] ?? null, $_POST["id_cobertura_aplicada"] ?? null
-            );
+            $nombreDocCompleto = trim(($bloq['doctor_apellido'] ?? '') . ' ' . ($bloq['doctor_nombre'] ?? ''));
             
-            if ($resultado === true) {
-                AlertasHelper::redirigir("calendario-admin", "Cita creada con éxito como Administrador.", "success", "mensaje_calendario");
+            // LÓGICA DE MATRÍCULAS: Priorizamos la Nacional, si no, la Provincial.
+            $matNacional   = trim($bloq['matricula_nacional'] ?? '');
+            $matProvincial = trim($bloq['matricula_provincial'] ?? '');
+            
+            if ($matNacional !== '') {
+                $textoMatricula = 'Nacional: ' . $matNacional;
+            } elseif ($matProvincial !== '') {
+                $textoMatricula = 'Provincial: ' . $matProvincial;
             } else {
-                AlertasHelper::redirigir("calendario-admin", "Error: " . $resultado, "danger", "mensaje_calendario");
+                $textoMatricula = 'No requerida / No registrada';
             }
+            
+            $eventos[] = [
+                'id'    => 'B' . $bloq['id'],
+                'title' => 'BLOQUEADO: ' . ($bloq['motivo'] ?? 'Sin motivo'),
+                'start' => $bloq['inicio'],
+                'end'   => $bloq['fin'],
+                'color' => '#2c3e50',
+                'tipo'  => 'bloqueo',
+                'extendedProps' => [
+                    'motivo'      => $bloq['motivo'] ?? 'Sin especificar',
+                    'doctor'      => $nombreDocCompleto,
+                    'matricula'   => $textoMatricula, // Pasamos el texto ya formateado
+                    'consultorio' => $bloq['consultorio_nombre'] ?? 'Sede Principal'
+                ],
+            ];
+        }
+
+        // ── Mantenimientos ───────────────────────────────────────────────────
+        $mantenimientos = (new CitasM())->ObtenerMantenimientoConsultoriosM($filtros_hora);
+        foreach ((is_array($mantenimientos) ? $mantenimientos : []) as $mant) {
+            $eventos[] = [
+                'id'     => 'M' . $mant['id'],
+                'title'  => 'SEDE EN MANTENIMIENTO',
+                'start'  => $mant['fecha'],
+                'color'  => '#922b21',
+                'tipo'   => 'bloqueo',
+                'allDay' => true,
+                'extendedProps' => ['motivo' => $mant['motivo'] ?? ''],
+            ];
+        }
+
+        return $eventos;
+    }
+
+    // =========================================================================
+    // SEMÁFORO
+    // =========================================================================
+
+    /**
+     * Cambia estado del semáforo validando propiedad de la cita.
+     */
+    public function CambiarEstadoSemaforoC(int $id_cita, string $nuevo_estado): array {
+        try {
+            $s    = $this->sesion();
+            $cita = (new CitasM())->ObtenerCitaM($id_cita);
+            if (!$cita) return ['success' => false, 'error' => 'Cita no encontrada.'];
+
+            $this->verificarPropiedadCita($cita);
+
+            return (new CitasM())->ActualizarTiemposCitaM($id_cita, $nuevo_estado, $s['id'], $s['rol']);
+        } catch (Exception $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
-    public function CrearCitaSecretarioC() {
-        if (isset($_POST["crear_cita_secretario"])) {
-            $id_consultorio = ($_SESSION['rol'] === 'Secretario') ? ($_SESSION['id_consultorio'] ?? null) : ($_POST["id_consultorio"] ?? null);
-            $redirect_url = $_POST['redirect_url'] ?? "calendario-citas";
-
-            if (empty($id_consultorio)) {
-                AlertasHelper::redirigir($redirect_url, "Consultorio no detectado.", "danger", "mensaje_calendario");
-                return;
-            }
-
-            $resultado = $this->ejecutarCreacionCita(
-                $_POST["id_doctor"], $id_consultorio, $_POST["id_paciente"], $_POST["id_tratamiento"], 
-                $_POST["fecha"], $_POST["hora_inicio"], $_POST["hora_fin"], $_POST["id_tipo_pago"] ?? null, $_POST["id_cobertura_aplicada"] ?? null
-            );
-
-            if ($resultado === true) {
-                AlertasHelper::redirigir($redirect_url, "Cita creada con éxito.", "success", "mensaje_calendario");
-            } else {
-                AlertasHelper::redirigir($redirect_url, "Error: " . $resultado, "danger", "mensaje_calendario");
-            }
-        }
-    }
-
-  // =========================================================================
+    // =========================================================================
     // CANCELAR CITA
     // =========================================================================
-    public function CancelarCitaC($id_cita, $motivo_cancelacion) {
-        if (!isset($_SESSION['id'])) {
-            return ['error' => 'Sesion no valida.'];
+
+    public function CancelarCitaC(mixed $id_cita, string $motivo_cancelacion): array {
+        try {
+            $id   = $this->validarId($id_cita, 'ID de cita');
+            $s    = $this->sesion();
+            if ($s['id'] <= 0) return ['success' => false, 'error' => 'Sesión no válida.'];
+
+            $citasM = new CitasM();
+            $cita   = $citasM->ObtenerCitaM($id);
+            if (!$cita) return ['success' => false, 'error' => 'Cita no encontrada.'];
+
+            $this->verificarPropiedadCita($cita);
+
+            $motivo_final = trim($motivo_cancelacion) ?: 'Sin motivo indicado.';
+            $citasM->CancelarCitaM($id, $motivo_final, $s['id']);
+
+            if (class_exists('LogCitasC')) {
+                $log = new LogCitasC();
+                $log->RegistrarCambioCitaC($id, 'Estado', $cita['estado'], 'Cancelada');
+                $log->RegistrarCambioCitaC($id, 'Nota de Cancelación', '', $motivo_final);
+            }
+
+            return ['success' => true, 'data' => ['mensaje' => 'Cita cancelada correctamente.']];
+        } catch (InvalidArgumentException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        } catch (Exception $e) {
+            error_log("Excepción en CancelarCitaC: " . $e->getMessage());
+            return ['success' => false, 'error' => $e->getMessage()];
         }
-        
-        if (!is_numeric($id_cita) || $id_cita <= 0) {
-            return ['error' => 'ID de cita invalido.'];
+    }
+
+    // =========================================================================
+    // ACTUALIZAR / REPROGRAMAR CITA
+    // =========================================================================
+
+    public function ActualizarCitaC(): void {
+        if (!isset($_POST['editar_cita_secretario'])) return;
+
+        $citasM     = new CitasM();
+        $id_cita    = (int)($_POST['id_cita_editar'] ?? 0);
+        $redirect   = 'calendario-citas';
+
+        $cita_anterior = $citasM->ObtenerCitaM($id_cita);
+        if (!$cita_anterior) {
+            AlertasHelper::redirigir($redirect, 'Cita no encontrada.', 'danger', 'mensaje_calendario');
+            return;
         }
-        
-        $motivo_final = !empty(trim($motivo_cancelacion)) ? trim($motivo_cancelacion) : 'Cancelada sin motivo especifico.';
+
+        try { $this->verificarPropiedadCita($cita_anterior); }
+        catch (Exception $e) {
+            AlertasHelper::redirigir($redirect, $e->getMessage(), 'danger', 'mensaje_calendario');
+            return;
+        }
+
+        $datosNuevos = [
+            'id'                  => $id_cita,
+            'id_doctor'           => (int)$_POST['id_doctor_editar'],
+            'id_paciente'         => (int)$_POST['id_paciente_editar'],
+            'id_consultorio'      => $cita_anterior['id_consultorio'], // inmutable
+            'motivo'              => (new TratamientosM())->ObtenerNombreTratamientoM($_POST['id_tratamiento_editar']),
+            'inicio'              => $_POST['fecha_editar'] . ' ' . $_POST['hora_inicio_editar'] . ':00',
+            'id_tipo_pago'        => $this->normalizarNull($_POST['id_tipo_pago_editar']          ?? null),
+            'id_cobertura_aplicada' => $this->normalizarNull($_POST['id_cobertura_aplicada_editar'] ?? null),
+        ];
+
+        $resultado = $citasM->ActualizarCitaM($datosNuevos);
+
+        if ($resultado === true) {
+            $this->generarLogsDeActualizacion($id_cita, $cita_anterior, $datosNuevos);
+            AlertasHelper::redirigir($redirect, 'Cita reprogramada con éxito.', 'success', 'mensaje_calendario');
+        } else {
+            AlertasHelper::redirigir($redirect, 'Error: ' . $resultado, 'danger', 'mensaje_calendario');
+        }
+    }
+
+    // =========================================================================
+    // FINALIZAR CITA (Formulario Médico)
+    // =========================================================================
+
+   public function FinalizarCitaC(): array {
+        $s = $this->sesion();
+        if ($s['rol'] !== 'Doctor') {
+            return ['success' => false, 'error' => 'Permiso denegado: Solo el personal médico puede finalizar citas y emitir recetas.'];
+        }
+
+        if (empty($_POST['id_cita_finalizar'])) {
+            return ['success' => false, 'error' => 'No se recibió el ID de la cita.'];
+        }
+
+        $id_cita = (int)$_POST['id_cita_finalizar'];
+        $citasM  = new CitasM();
 
         try {
-            $citasM = new CitasM();
             $cita_anterior = $citasM->ObtenerCitaM($id_cita);
-            
-            if (!$cita_anterior) {
-                return ['error' => 'La cita que intenta cancelar no existe.'];
-            }
-            
-            $rol = $_SESSION['rol'];
-            $id_usr = $_SESSION['id'];
-            $tiene_permiso = false;
+            if (!$cita_anterior) throw new Exception('La cita no fue encontrada.');
 
-            if ($rol === 'Administrador') { 
-                $tiene_permiso = true; 
-            } elseif ($rol === 'Doctor' && $cita_anterior['id_doctor'] == $id_usr) { 
-                $tiene_permiso = true; 
-            } elseif ($rol === 'Secretario' && isset($_SESSION['id_consultorio']) && $cita_anterior['id_consultorio'] == $_SESSION['id_consultorio']) { 
-                $tiene_permiso = true; 
-            }
+            $this->verificarPropiedadCita($cita_anterior);
 
-            if (!$tiene_permiso) {
-                return ['error' => 'Permiso denegado.'];
-            }
+            // Blindaje: Si los modelos fallan por las tablas borradas, devolvemos un array vacío en vez de false
+            $paciente    = (new PacientesM())->ObtenerPacienteM($cita_anterior['id_paciente']) ?: [];
+            $doctor      = (new DoctoresM())->ObtenerDoctorM($cita_anterior['id_doctor']) ?: [];
+            $infoClinica = (new ClinicaM())->ObtenerDatosGlobalesM() ?: [];
+            $infoSede    = (new ConsultoriosM())->ObtenerDatosConsultorioM($cita_anterior['id_consultorio']) ?: [];
+
+            $motivo_final     = htmlspecialchars($_POST['motivo'] ?? $cita_anterior['motivo']);
+            $observaciones    = htmlspecialchars($_POST['observaciones'] ?? '');
+            $peso             = !empty($_POST['peso']) ? $_POST['peso'] : null;
+            $presion_arterial = !empty($_POST['presion_arterial']) ? htmlspecialchars($_POST['presion_arterial']) : null;
+            $indicaciones     = $_POST['indicaciones_receta'] ?? null;
             
-            $exito = $citasM->CancelarCitaM($id_cita, $motivo_final, $id_usr);
+            $receta_items     = json_decode($_POST['receta_json'] ?? '[]', true);
+            $tratamientos_ids = $_POST['tratamientos'] ?? [];
 
-            if ($exito) {
-                if (class_exists('LogCitasC')) {
-                    $logCitasC = new LogCitasC();
-                    $logCitasC->RegistrarCambioCitaC($id_cita, 'Estado', $cita_anterior['estado'], 'Cancelada');
-                    $logCitasC->RegistrarCambioCitaC($id_cita, 'Nota de Cancelacion', '', $motivo_final);
+            // --- CORRECCIÓN CRÍTICA: Convertir el array de medicamentos a HTML puro para el Helper ---
+            $receta_html = "<ul style='padding-left: 20px; margin: 0;'>";
+            foreach ($receta_items as $item) {
+                $nombre = htmlspecialchars($item['nombre_completo'] ?? '');
+                $dosis = htmlspecialchars($item['dosis'] ?? '');
+                $frecuencia = htmlspecialchars($item['frecuencia'] ?? '');
+                $instr = htmlspecialchars($item['instrucciones'] ?? '');
+                
+                $receta_html .= "<li style='margin-bottom: 5px;'><strong>{$nombre}</strong>";
+                if ($dosis) $receta_html .= " - {$dosis}";
+                if ($frecuencia) $receta_html .= " (Cada {$frecuencia})";
+                if ($instr) $receta_html .= "<br>Indicación: {$instr}";
+                $receta_html .= "</li>";
+            }
+            $receta_html .= "</ul>";
+            if (empty($receta_items)) $receta_html = "<em>Sin medicamentos prescritos.</em>";
+
+            // Evaluamos las coberturas
+            $id_tipo_pago_final        = $this->normalizarNull($_POST['id_tipo_pago_finalizar'] ?? null)
+                                         ?? $this->normalizarNull($cita_anterior['id_tipo_pago'] ?? null);
+            $id_cobertura_final        = $this->normalizarNull($_POST['id_cobertura_aplicada_finalizar'] ?? null)
+                                         ?? $this->normalizarNull($cita_anterior['id_cobertura_aplicada'] ?? null);
+
+            // Generamos los documentos pasando el HTML generado en lugar del Array
+            $docs = DocumentosHelper::ProcesarTextosPDF(
+                $doctor, $paciente, $infoClinica, $infoSede,
+                $_POST['certificado_texto_final'] ?? '',
+                $_POST['receta_texto_final']      ?? '',
+                $observaciones, $indicaciones, $receta_html
+            );
+
+            $datosParaFinalizar = [
+                'id'                      => $id_cita,
+                'motivo'                  => $motivo_final,
+                'observaciones'           => $observaciones,
+                'peso'                    => $peso,
+                'presion_arterial'        => $presion_arterial,
+                'indicaciones_receta'     => $indicaciones,
+                'certificado_texto_final' => $docs['certificado_texto'],
+                'certificado_uuid'        => $docs['certificado_uuid'],
+                'receta_texto_final'      => $docs['receta_texto'],
+                'receta_uuid'             => $docs['receta_uuid'],
+                'receta_json'             => $_POST['receta_json'] ?? '[]',
+                'id_tipo_pago'            => $id_tipo_pago_final,
+                'id_cobertura_aplicada'   => $id_cobertura_final,
+            ];
+
+            $citasM->FinalizarCitaM($datosParaFinalizar, $receta_items, $tratamientos_ids);
+
+            // Logs
+            if (class_exists('LogCitasC')) {
+                $log = new LogCitasC();
+                $log->RegistrarCambioCitaC($id_cita, 'Estado', $cita_anterior['estado'], 'Completada');
+
+                $cobAnt = $cita_anterior['id_cobertura_aplicada'] ?? $cita_anterior['id_tipo_pago'];
+                $cobNue = $datosParaFinalizar['id_cobertura_aplicada'] ?? $datosParaFinalizar['id_tipo_pago'];
+                if ($cobAnt != $cobNue) {
+                    $nAnt = $citasM->ObtenerNombreCoberturaCitaM($cita_anterior['id_cobertura_aplicada'], $cita_anterior['id_tipo_pago']);
+                    $nNue = $citasM->ObtenerNombreCoberturaCitaM($datosParaFinalizar['id_cobertura_aplicada'], $datosParaFinalizar['id_tipo_pago']);
+                    $log->RegistrarCambioCitaC($id_cita, 'Cobertura Final', $nAnt, $nNue);
                 }
-                return ['success' => 'Cita cancelada correctamente.'];
+                if ($peso)             $log->RegistrarCambioCitaC($id_cita, 'Signo Vital', 'Peso', $peso . ' kg');
+                if ($presion_arterial) $log->RegistrarCambioCitaC($id_cita, 'Signo Vital', 'Presión', $presion_arterial);
+                if ($observaciones)    $log->RegistrarCambioCitaC($id_cita, 'Diagnóstico', 'Añadido', substr($observaciones, 0, 100));
+                foreach ($receta_items as $item) {
+                    $nom = $item['nombre_completo'] ?? ($item['nombre_recetado'] ?? 'Medicamento');
+                    $log->RegistrarCambioCitaC($id_cita, 'Receta', 'Medicamento', $nom . (!empty($item['dosis']) ? " ({$item['dosis']})" : ''));
+                }
+                if ($docs['certificado_uuid']) $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Certificado', 'ID: ' . $docs['certificado_uuid']);
+                if ($docs['receta_uuid'])      $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Receta',       'ID: ' . $docs['receta_uuid']);
             }
-            
-            return ['error' => 'Error inesperado al intentar cancelar la cita.'];
 
+            return ['success' => true, 'data' => ['mensaje' => 'Cita finalizada y documentos generados correctamente.']];
         } catch (Exception $e) {
-            error_log("Excepcion en CancelarCitaC: " . $e->getMessage());
-            return ['error' => 'Error interno del servidor.'];
+            error_log("Error al finalizar la cita ID {$id_cita}: " . $e->getMessage());
+            return ['success' => false, 'error' => 'No se pudo finalizar la cita: ' . $e->getMessage()];
+        }
+    }
+
+    // =========================================================================
+    // AJAX: DETALLES DE CITA
+    // =========================================================================
+
+    public function ObtenerDetallesCitaAjaxC(mixed $id_cita, string $rol_sesion, int $id_consultorio_sesion): array {
+        try {
+            $id   = $this->validarId($id_cita, 'ID de cita');
+            $cita = (new CitasM())->ObtenerCitaM($id);
+            if (!$cita) return ['success' => false, 'error' => 'Cita no encontrada.'];
+
+            if ($rol_sesion === 'Secretario' && $cita['id_consultorio'] != $id_consultorio_sesion) {
+                return ['success' => false, 'error' => 'Permiso denegado sobre esta cita.'];
+            }
+
+            return ['success' => true, 'data' => $cita];
+        } catch (InvalidArgumentException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    public function ObtenerAfiliacionesPacienteAjaxC(int $id_paciente): array {
+        if ($id_paciente <= 0) return ['success' => false, 'error' => 'ID de paciente inválido.'];
+        try {
+            $afiliaciones = (new PacientesM())->ObtenerAfiliacionesPacienteM($id_paciente);
+            return ['success' => true, 'data' => ['afiliaciones' => is_array($afiliaciones) ? $afiliaciones : []]];
+        } catch (Exception $e) {
+            return ['success' => false, 'error' => 'Error al consultar afiliaciones.'];
+        }
+    }
+
+    // =========================================================================
+    // CRON: RECORDATORIOS
+    // =========================================================================
+
+    public function EjecutarEnvioRecordatoriosAjaxC(string $rol_sesion): array {
+        if (!in_array($rol_sesion, ['Administrador', 'Secretario'])) {
+            return ['success' => false, 'error' => 'Acceso no autorizado.'];
+        }
+        try {
+            $php    = defined('PHP_BINARY') ? PHP_BINARY : 'php';
+            $script = ROOT_PATH . 'cron/enviar_recordatorios.php';
+
+            if (!file_exists($script)) {
+                return ['success' => false, 'error' => 'Script de recordatorios no encontrado.'];
+            }
+
+            ob_start();
+            passthru(escapeshellcmd($php) . ' ' . escapeshellarg($script) . ' 2>&1', $code);
+            $salida = ob_get_clean();
+
+            return $code === 0
+                ? ['success' => true, 'data' => ['log' => nl2br(htmlspecialchars($salida))]]
+                : ['success' => false, 'error' => "Script falló (código {$code}).", 'data' => ['log' => nl2br(htmlspecialchars($salida))]];
+        } catch (Exception $e) {
+            return ['success' => false, 'error' => 'Error al ejecutar recordatorios: ' . $e->getMessage()];
         }
     }
 
@@ -386,298 +681,34 @@ public function ListarCitasCalendarioC($filtros, $rol_sesion = null, $id_usuario
     // MOTOR PRIVADO: LOGS DE ACTUALIZACIÓN
     // =========================================================================
 
-    private function generarLogsDeActualizacion($id_cita, $cita_anterior, $datosNuevos) {
+    private function generarLogsDeActualizacion(int $id_cita, array $anterior, array $nuevo): void {
         if (!class_exists('LogCitasC')) return;
-
         $citasM = new CitasM();
-        $logCitasC = new LogCitasC(); 
+        $log    = new LogCitasC();
 
-        $cobAnt = $cita_anterior['id_cobertura_aplicada'] ?? $cita_anterior['id_tipo_pago'];
-        $cobNue = $datosNuevos['id_cobertura_aplicada'] ?? $datosNuevos['id_tipo_pago'];
+        $cobAnt = $anterior['id_cobertura_aplicada'] ?? $anterior['id_tipo_pago'];
+        $cobNue = $nuevo['id_cobertura_aplicada']    ?? $nuevo['id_tipo_pago'];
         if ($cobAnt != $cobNue) {
-            $nAnt = $citasM->ObtenerNombreCoberturaCitaM($cita_anterior['id_cobertura_aplicada'], $cita_anterior['id_tipo_pago']); 
-            $nNue = $citasM->ObtenerNombreCoberturaCitaM($datosNuevos['id_cobertura_aplicada'], $datosNuevos['id_tipo_pago']); 
-            $logCitasC->RegistrarCambioCitaC($id_cita, 'Cobertura Asignada', $nAnt, $nNue);
-        }
-        
-        if ($cita_anterior['id_doctor'] != $datosNuevos['id_doctor']) {
-            $dAnt = (new DoctoresM())->ObtenerNombrePorIdM($cita_anterior['id_doctor']);
-            $dNue = (new DoctoresM())->ObtenerNombrePorIdM($datosNuevos['id_doctor']);
-            $logCitasC->RegistrarCambioCitaC($id_cita, 'Doctor Asignado', $dAnt, $dNue);
-        }
-        
-        if ($cita_anterior['inicio'] != $datosNuevos['inicio']) {
-            $logCitasC->RegistrarCambioCitaC($id_cita, 'Fecha/Hora', date('d/m/Y H:i', strtotime($cita_anterior['inicio'])), date('d/m/Y H:i', strtotime($datosNuevos['inicio'])));
-        }
-
-        if ($cita_anterior['motivo'] != $datosNuevos['motivo']) {
-            $logCitasC->RegistrarCambioCitaC($id_cita, 'Motivo', $cita_anterior['motivo'], $datosNuevos['motivo']);
-        }
-    }
-
-    // =========================================================================
-    // ACTUALIZAR CITA
-    // =========================================================================
-
-    public function ActualizarCitaC() {
-        if (isset($_POST["editar_cita_secretario"])) {
-            $id_cita = $_POST["id_cita_editar"];
-            $citasM = new CitasM();
-
-            $cita_anterior = $citasM->ObtenerCitaM($id_cita);
-            if (!$cita_anterior) {
-                AlertasHelper::redirigir("calendario-citas", "Cita no encontrada.", "danger", "mensaje_calendario");
-                return;
-            }
-
-            if ($_SESSION['rol'] === 'Secretario' && $cita_anterior['id_consultorio'] != $_SESSION['id_consultorio']) {
-                AlertasHelper::redirigir("calendario-citas", "Permiso denegado.", "danger", "mensaje_calendario");
-                return;
-            }
-
-            // [BLINDAJE DOCKER]: Sanitizamos variables vacías del formulario a NULL
-            $id_tipo_pago_edit = empty($_POST["id_tipo_pago_editar"]) ? null : $_POST["id_tipo_pago_editar"];
-            $id_cob_aplicada_edit = empty($_POST["id_cobertura_aplicada_editar"]) ? null : $_POST["id_cobertura_aplicada_editar"];
-
-            $datosNuevos = [
-                "id" => $id_cita,
-                "id_doctor" => $_POST["id_doctor_editar"],
-                "id_paciente" => $_POST["id_paciente_editar"],
-                "id_consultorio" => $cita_anterior['id_consultorio'],
-                "nyaP" => (new PacientesM())->ObtenerNombrePacienteM($_POST["id_paciente_editar"]),
-                "motivo" => (new TratamientosM())->ObtenerNombreTratamientoM($_POST["id_tratamiento_editar"]),
-                "inicio" => $_POST["fecha_editar"] . ' ' . $_POST["hora_inicio_editar"] . ':00',
-                "fin" => $_POST["fecha_editar"] . ' ' . $_POST["hora_fin_editar"] . ':00',
-                "id_tipo_pago" => $id_tipo_pago_edit,
-                "id_cobertura_aplicada" => $id_cob_aplicada_edit
-            ];
-
-            $resultado = $citasM->ActualizarCitaM($datosNuevos);
-
-            if ($resultado === true) {
-                $this->generarLogsDeActualizacion($id_cita, $cita_anterior, $datosNuevos);
-                AlertasHelper::redirigir("calendario-citas", "Cita reprogramada con éxito.", "success", "mensaje_calendario");
-            } else {
-                AlertasHelper::redirigir("calendario-citas", "Error: " . $resultado, "danger", "mensaje_calendario");
-            }
-        }
-    }
-
-    // =========================================================================
-    // FINALIZAR CITA
-    // =========================================================================
-
-    public function FinalizarCitaC() {
-        if (!isset($_POST["id_cita_finalizar"])) return ['error' => 'No se recibió el ID.'];
-        
-        $id_cita = $_POST["id_cita_finalizar"];
-        $citasM = new CitasM();
-
-        try {
-            $cita_anterior = $citasM->ObtenerCitaM($id_cita);
-            if (!$cita_anterior) throw new Exception("La cita no fue encontrada.");
-            if ($_SESSION["rol"] === "Doctor" && $cita_anterior["id_doctor"] != $_SESSION["id"]) throw new Exception("No tiene permisos.");
-
-            $paciente = (new PacientesM())->ObtenerPacienteM($cita_anterior['id_paciente']);
-            $doctor = (new DoctoresM())->ObtenerDoctorM($cita_anterior['id_doctor']);
-            $infoClinica = (new ClinicaM())->ObtenerDatosGlobalesM();
-            $infoSede = (new ConsultoriosM())->ObtenerDatosConsultorioM($cita_anterior['id_consultorio']);
-
-            $motivo_final = htmlspecialchars($_POST["motivo"] ?? $cita_anterior['motivo']);
-            $observaciones = htmlspecialchars($_POST["observaciones"] ?? '');
-            $peso = !empty($_POST["peso"]) ? $_POST["peso"] : null;
-            $presion_arterial = !empty($_POST["presion_arterial"]) ? htmlspecialchars($_POST["presion_arterial"]) : null;
-            $indicaciones = $_POST["indicaciones_receta"] ?? null;
-            $receta_items = json_decode($_POST['receta_json'] ?? '[]', true);
-            $tratamientos_aplicados_ids = $_POST["tratamientos"] ?? [];
-            
-            // [BLINDAJE DOCKER]: Protegiendo Finalizar Cita
-            $post_tipo_pago = empty($_POST["id_tipo_pago_finalizar"]) ? null : $_POST["id_tipo_pago_finalizar"];
-            $post_cobertura = empty($_POST["id_cobertura_aplicada_finalizar"]) ? null : $_POST["id_cobertura_aplicada_finalizar"];
-            
-            $id_tipo_pago_final = $post_tipo_pago ?? ($cita_anterior['id_tipo_pago'] ?? null);
-            $id_cobertura_aplicada_final = $post_cobertura ?? ($cita_anterior['id_cobertura_aplicada'] ?? null);
-
-            $docs = DocumentosHelper::ProcesarTextosPDF(
-                $doctor, $paciente, $infoClinica, $infoSede, 
-                $_POST['certificado_texto_final'] ?? '', 
-                $_POST['receta_texto_final'] ?? '', 
-                $observaciones, $indicaciones, $receta_items
+            $log->RegistrarCambioCitaC($id_cita, 'Cobertura',
+                $citasM->ObtenerNombreCoberturaCitaM($anterior['id_cobertura_aplicada'], $anterior['id_tipo_pago']),
+                $citasM->ObtenerNombreCoberturaCitaM($nuevo['id_cobertura_aplicada'],    $nuevo['id_tipo_pago'])
             );
-
-            $datosParaFinalizar = [
-                'id' => $id_cita,
-                'motivo' => $motivo_final,
-                'observaciones' => $observaciones,
-                'peso' => $peso,
-                'presion_arterial' => $presion_arterial,
-                'indicaciones_receta' => $indicaciones,
-                'certificado_texto_final' => $docs['certificado_texto'],
-                'certificado_uuid' => $docs['certificado_uuid'],
-                'receta_texto_final' => $docs['receta_texto'],
-                'receta_uuid' => $docs['receta_uuid'],
-                'receta_json' => $_POST['receta_json'] ?? '[]',
-                'id_tipo_pago' => $id_tipo_pago_final,
-                'id_cobertura_aplicada' => $id_cobertura_aplicada_final
-            ];
-
-            $citasM->FinalizarCitaM($datosParaFinalizar, $receta_items, $tratamientos_aplicados_ids); 
-
-            if (class_exists('LogCitasC')) {
-                $logCitasC = new LogCitasC();
-                $logCitasC->RegistrarCambioCitaC($id_cita, 'Estado', $cita_anterior['estado'], 'Completada');
-                
-                $cobAnt = $cita_anterior['id_cobertura_aplicada'] ?? $cita_anterior['id_tipo_pago'];
-                $cobNue = $datosParaFinalizar['id_cobertura_aplicada'] ?? $datosParaFinalizar['id_tipo_pago'];
-                if ($cobAnt != $cobNue) {
-                    $nAnt = $citasM->ObtenerNombreCoberturaCitaM($cita_anterior['id_cobertura_aplicada'], $cita_anterior['id_tipo_pago']); 
-                    $nNue = $citasM->ObtenerNombreCoberturaCitaM($datosParaFinalizar['id_cobertura_aplicada'], $datosParaFinalizar['id_tipo_pago']); 
-                    $logCitasC->RegistrarCambioCitaC($id_cita, 'Cobertura Final', $nAnt, $nNue);
-                }
-
-                if ($peso) $logCitasC->RegistrarCambioCitaC($id_cita, 'Signo Vital', 'Peso registrado', $peso . ' kg');
-                if ($presion_arterial) $logCitasC->RegistrarCambioCitaC($id_cita, 'Signo Vital', 'Presión Arterial', $presion_arterial);
-                if ($observaciones) $logCitasC->RegistrarCambioCitaC($id_cita, 'Diagnóstico', 'Añadido', substr($observaciones, 0, 100) . '...');
-
-                foreach ($receta_items as $item) {
-                    $nom = $item['nombre_completo'] ?? ($item['nombre_recetado'] ?? 'Medicamento');
-                    $desc = $nom . (!empty($item['dosis']) ? " (Dosis: " . $item['dosis'] . ")" : "");
-                    $logCitasC->RegistrarCambioCitaC($id_cita, 'Receta', 'Medicamento', $desc);
-                }
-                if ($docs['certificado_uuid']) $logCitasC->RegistrarCambioCitaC($id_cita, 'Documento', 'Certificado', 'ID: ' . $docs['certificado_uuid']);
-                if ($docs['receta_uuid']) $logCitasC->RegistrarCambioCitaC($id_cita, 'Documento', 'Receta', 'ID: ' . $docs['receta_uuid']);
-            }
-
-            return ['success' => 'Cita finalizada y documentos generados correctamente.'];
-
-        } catch (Exception $e) {
-            error_log("Error al finalizar la cita ID $id_cita: " . $e->getMessage());
-            return ['error' => 'No se pudo finalizar la cita: ' . $e->getMessage()];
+        }
+        if ($anterior['id_doctor'] != $nuevo['id_doctor']) {
+            $dm = new DoctoresM();
+            $log->RegistrarCambioCitaC($id_cita, 'Doctor',
+                $dm->ObtenerNombrePorIdM($anterior['id_doctor']),
+                $dm->ObtenerNombrePorIdM($nuevo['id_doctor'])
+            );
+        }
+        if ($anterior['inicio'] !== $nuevo['inicio']) {
+            $log->RegistrarCambioCitaC($id_cita, 'Fecha/Hora',
+                date('d/m/Y H:i', strtotime($anterior['inicio'])),
+                date('d/m/Y H:i', strtotime($nuevo['inicio']))
+            );
+        }
+        if (($anterior['motivo'] ?? '') !== ($nuevo['motivo'] ?? '')) {
+            $log->RegistrarCambioCitaC($id_cita, 'Motivo', $anterior['motivo'], $nuevo['motivo']);
         }
     }
-
-    // =========================================================================
-    // EJECUCION DEL CRON
-    // =========================================================================
-    public function EjecutarEnvioRecordatoriosAjaxC($rol_sesion) {
-        if (!in_array($rol_sesion, ['Administrador', 'Secretario'])) {
-            return ['success' => false, 'error' => 'Acceso no autorizado.'];
-        }
-
-        try {
-            // [BLINDAJE DOCKER]: 'PHP_BINARY' encuentra la ruta de PHP dinámica, sin importar si es Windows o Linux.
-            $php_executable = defined('PHP_BINARY') ? PHP_BINARY : 'php'; 
-            $script_path = ROOT_PATH . 'cron/enviar_recordatorios.php';
-
-            if (!file_exists($script_path)) {
-                return [
-                    'success' => false, 
-                    'error' => 'El script de envío de recordatorios no se encontró.'
-                ];
-            }
-
-            $comando = escapeshellcmd($php_executable) . ' ' . escapeshellarg($script_path) . ' 2>&1';
-            
-            ob_start();
-            passthru($comando, $return_code);
-            $salida = ob_get_clean();
-
-            if ($return_code === 0) {
-                return [
-                    'success' => true,
-                    'message' => 'El proceso de envío de recordatorios se ha ejecutado.',
-                    'log' => nl2br(htmlspecialchars($salida))
-                ];
-            } else {
-                return [
-                    'success' => false,
-                    'error' => 'El script de envío falló con código de error: ' . $return_code,
-                    'log' => nl2br(htmlspecialchars($salida))
-                ];
-            }
-
-        } catch (Exception $e) {
-            return [
-                'success' => false,
-                'error' => 'Ocurrió un error al ejecutar el proceso de envío.',
-                'message' => $e->getMessage()
-            ];
-        }
-    }
-
-    // =========================================================================
-    // MÉTODOS PARA PETICIONES AJAX
-    // =========================================================================
-    public function ObtenerAfiliacionesPacienteAjaxC($id_paciente) {
-        if ($id_paciente <= 0) {
-            return ['success' => false, 'afiliaciones' => [], 'error' => 'ID de paciente inválido'];
-        }
-        require_once __DIR__ . '/../Modelos/PacientesM.php';
-        try {
-            $afiliaciones = (new PacientesM())->ObtenerAfiliacionesPacienteM($id_paciente);
-            return ['success' => true, 'afiliaciones' => is_array($afiliaciones) ? $afiliaciones : []];
-        } catch (Exception $ex) {
-            return ['success' => false, 'afiliaciones' => [], 'error' => 'Error en consulta de afiliaciones'];
-        }
-    }
-
-    public function ObtenerCitasAdminAjaxC($filtros, $rol_sesion, $id_consultorio_sesion) {
-        if ($rol_sesion === 'Secretario') {
-            $filtros['id_consultorio'] = $id_consultorio_sesion;
-        }
-
-        $citas = (new CitasM())->ObtenerCitasParaAdminM($filtros);
-        if (!is_array($citas)) $citas = []; 
-
-        $eventos = [];
-        $colores = ['Pendiente'=>'#f39c12','Confirmada'=>'#00c0ef','Completada'=>'#00a65a','Cancelada'=>'#f56954','Ausente'=>'#8e44ad'];
-
-        foreach ($citas as $cita) {
-            $eventos[] = [
-                'id'    => $cita['id'],
-                'title' => ($cita['nyaP'] ?? 'Paciente'),
-                'start' => $cita['inicio'],
-                'end'   => $cita['fin'],
-                'color' => $colores[$cita['estado']] ?? '#777',
-                'extendedProps' => [
-                    'paciente'      => $cita['nyaP'],
-                    'doctor'        => 'Dr(a). ' . ($cita['doctor_nombre'] ?? '') . ' ' . ($cita['doctor_apellido'] ?? ''),
-                    'consultorio'   => $cita['nombre_consultorio'] ?? '',
-                    'motivo'        => $cita['motivo'] ?? '',
-                    'estado'        => $cita['estado'] ?? '',
-                    'id_consultorio'=> $cita['id_consultorio'] ?? ''
-                ]
-            ];
-        }
-        
-        if (class_exists('bloqueoC') || file_exists(__DIR__ . '/bloqueoC.php')) {
-            if (!class_exists('bloqueoC')) require_once __DIR__ . '/bloqueoC.php';
-            if (class_exists('bloqueoC')) {
-                $bloqueos = (new bloqueoC())->VerBloqueosFullCalendar($filtros);
-                return array_merge($eventos, is_array($bloqueos) ? $bloqueos : []);
-            }
-        }
-        
-        // Formato limpio de Array para FullCalendar
-        return $eventos; 
-    }
-
-    public function ObtenerDetallesCitaAjaxC($id_cita, $rol_sesion, $id_consultorio_sesion) {
-        if ($id_cita <= 0) {
-            return ['success' => false, 'error' => 'ID inválido'];
-        }
-        
-        $cita = (new CitasM())->ObtenerCitaM($id_cita);
-        if (!$cita) {
-            return ['success' => false, 'error' => 'Cita no encontrada.'];
-        }
-
-        if ($rol_sesion === 'Secretario' && $cita['id_consultorio'] != $id_consultorio_sesion) {
-            return ['success' => false, 'error' => 'Permiso denegado sobre esta cita.'];
-        }
-
-        return ['success' => true, 'datos' => $cita];
-    }
-
-    
 }

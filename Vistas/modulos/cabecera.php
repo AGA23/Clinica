@@ -23,7 +23,7 @@ $rutaFoto = (!empty($foto) && file_exists($foto)) ? BASE_URL . $foto : BASE_URL 
 
 // 3. ENRUTADOR DEL MENÚ "MI PERFIL"
 $perfiles = [
-    "Secretario"    => "perfil-secretario", 
+    "Secretario"    => "perfil-Secretario", 
     "Administrador" => "perfil-Administrador",
     "Doctor"        => "perfil-Doctor",
     "Paciente"      => "perfil-Paciente"

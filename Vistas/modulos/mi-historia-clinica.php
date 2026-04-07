@@ -7,25 +7,23 @@ if (!isset($_SESSION["rol"]) || $_SESSION["rol"] !== "Paciente") {
     return; 
 }
 
+// Para cargar los datos usamos el ID que ya tenemos blindado en la sesión
+$id_paciente = $_SESSION['id'];
+
 // 2. LÓGICA DE ACTUALIZACIÓN
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actualizar_info_clinica'])) {
     (new PacientesC())->ActualizarInfoClinicaC();
 }
 
-// 3. CARGA DE DATOS
-$paciente = (new PacientesC())->VerPerfilPacienteC();
-if (!$paciente) {
-    echo "<section class='content'><div class='alert alert-danger'>Error al cargar datos del perfil.</div></section>";
-    return;
-}
+// 3. CARGA DE DATOS (inicializamos con array vacío como fallback seguro)
+// Se respeta la nomenclatura enviada para las consultas al modelo
+$alergias_paciente = PacientesM::ObtenerCondicionesClinicasM($id_paciente, 'alergia') ?: [];
+$enfermedades_paciente = PacientesM::ObtenerCondicionesClinicasM($id_paciente, 'enfermedad') ?: [];
 
-// Obtenemos listas (inicializamos con array vacío como fallback seguro)
-$alergias_paciente = PacientesM::ObtenerCondicionesClinicasM($paciente['id'], 'alergia') ?: [];
-$enfermedades_paciente = PacientesM::ObtenerCondicionesClinicasM($paciente['id'], 'enfermedad') ?: [];
-
-// Separamos condiciones
+// Separamos condiciones según su estado de verificación
 $alergias_verificadas = array_filter($alergias_paciente, fn($a) => $a['fecha_verificacion'] !== null);
 $alergias_editables = array_filter($alergias_paciente, fn($a) => $a['fecha_verificacion'] === null);
+
 $enfermedades_verificadas = array_filter($enfermedades_paciente, fn($e) => $e['fecha_verificacion'] !== null);
 $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fecha_verificacion'] === null);
 ?>
@@ -50,9 +48,9 @@ $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fec
         
         <div class="row">
             <div class="col-md-6">
-                <div class="box box-danger">
+                <div class="box box-danger shadow-sm">
                     <div class="box-header with-border">
-                        <h3 class="box-title"><i class="fa fa-warning"></i> Alergias Conocidas</h3>
+                        <h3 class="box-title"><i class="fa fa-warning text-red"></i> Alergias Conocidas</h3>
                     </div>
                     <div class="box-body">
                         <?php if (!empty($alergias_verificadas)): ?>
@@ -60,7 +58,7 @@ $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fec
                             <div class="well well-sm" style="background-color: #f9f9f9;">
                                 <?php foreach ($alergias_verificadas as $item): ?>
                                     <span class="label label-success" style="font-size: 14px; margin: 2px; display: inline-block;">
-                                        <?= htmlspecialchars($item['nombre']) ?>
+                                        <i class="fa fa-check"></i> <?= htmlspecialchars($item['nombre']) ?>
                                     </span>
                                 <?php endforeach; ?>
                             </div>
@@ -75,16 +73,16 @@ $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fec
                                     <option value="<?= htmlspecialchars($item['nombre']) ?>" selected="selected"><?= htmlspecialchars($item['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="help-block">Escriba una alergia y presione Enter o Coma para añadirla.</p>
+                            <p class="help-block text-muted"><i class="fa fa-info-circle"></i> Escriba una alergia y presione Enter o escriba una coma (,) para añadirla.</p>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="col-md-6">
-                <div class="box box-primary">
+                <div class="box box-primary shadow-sm">
                      <div class="box-header with-border">
-                        <h3 class="box-title"><i class="fa fa-medkit"></i> Enfermedades Preexistentes</h3>
+                        <h3 class="box-title"><i class="fa fa-medkit text-blue"></i> Enfermedades Preexistentes</h3>
                     </div>
                      <div class="box-body">
                         <?php if (!empty($enfermedades_verificadas)): ?>
@@ -92,7 +90,7 @@ $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fec
                             <div class="well well-sm" style="background-color: #f9f9f9;">
                                 <?php foreach ($enfermedades_verificadas as $item): ?>
                                     <span class="label label-success" style="font-size: 14px; margin: 2px; display: inline-block;">
-                                        <?= htmlspecialchars($item['nombre']) ?>
+                                        <i class="fa fa-check"></i> <?= htmlspecialchars($item['nombre']) ?>
                                     </span>
                                 <?php endforeach; ?>
                             </div>
@@ -107,14 +105,14 @@ $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fec
                                     <option value="<?= htmlspecialchars($item['nombre']) ?>" selected="selected"><?= htmlspecialchars($item['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="help-block">Escriba una condición y presione Enter o Coma.</p>
+                            <p class="help-block text-muted"><i class="fa fa-info-circle"></i> Escriba una condición y presione Enter o escriba una coma (,).</p>
                         </div>
                      </div>
                 </div>
             </div>
         </div>
 
-        <div class="box">
+        <div class="box shadow-sm">
             <div class="box-footer text-right">
                  <button type="submit" class="btn btn-primary btn-lg"><i class="fa fa-save"></i> Guardar Mis Datos</button>
             </div>
@@ -122,3 +120,27 @@ $enfermedades_editables = array_filter($enfermedades_paciente, fn($e) => $e['fec
 
     </form>
 </section>
+
+<?php 
+// =========================================================================
+// INYECCIÓN DE JAVASCRIPT REQUERIDA PARA LOS CAMPOS DE TEXTO
+// =========================================================================
+ob_start(); 
+?>
+<script>
+$(document).ready(function() {
+    // Verificamos si los elementos existen y los inicializamos en modo "Tags"
+    if ($('.select2-tags').length > 0) {
+        $('.select2-tags').select2({
+            tags: true, // Esto convierte el select en un input libre de texto
+            tokenSeparators: [','], // Permite que al presionar la coma se cree la etiqueta
+            language: "es",
+            placeholder: "Escriba aquí..."
+        });
+    }
+});
+</script>
+<?php 
+global $scriptDinamico; 
+$scriptDinamico .= ob_get_clean(); 
+?>

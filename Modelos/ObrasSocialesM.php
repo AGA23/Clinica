@@ -86,16 +86,23 @@ class ObrasSocialesM {
     // =========================================================================
 
     static public function VerPlanesM($id_obra_social) {
-        try {
-            $sql = "SELECT * FROM planes_obras WHERE id_obra_social = :id_os ORDER BY nombre_plan ASC";
-            $stmt = ConexionBD::getInstancia()->prepare($sql);
-            $stmt->execute([":id_os" => $id_obra_social]);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Error en VerPlanesM: " . $e->getMessage());
-            return [];
-        }
+    try {
+        // SQL limpio: buscamos en planes_obras donde id_obra_social coincide
+        $sql = "SELECT id, nombre_plan 
+                FROM planes_obras 
+                WHERE id_obra_social = :id_os 
+                ORDER BY nombre_plan ASC";
+                
+        $stmt = ConexionBD::getInstancia()->prepare($sql);
+        $stmt->bindParam(":id_os", $id_obra_social, PDO::PARAM_INT);
+        $stmt->execute();
+        
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("Error en VerPlanesM: " . $e->getMessage());
+        return [];
     }
+}
 
     static public function CrearPlanM($datos) {
         try {

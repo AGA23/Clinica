@@ -239,15 +239,24 @@ class PacientesM {
         } catch (PDOException $e) { return false; }
     }
 
-    public static function ListarPacientesPorDoctorM($id_doctor) {
+   public static function ListarPacientesPorDoctorM($id_doctor) {
         try {
-            $sql = "SELECT DISTINCT p.id, p.nombre, p.apellido, p.tipo_documento, p.numero_documento 
-                    FROM pacientes p INNER JOIN citas c ON p.id = c.id_paciente
-                    WHERE c.id_doctor = :id_doctor ORDER BY p.apellido ASC, p.nombre ASC";
+            $sql = "SELECT DISTINCT 
+                        p.id, p.nombre, p.apellido, p.numero_documento, p.foto, 
+                        os.nombre AS cobertura 
+                    FROM pacientes p 
+                    INNER JOIN citas c ON p.id = c.id_paciente
+                    LEFT JOIN obras_sociales os ON p.id_obra_social = os.id
+                    WHERE c.id_doctor = :id_doctor 
+                    ORDER BY p.apellido ASC, p.nombre ASC";
+            
             $stmt = ConexionBD::getInstancia()->prepare($sql);
             $stmt->execute([":id_doctor" => $id_doctor]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) { return []; }
+        } catch (PDOException $e) { 
+            error_log("Error en ListarPacientesPorDoctorM: " . $e->getMessage());
+            return []; 
+        }
     }
 
     public static function VerificarUsuarioM($usuario) {
@@ -268,12 +277,26 @@ class PacientesM {
         return ConexionBD::getInstancia()->prepare($sql)->execute([':id_p' => $id_p, ':c' => $campo, ':s' => $sug]);
     }
 
-    public static function ObtenerAfiliacionesPacienteM($id_p) {
-        $sql = "SELECT p.id, p.id_obra_social, p.plan, p.numero_afiliado, os.nombre as nombre_os 
-                FROM pacientes p INNER JOIN obras_sociales os ON p.id_obra_social = os.id
-                WHERE p.id = :id_p AND p.id_obra_social > 0";
-        $stmt = ConexionBD::getInstancia()->prepare($sql);
-        $stmt->execute([':id_p' => $id_p]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+   public static function ObtenerAfiliacionesPacienteM($id_p) {
+        try {
+            // El JS espera: af.id (id de la obra social), af.nombre, af.plan, af.numero_afiliado
+            $sql = "SELECT 
+                        p.id_obra_social AS id, 
+                        os.nombre AS nombre, 
+                        p.plan, 
+                        p.numero_afiliado 
+                    FROM pacientes p 
+                    INNER JOIN obras_sociales os ON p.id_obra_social = os.id
+                    WHERE p.id = :id_p AND p.id_obra_social > 0";
+                    
+            $stmt = ConexionBD::getInstancia()->prepare($sql);
+            $stmt->execute([':id_p' => $id_p]);
+            $resultado = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            return $resultado ?: []; // Retornar array vacío si no hay resultados en vez de false
+        } catch (PDOException $e) {
+            error_log("Error en ObtenerAfiliacionesPacienteM: " . $e->getMessage());
+            return [];
+        }
     }
 }

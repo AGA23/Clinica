@@ -8,30 +8,33 @@ class BloqueosC {
     //  FUNCIONES DE ADMIN
     // =========================================================================
 public function EliminarBloqueoC() {
-        if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Doctor', 'Administrador'])) {
-            return ['success' => false, 'error' => 'Permiso denegado.'];
-        }
-
-        // El JS envía 'id_bloqueo', nos aseguramos de capturarlo
-        $id_recibido = $_POST['id_bloqueo'] ?? 0;
-        
-        // Extraemos solo los números (elimina la "B" o cualquier texto)
-        $id_bloqueo = preg_replace('/[^0-9]/', '', $id_recibido);
-        
-        if (empty($id_bloqueo) || $id_bloqueo <= 0) {
-            return ['success' => false, 'error' => 'ID de bloqueo no válido: ' . $id_recibido];
-        }
-
-        // Llamamos al modelo con la regla de los 10 minutos que ya programamos
-        $resultado = BloqueosM::EliminarBloqueoM($id_bloqueo, $_SESSION['id'], $_SESSION['rol']);
-
-        if ($resultado === true) {
-            return ['success' => true, 'message' => 'El bloqueo ha sido eliminado.'];
-        } else {
-            // Aquí devolverá el error de los 10 minutos si corresponde
-            return ['success' => false, 'error' => $resultado]; 
-        }
+    
+    if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Doctor', 'Administrador', 'Secretario'])) {
+        return ['success' => false, 'error' => 'Permiso denegado: Tu rol no tiene autorización.'];
     }
+
+    // El JS envía 'id_bloqueo', nos aseguramos de capturarlo
+    $id_recibido = $_POST['id_bloqueo'] ?? 0;
+    
+    // Extraemos solo los números (elimina la "B" o cualquier texto)
+    $id_bloqueo = preg_replace('/[^0-9]/', '', $id_recibido);
+    
+    if (empty($id_bloqueo) || $id_bloqueo <= 0) {
+        return ['success' => false, 'error' => 'ID de bloqueo no válido: ' . $id_recibido];
+    }
+
+    // Enviamos a BloqueosM para que aplique las reglas: 
+    // - Si es Secretario o Admin -> Borra directo.
+    // - Si es Doctor -> Valida pertenencia y los 5 minutos.
+    $resultado = BloqueosM::EliminarBloqueoM($id_bloqueo, $_SESSION['id'], $_SESSION['rol']);
+
+    if ($resultado === true) {
+        return ['success' => true, 'message' => 'El bloqueo ha sido eliminado correctamente.'];
+    } else {
+        // Devuelve el error de tiempo o de pertenencia que viene del Modelo
+        return ['success' => false, 'error' => $resultado]; 
+    }
+}
 
 // =========================================================================
     //  CREAR BLOQUEO (Desde el Calendario Maestro)

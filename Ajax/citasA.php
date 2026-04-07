@@ -1,165 +1,169 @@
 <?php
-// Ajax/citasA.php
 
-ob_start();
+ob_start(); // Inicia el buffer de salida para evitar que advertencias rompan el JSON
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0); // Ocultamos errores en crudo, los formatearemos en el catch
 
-// Manejo de rutas compatible con Docker (Linux)
+// Rutas de carga de dependencias
 $autoloadPath = __DIR__ . '/../vendor/autoload.php';
 if (file_exists($autoloadPath)) require_once $autoloadPath;
-require_once __DIR__ . '/../loader.php';
+
+$loaderPath = __DIR__ . '/../loader.php';
+if (file_exists($loaderPath)) require_once $loaderPath;
+
+// Seguro extra: Forzamos la carga del Helper si el loader no lo incluyó
+$helperPath = __DIR__ . '/../Helpers/DocumentosHelper.php';
+if (file_exists($helperPath)) require_once $helperPath;
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-// 1. VERIFICACIÓN DE SEGURIDAD Y ROLES
-$rolesPermitidos = ['Administrador', 'Secretario', 'Doctor'];
-if (!isset($_SESSION['Ingresar']) || $_SESSION['Ingresar'] !== true || !in_array($_SESSION['rol'], $rolesPermitidos)) {
-    if (ob_get_length()) ob_clean();
-    http_response_code(403);
-    exit(json_encode(['success' => false, 'error' => 'Acceso no autorizado.']));
+// =============================================================================
+// HELPER: lectura tipada de inputs (GET + POST)
+// =============================================================================
+function input(string $key, string $tipo = 'string', mixed $default = null): mixed {
+    $raw = $_REQUEST[$key] ?? $default;
+    return match($tipo) {
+        'int'    => filter_var($raw, FILTER_VALIDATE_INT) !== false ? (int)$raw : 0,
+        'string' => is_string($raw) ? trim(filter_var($raw, FILTER_SANITIZE_SPECIAL_CHARS)) : (string)($default ?? ''),
+        'raw'    => $raw,
+        default  => $raw,
+    };
 }
 
-try {
-    $accion = $_REQUEST['action'] ?? '';
-    $controladorCitas = new CitasC();
-    
-    // Datos de sesión blindados
-    $rol_sesion = $_SESSION['rol'];
-    $id_consultorio_sesion = $_SESSION['id_consultorio'] ?? null;
-    $id_usuario_sesion = $_SESSION['id'] ?? null;
+// =============================================================================
+// MIDDLEWARE GLOBAL BÁSICO DE AUTENTICACIÓN
+// =============================================================================
+if (!isset($_SESSION['Ingresar']) || $_SESSION['Ingresar'] !== true) {
+    if (ob_get_length()) ob_clean();
+    echo json_encode(['success' => false, 'error' => 'Acceso no autorizado.']);
+    exit;
+}
 
-    $respuesta = ['success' => false, 'error' => 'Acción no reconocida.'];
+// =============================================================================
+// ENRUTADOR (DISPATCH)
+// =============================================================================
+try {
+    $accion = input('action');
+    
+    // Blindaje de clases: Verificamos si el controlador existe antes de instanciarlo
+    if (!class_exists('CitasC')) {
+        throw new Exception("El controlador CitasC no está cargado. Revisa tus requires.");
+    }
+    
+    $controladorCitas = new CitasC();
+
+    // Datos de sesión compartidos
+    $rol_sesion            = (string)($_SESSION['rol'] ?? '');
+    $id_usuario_sesion     = (int)($_SESSION['id'] ?? 0);
+    $id_consultorio_sesion = (int)($_SESSION['id_consultorio'] ?? 0);
+
+    $r = []; // Aquí guardaremos la respuesta de cada case
 
     switch ($accion) {
-        
-        // =========================================================================
-        // 1. OBTENER CITAS (CALENDARIO) CON FILTRO DE SEGURIDAD
-        // =========================================================================
+
         case 'obtenerCitasAdmin':
-            // Definimos el consultorio base
-            // Si es Secretario, forzamos el de su sesión (no puede ver otros)
-            // Si es Admin, puede elegir uno o ver todos (null)
-            $id_consultorio_final = ($rol_sesion === 'Administrador') 
-                                    ? (!empty($_GET['id_consultorio']) ? (int)$_GET['id_consultorio'] : null)
-                                    : $id_consultorio_sesion;
-
+            $id_con_final = ($rol_sesion === 'Administrador') ? (input('id_consultorio', 'int') ?: null) : $id_consultorio_sesion;
             $filtros = [
-                'start'          => $_GET['start'] ?? date('Y-m-01'),
-                'end'            => $_GET['end'] ?? date('Y-m-t'),
-                'id_doctor'      => !empty($_GET['id_doctor']) ? (int)$_GET['id_doctor'] : null,
-                'paciente'       => !empty($_GET['paciente']) ? trim($_GET['paciente']) : null,
-                'estado'         => !empty($_GET['estado']) ? $_GET['estado'] : null,
-                'id_consultorio' => $id_consultorio_final 
+                'start'          => input('start') ?: date('Y-m-01'),
+                'end'            => input('end')   ?: date('Y-m-t'),
+                'id_doctor'      => input('id_doctor', 'int') ?: null,
+                'paciente'       => input('paciente') ?: null,
+                'estado'         => input('estado') ?: null,
+                'id_consultorio' => $id_con_final,
             ];
-
-            // Pasamos el rol para que el controlador/modelo aplique filtros extra si es necesario
-            $respuesta = $controladorCitas->ListarCitasCalendarioC($filtros, $rol_sesion, $id_usuario_sesion);
-            break;
+            $eventos = $controladorCitas->ListarCitasCalendarioC($filtros, $rol_sesion, $id_usuario_sesion);
+            // Fullcalendar requiere que se devuelva el array de eventos directamente, sin envoltorio 'success'
+            if (ob_get_length()) ob_clean();
+            echo json_encode(is_array($eventos) ? $eventos : []);
+            exit;
 
         case 'obtenerDetallesCita':
-            $id_cita = filter_var($_POST['id_cita'] ?? 0, FILTER_VALIDATE_INT);
-            // Validamos que la cita pertenezca al consultorio del secretario
-            $respuesta = $controladorCitas->ObtenerDetallesCitaAjaxC($id_cita, $rol_sesion, $id_consultorio_sesion);
+            $r = $controladorCitas->ObtenerDetallesCitaAjaxC(input('id_cita', 'int'), $rol_sesion, $id_consultorio_sesion);
             break;
 
         case 'cancelarCita':
-            $id_cita = filter_var($_POST['id_cita'] ?? 0, FILTER_VALIDATE_INT);
-            $motivo = filter_var($_POST['motivo'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
-            $respuesta = $controladorCitas->CancelarCitaC($id_cita, $motivo);
+            $r = $controladorCitas->CancelarCitaC(input('id_cita', 'int'), input('motivo'));
+            break;
+
+        case 'finalizarCita':
+            $r = $controladorCitas->FinalizarCitaC();
             break;
 
         case 'obtenerNombreCobertura':
-            $id_cita = filter_var($_POST['id_cita'] ?? 0, FILTER_VALIDATE_INT);
-            $respuesta = $controladorCitas->ObtenerNombreCoberturaC($id_cita);
+            $r = $controladorCitas->ObtenerNombreCoberturaC(input('id_cita', 'int'));
             break;
 
-        // =========================================================================
-        // 2. DOCTORES Y TRATAMIENTOS (FILTRADOS POR SEDE)
-        // =========================================================================
+        case 'cambiarEstadoSemaforo':
+            $r = $controladorCitas->CambiarEstadoSemaforoC(input('id_cita', 'int'), input('estado'));
+            break;
+
         case 'obtenerDoctoresPorConsultorio':
-            // Si es secretario, ignoramos cualquier ID enviado y usamos el de su sesión
-            $id_con = ($rol_sesion === 'Secretario') ? $id_consultorio_sesion : filter_var($_POST['id_consultorio'] ?? 0, FILTER_VALIDATE_INT);
-            
-            if (class_exists('DoctoresM')) {
-                $doctores = (method_exists('DoctoresM', 'ListarDoctoresPorConsultorioM')) 
-                            ? DoctoresM::ListarDoctoresPorConsultorioM($id_con)
-                            : DoctoresM::ListarDoctoresM();
-                $respuesta = ['success' => true, 'doctores' => $doctores];
-            }
+            $id_con = ($rol_sesion === 'Secretario') ? $id_consultorio_sesion : input('id_consultorio', 'int');
+            $metodo = method_exists('DoctoresM', 'ListarDoctoresPorConsultorioM') ? 'ListarDoctoresPorConsultorioM' : 'ListarDoctoresM';
+            $doctores = ($metodo === 'ListarDoctoresPorConsultorioM') ? DoctoresM::$metodo($id_con) : (new DoctoresM())->ListarDoctoresM();
+            $r = ['success' => true, 'data' => ['doctores' => is_array($doctores) ? $doctores : []]];
             break;
 
         case 'obtenerTratamientosPorConsultorio':
-            $id_con = ($rol_sesion === 'Secretario') ? $id_consultorio_sesion : filter_var($_POST['id_consultorio'] ?? 0, FILTER_VALIDATE_INT);
-            
-            if (class_exists('TratamientosM')) {
-                $tratamientos = TratamientosM::ObtenerTratamientosPorConsultorioM($id_con);
-                $respuesta = ['success' => true, 'tratamientos' => $tratamientos];
-            }
+            $id_con = ($rol_sesion === 'Secretario') ? $id_consultorio_sesion : input('id_consultorio', 'int');
+            $tratamientos = TratamientosM::ObtenerTratamientosPorConsultorioM($id_con);
+            $r = ['success' => true, 'data' => ['tratamientos' => is_array($tratamientos) ? $tratamientos : []]];
             break;
 
-         case 'obtenerConfiguracionClinica':
-    $stmt = ConexionBD::getInstancia()->prepare("SELECT horaE, horas FROM inicio LIMIT 1");
-    $stmt->execute();
-    $res = $stmt->fetch(PDO::FETCH_ASSOC);
-    
-    // Si no hay datos o son 00:00, devolvemos un horario estándar para que no falle el JS
-    if (!$res || ($res['horaE'] == '00:00:00' && $res['horas'] == '00:00:00')) {
-        $respuesta = ['apertura' => '08:00:00', 'cierre' => '20:00:00', 'status' => 'default'];
-    } else {
-        $respuesta = ['apertura' => $res['horaE'], 'cierre' => $res['horas'], 'status' => 'db'];
-    }
-    break;
+        case 'obtenerConfiguracionClinica':
+            $stmt = ConexionBD::getInstancia()->prepare("SELECT horaE, horas FROM inicio LIMIT 1");
+            $stmt->execute();
+            $res = $stmt->fetch(PDO::FETCH_ASSOC);
+            $r = ['success' => true, 'data' => ['apertura' => $res['horaE'] ?? '08:00:00', 'cierre' => $res['horas'] ?? '20:00:00']];
+            break;
+
+        case 'obtenerHorarioConsultorio':
+            // Fallback global de sede, necesario para el filtro superior del calendario
+            $stmt = ConexionBD::getInstancia()->prepare("SELECT horaE, horas FROM inicio LIMIT 1");
+            $stmt->execute();
+            $res = $stmt->fetch(PDO::FETCH_ASSOC);
+            $r = ['success' => true, 'data' => ['apertura' => $res['horaE'] ?? '08:00:00', 'cierre' => $res['horas'] ?? '20:00:00']];
+            break;
 
         case 'obtenerAfiliacionesPaciente':
-            $id_paciente = filter_var($_POST['id_paciente'] ?? 0, FILTER_VALIDATE_INT);
-            if (class_exists('PacientesM')) {
-                $afiliaciones = PacientesM::ObtenerAfiliacionesPacienteM($id_paciente);
-                $respuesta = ['success' => true, 'afiliaciones' => $afiliaciones];
-            }
+            $r = $controladorCitas->ObtenerAfiliacionesPacienteAjaxC(input('id_paciente', 'int'));
             break;
 
         case 'obtenerHorariosDisponibles':
-            $id_doctor = filter_var($_POST['id_doctor'] ?? 0, FILTER_VALIDATE_INT);
-            $fecha = filter_var($_POST['fecha'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
-            $horarios = $controladorCitas->ObtenerHorariosDisponiblesC($id_doctor, $fecha);
-            $respuesta = is_array($horarios) ? ['success' => true, 'horarios' => $horarios] : ['success' => false, 'error' => 'Error al cargar horarios.'];
+            $horarios = $controladorCitas->ObtenerHorariosDisponiblesC(input('id_doctor', 'int'), input('fecha'));
+            $r = ['success' => true, 'data' => ['horarios' => is_array($horarios) ? $horarios : []]];
             break;
 
-           case 'eliminarBloqueo':
-            // Instanciamos tu controlador de bloqueos
-            if (class_exists('BloqueosC')) {
-                $bloqueosControlador = new BloqueosC();
-                $respuesta = $bloqueosControlador->EliminarBloqueoC();
-            } else {
-                $respuesta = ['success' => false, 'error' => 'Controlador de bloqueos no encontrado.'];
-            }
+        case 'eliminarBloqueo':
+            $r = (new BloqueosC())->EliminarBloqueoC();
             break;
-            
-            case 'cambiarEstadoSemaforo':
-            $id_cita = filter_var($_POST['id_cita'] ?? 0, FILTER_VALIDATE_INT);
-            $estado = filter_var($_POST['estado'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
-            
-            // Validamos que el estado sea uno de los permitidos por el semáforo
-            if ($id_cita > 0 && in_array($estado, ['En Espera', 'En Curso'])) {
-                $respuesta = $controladorCitas->CambiarEstadoSemaforoC($id_cita, $estado);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'Datos inválidos.'];
-            }
+
+        default:
+            $r = ['success' => false, 'error' => "Acción '{$accion}' no reconocida."];
             break;
     }
 
-    // Limpieza de buffer para asegurar JSON puro
+    // 1. Limpiamos cualquier texto basura que se haya colado (warnings, espacios en blanco, etc)
     if (ob_get_length()) ob_clean();
-    echo json_encode($respuesta);
+    
+    // 2. Enviamos la respuesta limpia
+    echo json_encode($r);
+    exit;
 
 } catch (Throwable $e) {
+    // CAPTURADOR MAESTRO DE ERRORES
+    // 1. Lo registramos en el servidor
+    error_log("AJAX ERROR FATAL [{$accion}]: " . $e->getMessage() . " en " . $e->getFile() . " línea " . $e->getLine());
+    
+    // 2. Limpiamos el buffer
     if (ob_get_length()) ob_clean();
-    http_response_code(500);
+    
+    // 3. Enviamos un JSON controlado. Al no usar http_response_code(500), 
+    //    el JavaScript lo procesará como "success" de AJAX y leerá este mensaje:
     echo json_encode([
         'success' => false, 
-        'error' => 'Error de servidor Ajax', 
-        'message' => $e->getMessage()
+        'error'   => "⚠️ ERROR PHP: " . $e->getMessage() . " | Archivo: " . basename($e->getFile()) . " | Línea: " . $e->getLine()
     ]);
+    exit;
 }

@@ -181,7 +181,7 @@ $(document).ready(function(){
     }
 
     var tablaPlantillas = $('.tablaPlantillas').DataTable({
-        "Ajax":{
+        "ajax":{
             "url":"<?= BASE_URL ?>Ajax/plantillas-documentosA.php",
             "type":"POST",
             "data":{action:"listar"}
