@@ -61,18 +61,51 @@ array_unshift($plantillas_certificados, [
 ?>
 
 <style>
-.fc-nonbusiness  { background-color: rgba(44, 62, 80, 0.08) !important; }
-.fc-now-indicator{ border-top: 2px solid #e74c3c !important; }
-.fc-axis         { font-weight: bold; color: #333; }
-#tabla-resumen-dia th { background-color: #f4f6f9; }
-.fc-event        { border: none !important; border-left: 5px solid rgba(0,0,0,0.3) !important; border-radius: 4px !important; padding: 6px !important; box-shadow: 0 3px 6px rgba(0,0,0,0.16); min-height: 65px !important; margin-bottom: 4px !important; }
-.fc-time         { font-weight: bold !important; font-size: 13px !important; display: block; margin-bottom: 2px; }
-.fc-title        { font-weight: bold !important; font-size: 14px !important; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fc-day-grid-event { margin: 2px 5px !important; }
-.legend-label    { display: inline-block; margin-right: 8px; margin-bottom: 4px; padding: 4px 8px; border-radius: 3px; font-size: 12px; font-weight: bold; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-</style>
+/* Asegura que la columna de horas sea visible y ancha */
+.fc .fc-timegrid-axis-cushion, .fc .fc-timegrid-slot-label-cushion {
+    font-size: 13px !important;
+    font-weight: bold !important;
+    padding: 5px !important;
+}
 
-<link rel="stylesheet" href="<?= BASE_URL ?>Vistas/bower_components/fullcalendar/dist/fullcalendar.print.min.css" media="print">
+/* === ESTILOS GLOBALES DEL EVENTO === */
+.fc-event { 
+    border: none !important; 
+    border-left: 4px solid rgba(0,0,0,0.3) !important; 
+    border-radius: 4px !important; 
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15); 
+    cursor: pointer; 
+}
+
+/* === VISTA SEMANA / DÍA (Vertical) === */
+.fc-timegrid-event .fc-event-main {
+    white-space: normal !important; 
+    overflow: hidden !important; 
+    padding: 0 !important; 
+}
+
+/* === VISTA MES (Horizontal) === */
+.fc-daygrid-event { 
+    white-space: nowrap !important; 
+    margin: 2px 4px !important; 
+    padding: 4px 6px !important; /* Más espacio interior para que no se vea aplastado */
+}
+.fc-daygrid-event .fc-event-main {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    color: #fff !important;
+    font-size: 12px !important;
+}
+.fc-daygrid-day-frame {
+    min-height: 110px !important; /* Fuerza a que los casilleros del mes sean amplios siempre */
+}
+
+/* Extras */
+.fc-non-business { background-color: rgba(44, 62, 80, 0.08) !important; }
+.fc-now-indicator-line { border-top: 2px solid #e74c3c !important; }
+#tabla-resumen-dia th { background-color: #f4f6f9; }
+.legend-label { display: inline-block; margin-right: 8px; margin-bottom: 4px; padding: 4px 8px; border-radius: 3px; font-size: 12px; font-weight: bold; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+</style>
 
 <section class="content-header">
     <h1>Agenda Médica <small><?= htmlspecialchars($rol_sesion) ?></small></h1>
@@ -184,27 +217,43 @@ array_unshift($plantillas_certificados, [
     </div>
 
     <div class="box box-solid">
-        <div class="box-header with-border">
-            <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nueva-cita">
-                <i class="fa fa-plus"></i> Agendar Nueva Cita
-            </button>
-
-            <?php if ($rol_sesion === 'Doctor' || $rol_sesion === 'Administrador'): ?>
-                <button class="btn btn-default btn-flat" data-toggle="modal" data-target="#modal-bloqueo-doctor">
-                    <i class="fa fa-lock"></i> Bloquear Horario
+        <div class="box-header with-border" style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
+            
+            <div>
+                <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nueva-cita">
+                    <i class="fa fa-plus"></i> Agendar Nueva Cita
                 </button>
-            <?php endif; ?>
-
-            <div class="pull-right" style="margin-top:5px;">
-                <span class="legend-label" style="background-color:#647687;">Pendiente</span>
-                <span class="legend-label" style="background-color:#d68910;">En Sala</span>
-                <span class="legend-label" style="background-color:#c0392b;">Esperando</span>
-                <span class="legend-label" style="background-color:#2980b9;">Atendiendo</span>
-                <span class="legend-label" style="background-color:#27ae60;">Finalizada</span>
-                <span class="legend-label" style="background-color:#8c6b9e;">Ausente</span>
-                <span class="legend-label" style="background-color:#2c3e50;"><i class="fa fa-lock"></i> Bloqueo</span>
+                <?php if ($rol_sesion === 'Doctor' || $rol_sesion === 'Administrador'): ?>
+                    <button class="btn btn-default btn-flat" data-toggle="modal" data-target="#modal-bloqueo-doctor">
+                        <i class="fa fa-lock"></i> Bloquear Horario
+                    </button>
+                <?php endif; ?>
             </div>
+
+            <div class="btn-group" style="margin-left: auto;">
+                <button type="button" class="btn btn-default btn-flat" id="btn-cal-prev" title="Anterior"><i class="fa fa-chevron-left"></i></button>
+                <button type="button" class="btn btn-default btn-flat" id="btn-cal-hoy">Hoy</button>
+                <button type="button" class="btn btn-default btn-flat" id="btn-cal-next" title="Siguiente"><i class="fa fa-chevron-right"></i></button>
+            </div>
+
+            <h3 id="titulo-calendario" style="margin: 0 15px; font-weight: bold; color: #333; text-transform: capitalize;"></h3>
+
+            <div class="btn-group" id="botones-vista-calendario">
+                <button type="button" class="btn btn-default btn-flat active" data-vista="dayGridMonth">Mes</button>
+                <button type="button" class="btn btn-default btn-flat" data-vista="timeGridWeek">Semana</button>
+                <button type="button" class="btn btn-default btn-flat" data-vista="timeGridDay">Día</button>
+            </div>
+            
         </div>
+        
+        <div class="box-body border-bottom" style="padding: 10px; background-color: #f9fafc;">
+            <span class="legend-label" style="background-color:#647687;">Pendiente</span>
+            <span class="legend-label" style="background-color:#d68910;">En Sala</span>
+            <span class="legend-label" style="background-color:#c0392b;">Esperando</span>
+            <span class="legend-label" style="background-color:#2980b9;">Atendiendo</span>
+            <span class="legend-label" style="background-color:#2c3e50;"><i class="fa fa-lock"></i> Bloqueo</span>
+        </div>
+
         <div class="box-body no-padding">
             <div id="calendario-maestro"></div>
         </div>
@@ -707,5 +756,8 @@ array_unshift($plantillas_certificados, [
     var ROL_USUARIO           = "<?= $rol_sesion ?>";
     var ID_CONSULTORIO_SESION = "<?= $id_consultorio_sesion ?>";
 </script>
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.11/locales/es.global.min.js'></script>
+
 <script src="<?= BASE_URL ?>Vistas/js/calendario.js"></script>
 <?php global $scriptDinamico; $scriptDinamico .= ob_get_clean(); ?>

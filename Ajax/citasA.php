@@ -111,20 +111,34 @@ try {
             $r = ['success' => true, 'data' => ['tratamientos' => is_array($tratamientos) ? $tratamientos : []]];
             break;
 
-        case 'obtenerConfiguracionClinica':
-            $stmt = ConexionBD::getInstancia()->prepare("SELECT horaE, horas FROM inicio LIMIT 1");
-            $stmt->execute();
-            $res = $stmt->fetch(PDO::FETCH_ASSOC);
-            $r = ['success' => true, 'data' => ['apertura' => $res['horaE'] ?? '08:00:00', 'cierre' => $res['horas'] ?? '20:00:00']];
-            break;
+       
 
+    break;
         case 'obtenerHorarioConsultorio':
-            // Fallback global de sede, necesario para el filtro superior del calendario
-            $stmt = ConexionBD::getInstancia()->prepare("SELECT horaE, horas FROM inicio LIMIT 1");
-            $stmt->execute();
-            $res = $stmt->fetch(PDO::FETCH_ASSOC);
-            $r = ['success' => true, 'data' => ['apertura' => $res['horaE'] ?? '08:00:00', 'cierre' => $res['horas'] ?? '20:00:00']];
-            break;
+
+    $idConsultorio = $_REQUEST['id_consultorio'] ?? null;
+
+    $stmt = ConexionBD::getInstancia()->prepare("
+        SELECT 
+            dia_semana,
+            hora_apertura,
+            hora_cierre
+        FROM horarios_consultorios
+        WHERE id_consultorio = :id_consultorio
+        ORDER BY dia_semana
+    ");
+
+    $stmt->bindParam(':id_consultorio', $idConsultorio, PDO::PARAM_INT);
+    $stmt->execute();
+
+    $horarios = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $r = [
+        'success' => true,
+        'data' => $horarios
+    ];
+
+    break;
 
         case 'obtenerAfiliacionesPaciente':
             $r = $controladorCitas->ObtenerAfiliacionesPacienteAjaxC(input('id_paciente', 'int'));

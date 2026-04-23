@@ -77,10 +77,6 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
     <title>Clinica - <?= htmlspecialchars($rol) ?></title>
     <base href="<?= BASE_URL ?>">
 
-    <!--
-        BASE_URL se define como var (no const) para que sea accesible
-        como variable global desde cualquier archivo .js externo.
-    -->
     <script>
         var BASE_URL = "<?= BASE_URL ?>";
     </script>
@@ -92,9 +88,7 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
     <link rel="stylesheet" href="Vistas/dist/css/AdminLTE.min.css">
     <link rel="stylesheet" href="Vistas/dist/css/skins/skin-blue.min.css">
     <link rel="stylesheet" href="Vistas/plugins/sweetalert2/sweetalert2.min.css">
-    <link rel="stylesheet" href="Vistas/bower_components/fullcalendar/dist/fullcalendar.min.css">
-
-</head>
+    </head>
 
 <body class="hold-transition skin-blue sidebar-mini">
 <div class="wrapper">
@@ -117,12 +111,6 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 
 </div>
 
-<!--
-    SCRIPTS GLOBALES — disponibles en todos los módulos.
-    IMPORTANTE: calendario.js NO se incluye acá porque solo
-    debe cargarse en el módulo calendario.php via $scriptDinamico.
-    Incluirlo acá causaría doble instancia de FullCalendar.
--->
 <script src="Vistas/bower_components/jquery/dist/jquery.min.js"></script>
 <script src="Vistas/bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="Vistas/bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
@@ -131,8 +119,6 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 <script src="Vistas/plugins/sweetalert2/sweetalert2.all.min.js"></script>
 <script src="Vistas/bower_components/chart.js/Chart.js"></script>
 <script src="Vistas/bower_components/moment/moment.js"></script>
-<script src="Vistas/bower_components/fullcalendar/dist/fullcalendar.min.js"></script>
-<script src="Vistas/bower_components/fullcalendar/dist/locale/es.js"></script>
 <script src="Vistas/dist/js/adminlte.min.js"></script>
 
 <script src="Vistas/js/plantilla.js"></script>
@@ -140,13 +126,6 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 <script src="Vistas/js/gestorConsultorios.js"></script>
 <script src="Vistas/js/historiaClinica.js"></script>
 <script src="Vistas/js/medicamentos.js"></script>
-
-
-<!--
-    $scriptDinamico: cada módulo inyecta acá su JS específico.
-    El módulo calendario.php carga calendario.js desde acá,
-    garantizando una sola instancia de FullCalendar.
--->
 <?php
 global $scriptDinamico;
 if (isset($scriptDinamico)) echo $scriptDinamico;

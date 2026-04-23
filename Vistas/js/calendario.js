@@ -1,14 +1,14 @@
-/* Archivo: Vistas/js/calendario.js */
-/* Controlador Frontend para la Agenda Médica y FullCalendar */
+
 
 (function() {
     var iniciarModuloCalendario = function($) {
         
         var $calGlobal = $('#calendario-maestro');
+        var calendarObj = null; 
         var _cacheDocConsultorio = {};
         var recetaActual = []; 
 
-        // ── Select2 Inicialización Temprana ──────────────────────────────────────
+        /* Select2 Inicializacion Temprana */
         try {
             $('#modal-nueva-cita .select2').select2({ dropdownParent: $('#modal-nueva-cita'), width: '100%', language: 'es' });
             $('#modal-editar-cita .select2').select2({ dropdownParent: $('#modal-editar-cita'), width: '100%', language: 'es' });
@@ -18,13 +18,9 @@
             console.warn('Select2 no disponible: ' + e.message);
         }
 
-        // =========================================================================
-        // HELPERS
-        // =========================================================================
-
         function refrescarAgendaGlobal() {
-            if ($calGlobal.data('fullCalendar')) {
-                $calGlobal.fullCalendar('refetchEvents');
+            if (calendarObj) {
+                calendarObj.refetchEvents();
             }
         }
 
@@ -45,8 +41,33 @@
             return (r && r.contenido) ? r : [];
         }
 
+        /* Lector inteligente del nuevo formato de horarios */
+        function parsearHorarios(data) {
+            var res = { apertura: '08:00:00', cierre: '20:00:00' };
+            if (!data) return res;
+
+            if (Array.isArray(data) && data.length > 0) {
+                var minAp = '23:59:59';
+                var maxCi = '00:00:00';
+                
+                data.forEach(function(d) {
+                    var open = d.hora_apertura || d.horaE;
+                    var close = d.hora_cierre || d.horas;
+                    if (open && open < minAp) minAp = open;
+                    if (close && close > maxCi) maxCi = close;
+                });
+                
+                if (minAp !== '23:59:59') res.apertura = minAp;
+                if (maxCi !== '00:00:00') res.cierre = maxCi;
+            } else if (typeof data === 'object' && !Array.isArray(data)) {
+                res.apertura = data.hora_apertura || data.apertura || data.horaE || '08:00:00';
+                res.cierre = data.hora_cierre || data.cierre || data.horas || '20:00:00';
+            }
+            return res;
+        }
+
         // =========================================================================
-        // 1. CARGA DINÁMICA DEL CALENDARIO
+        // 1. CARGA DINAMICA DEL CALENDARIO
         // =========================================================================
         function cargarCalendarioDinamico() {
             var calendarioInicializado = false;
@@ -58,67 +79,97 @@
                 }
             }, 2000);
 
-            $.post(BASE_URL + 'Ajax/citasA.php', { action: 'obtenerConfiguracionClinica' })
-             .done(function (res) {
-                 if (calendarioInicializado) return; 
-                 clearTimeout(fallbackTimer);
-                 calendarioInicializado = true;
+            var id_sede = $('#filtro-consultorio').val() || '';
+            var accionPost = id_sede ? 'obtenerHorarioConsultorio' : 'obtenerConfiguracionClinica';
 
-                 var cfg = {};
-                 try {
-                     cfg = (typeof res === 'object') ? (res.data || res) : (JSON.parse(res).data || JSON.parse(res));
-                 } catch(e) {}
-
-                 var apertura = cfg.apertura || '08:00:00';
-                 var cierre   = cfg.cierre   || '20:00:00';
-                 
-                 inicializarCalendario(apertura, cierre);
-             })
-             .fail(function () {
-                 if (calendarioInicializado) return;
-                 clearTimeout(fallbackTimer);
-                 calendarioInicializado = true;
-                 inicializarCalendario('08:00:00', '20:00:00');
-             });
+            $.ajax({
+                url: BASE_URL + 'Ajax/citasA.php',
+                type: 'POST',
+                dataType: 'json',
+                data: { action: accionPost, id_consultorio: id_sede },
+                success: function(res) {
+                    if (calendarioInicializado) return; 
+                    clearTimeout(fallbackTimer);
+                    calendarioInicializado = true;
+                    
+                    var hor = parsearHorarios(res.data);
+                    inicializarCalendario(hor.apertura, hor.cierre);
+                },
+                error: function() {
+                    if (calendarioInicializado) return;
+                    clearTimeout(fallbackTimer);
+                    calendarioInicializado = true;
+                    inicializarCalendario('08:00:00', '20:00:00');
+                }
+            });
         }
 
         function inicializarCalendario(apertura, cierre) {
-            var vistaActual = 'month';
-            var fechaActual = moment();
+            var vistaActual = 'dayGridMonth'; 
+            var fechaActual = new Date();
 
-            if ($calGlobal.data('fullCalendar')) {
-                vistaActual = $calGlobal.fullCalendar('getView').name;
-                fechaActual = $calGlobal.fullCalendar('getDate');
-                $calGlobal.fullCalendar('destroy');
+            if (calendarObj) {
+                vistaActual = calendarObj.view.type;
+                fechaActual = calendarObj.getDate();
+                calendarObj.destroy();
             }
 
+            var rawAp = (apertura || '08:00:00').toString().trim();
+            var rawCi = (cierre || '20:00:00').toString().trim();
+            
+            if (rawAp === '00:00:00' || rawAp === '00:00') rawAp = '08:00:00';
+            
+            var hAp = moment(rawAp, ['HH:mm:ss', 'HH:mm']).format('HH:mm:ss');
+            var hCi = moment(rawCi, ['HH:mm:ss', 'HH:mm']).format('HH:mm:ss');
+            
+            if (hAp === 'Invalid date') hAp = '08:00:00';
+            if (hCi === 'Invalid date' || hCi === '00:00:00') hCi = '23:59:59';
+            if (hAp >= hCi) { hAp = '08:00:00'; hCi = '20:00:00'; }
+
             var ahora             = moment().format('HH:mm:ss');
-            var mostrarIndicador  = (ahora >= apertura && ahora <= cierre);
+            var mostrarIndicador  = (ahora >= hAp && ahora <= hCi);
 
-            $calGlobal.fullCalendar({
-                header: {
-                    left:   'prev,next today',
-                    center: 'title',
-                    right:  'month,agendaWeek,agendaDay'
-                },
-                locale:        'es',
-                defaultView:   vistaActual, 
-                defaultDate:   fechaActual, 
-                navLinks:      false,
-                selectable:    false,
-                selectHelper:  false,
-                nowIndicator:  mostrarIndicador,
-                minTime:       apertura,
-                maxTime:       cierre,
-                slotDuration:  '00:15:00',
-                snapDuration:  '00:15:00',
+            var calendarEl = document.getElementById('calendario-maestro');
+            
+            calendarObj = new FullCalendar.Calendar(calendarEl, {
+                initialView: vistaActual,
+                initialDate: fechaActual,
+                locale: 'es',
+                headerToolbar: false, 
+                nowIndicator: mostrarIndicador,
+                
+                height: 'auto', 
+                contentHeight: 700,
+                stickyHeaderDates: true,
+                
+                slotMinTime: hAp,
+                slotMaxTime: hCi,
+                allDaySlot: false,
+                defaultTimedEventDuration: '00:15:00',
+                forceEventDuration: true,
+                slotDuration: '00:15:00',
+                snapDuration: '00:15:00',
+                slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                
+                /* === LA MAGIA PARA LAS CITAS DE 15 MINUTOS === */
+                eventMinHeight: 75, // Fuerza a que la tarjeta mida al menos 75px de alto para que el texto entre perfecto
+                /* ============================================= */
+                
+                eventDisplay: 'block',
+                
                 businessHours: {
-                    dow:   [1, 2, 3, 4, 5, 6],
-                    start: apertura,
-                    end:   cierre
+                    daysOfWeek: [1, 2, 3, 4, 5, 6], 
+                    startTime: hAp,
+                    endTime: hCi
                 },
 
-                events: function (start, end, timezone, callback) {
+                datesSet: function(info) {
+                    $('#titulo-calendario').text(info.view.title);
+                    $('#botones-vista-calendario .btn').removeClass('active');
+                    $('#botones-vista-calendario .btn[data-vista="' + info.view.type + '"]').addClass('active');
+                },
+
+                events: function (info, successCallback, failureCallback) {
                     $.ajax({
                         url:      BASE_URL + 'Ajax/citasA.php',
                         type:     'GET',
@@ -129,97 +180,141 @@
                             id_doctor:      $('#filtro-doctor').val()      || '',
                             paciente:       $('#filtro-paciente').val()    || '',
                             estado:         $('#filtro-estado').val()      || '',
-                            start:          start.format('YYYY-MM-DD'),
-                            end:            end.format('YYYY-MM-DD')
+                            start:          moment(info.start).format('YYYY-MM-DD'),
+                            end:            moment(info.end).format('YYYY-MM-DD')
                         },
                         success: function (r) {
-                            callback(normalizar(r, 'citas'));
+                            var eventosDB = normalizar(r, 'citas');
+                            var eventosSeguros = [];
+                            
+                            $.each(eventosDB, function(i, ev) {
+                                if (!ev.end && ev.fin) ev.end = ev.fin;
+                                
+                                if (ev.start && typeof ev.start === 'string') ev.start = ev.start.replace(' ', 'T');
+                                if (ev.end && typeof ev.end === 'string') ev.end = ev.end.replace(' ', 'T');
+                                
+                                if (ev.start && ev.start.length === 10) {
+                                    ev.start = ev.start + 'T' + hAp;
+                                }
+                                
+                                ev.allDay = false; 
+                                eventosSeguros.push(ev);
+                            });
+                            
+                            successCallback(eventosSeguros);
                         },
-                        error: function (xhr, status, err) {
+                        error: function () {
                             mostrarErrorCalendario('No se pudieron cargar las citas.');
-                            callback([]);
+                            failureCallback();
                         }
                     });
                 },
 
-                dayClick: function (date) {
-                    abrirResumenDiario(date.format('YYYY-MM-DD'));
+                dateClick: function (info) {
+                    abrirResumenDiario(moment(info.date).format('YYYY-MM-DD'));
                 },
 
-                eventClick: function (calEvent) {
-                    // Modal Especial para Bloqueos
-                    if (calEvent.tipo === 'bloqueo') {
-                        var p = calEvent.extendedProps || {};
-                        var inicio = moment(calEvent.start).format('DD/MM/YYYY HH:mm');
-                        var fin = calEvent.end ? moment(calEvent.end).format('DD/MM/YYYY HH:mm') : 'Sin fin definido';
+                eventClick: function (info) {
+                    var ev = info.event;
+                    var p = ev.extendedProps || {};
+                    var tipo = p.tipo || ev.tipo || '';
+
+                    if (tipo === 'bloqueo') {
+                        var inicio = moment(ev.start).format('DD/MM/YYYY HH:mm');
+                        var fin = ev.end ? moment(ev.end).format('DD/MM/YYYY HH:mm') : 'Sin fin definido';
                         
                         Swal.fire({
                             title: '<i class="fa fa-lock text-red"></i> Agenda Bloqueada',
                             html: '<div style="text-align: left; font-size: 16px;">' +
                                   '<hr>' +
                                   '<b>Doctor:</b> ' + (p.doctor || 'S/D') + '<br><br>' +
-                                  '<b>Matrícula:</b> ' + (p.matricula || 'No registrada') + '<br><br>' +
+                                  '<b>Matricula:</b> ' + (p.matricula || 'No registrada') + '<br><br>' +
                                   '<b>Sede:</b> ' + (p.consultorio || 'S/D') + '<br><br>' +
                                   '<b>Desde:</b> ' + inicio + '<br><br>' +
                                   '<b>Hasta:</b> ' + fin + '<br><br>' +
-                                  '<div class="alert alert-danger" style="margin-top: 10px;"><b>Motivo:</b> ' + (calEvent.title || 'S/D') + '</div>' +
+                                  '<div class="alert alert-danger" style="margin-top: 10px;"><b>Motivo:</b> ' + (ev.title || 'S/D') + '</div>' +
                                   '</div>',
-                            showCancelButton: true, // Habilitamos el segundo botón
+                            showCancelButton: true, 
                             confirmButtonColor: '#2c3e50',
                             cancelButtonColor: '#d33',
                             confirmButtonText: 'Cerrar',
                             cancelButtonText: '<i class="fa fa-trash"></i> Eliminar Bloqueo'
                         }).then((result) => {
-                            // Si el usuario hace clic en "Eliminar Bloqueo" (que es el botón de cancelar en SweetAlert)
                             if (result.dismiss === Swal.DismissReason.cancel) {
                                 Swal.fire({
                                     title: '¿Eliminar este bloqueo?',
-                                    text: 'Se liberará el horario en la agenda. Esta acción no se puede deshacer.',
+                                    text: 'Se liberara el horario en la agenda. Esta accion no se puede deshacer.',
                                     icon: 'warning',
                                     showCancelButton: true,
                                     confirmButtonColor: '#d33',
                                     cancelButtonColor: '#3085d6',
-                                    confirmButtonText: 'Sí, eliminar',
+                                    confirmButtonText: 'Si, eliminar',
                                     cancelButtonText: 'Cancelar'
                                 }).then((confirmResult) => {
                                     if (confirmResult.isConfirmed) {
                                         $.post(BASE_URL + 'Ajax/citasA.php', {
                                             action: 'eliminarBloqueo',
-                                            id_bloqueo: calEvent.id
+                                            id_bloqueo: ev.id
                                         }, function(r) {
                                             if (r && r.success) {
                                                 refrescarAgendaGlobal();
                                                 Swal.fire('Eliminado', r.message || 'Bloqueo eliminado correctamente.', 'success');
                                             } else {
-                                                Swal.fire('Acción denegada', r.error || 'No se pudo eliminar el bloqueo.', 'error');
+                                                Swal.fire('Accion denegada', r.error || 'No se pudo eliminar el bloqueo.', 'error');
                                             }
                                         }, 'json').fail(function() {
-                                            Swal.fire('Error', 'Falla de conexión con el servidor.', 'error');
+                                            Swal.fire('Error', 'Falla de conexion con el servidor.', 'error');
                                         });
                                     }
                                 });
                             }
                         });
-                        return; // Detiene la ejecución para no abrir la tarjeta de citas normales
+                        return; 
                     }
-                    
-                    mostrarDetalleCita(calEvent);
+                    mostrarDetalleCita(ev);
                 },
 
-                eventRender: function (event, element) {
-                    if (event.tipo !== 'cita') return;
-                    var p = event.extendedProps || {};
-                    element.find('.fc-content').html(
-                        '<div style="color:#fff; padding:2px;">' +
-                            '<div class="fc-time"><i class="fa fa-clock-o"></i> ' + moment(event.start).format('HH:mm') + '</div>' +
-                            '<div class="fc-title"><b>' + (event.title || '') + '</b></div>' +
+            eventContent: function (arg) {
+                    var ev = arg.event;
+                    var p = ev.extendedProps || {};
+                    var tipo = p.tipo || ev.tipo || '';
+                    if (tipo !== 'cita' && tipo !== 'bloqueo' && !p.paciente) return;
+                    
+                    var nombrePaciente = p.paciente || ev.title || 'S/D';
+                    var tratamiento = p.tratamiento || 'Consulta';
+                    var textoAMostrar = nombrePaciente + " - " + tratamiento;
+                    
+                    if (arg.view.type === 'dayGridMonth') {
+                        // VISTA MES: Texto limpio y de una sola linea. FC maneja el fondo.
+                        return { html: '<div style="font-size:11px; font-weight:bold; letter-spacing:0.3px;"><i class="fa fa-clock-o"></i> ' + moment(ev.start).format('HH:mm') + ' ' + textoAMostrar + '</div>' };
+                    } else {
+                        // VISTA SEMANA/DÍA: Tarjeta completa con flexbox
+                        var colorBase = ev.backgroundColor || p.color || '#3788d8'; 
+                        var htmlStr = '<div style="background-color:' + colorBase + '; color:#fff; width:100%; height:100%; padding:4px 6px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center;">' +
+                            '<div style="font-size:11px; font-weight:bold; margin-bottom:2px;"><i class="fa fa-clock-o"></i> ' + moment(ev.start).format('HH:mm') + '</div>' +
+                            '<div style="font-size:12px; font-weight:bold; line-height:1.1; margin-bottom:2px; white-space:normal; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">' + textoAMostrar + '</div>' +
                             '<div style="font-size:10px;"><i class="fa fa-user-md"></i> ' + (p.doctor || 'S/D') + '</div>' +
-                            (p.retraso === 'SI' ? '<div style="font-size:10px;color:#ffe082;">⚠ Demorado</div>' : '') +
-                        '</div>'
-                    );
+                            (p.retraso === 'SI' ? '<div style="font-size:10px; color:#ffe082; font-weight:bold; margin-top:2px;">⚠ Demorado</div>' : '') +
+                        '</div>';
+                        return { html: htmlStr };
+                    }
                 }
             });
+
+            calendarObj.render();
         }
+
+        // =========================================================================
+        // CONEXION DE BOTONES DE NAVEGACION
+        // =========================================================================
+        $(document).off('click', '#btn-cal-prev').on('click', '#btn-cal-prev', function() { if (calendarObj) calendarObj.prev(); });
+        $(document).off('click', '#btn-cal-next').on('click', '#btn-cal-next', function() { if (calendarObj) calendarObj.next(); });
+        $(document).off('click', '#btn-cal-hoy').on('click', '#btn-cal-hoy', function() { if (calendarObj) calendarObj.today(); });
+
+        $('#botones-vista-calendario .btn').off('click').on('click', function() {
+            var nuevaVista = $(this).data('vista');
+            if (calendarObj) calendarObj.changeView(nuevaVista);
+        });
 
         // =========================================================================
         // 2. MODAL RESUMEN DIARIO
@@ -250,7 +345,7 @@
 
                     if (eventos.length > 0) {
                         $.each(eventos, function (i, c) {
-                            var p = c.extendedProps || {};
+                            var p = c.extendedProps || c || {}; 
                             
                             if (c.tipo === 'bloqueo') {
                                 html += '<tr style="background-color: #fdeaea;">' +
@@ -270,7 +365,7 @@
                             }
                         });
                     } else {
-                        html = '<tr><td colspan="5" class="text-center text-muted">Sin agenda para este día.</td></tr>';
+                        html = '<tr><td colspan="5" class="text-center text-muted">Sin agenda para este dia.</td></tr>';
                     }
                     $('#tabla-resumen-dia tbody').html(html);
                 },
@@ -285,12 +380,12 @@
         // =========================================================================
         // 3. DETALLE DE CITA
         // =========================================================================
-        function mostrarDetalleCita(calEvent) {
-            var p = calEvent.extendedProps || {};
+        function mostrarDetalleCita(ev) {
+            var p = ev.extendedProps || {}; 
 
             $.post(BASE_URL + 'Ajax/citasA.php', {
                 action:  'obtenerDetallesCita',
-                id_cita: calEvent.id
+                id_cita: ev.id
             }, function (r) {
                 var cita = (r && r.success && r.data) ? r.data : p;
                 var estadoCita = cita.estado || p.estado || 'Pendiente';
@@ -300,12 +395,12 @@
                 $('#detalle-consultorio').text(cita.nombre_consultorio || p.consultorio || 'S/D');
                 $('#detalle-motivo').text(cita.motivo || p.motivo || 'S/D');
                 $('#detalle-estado').text(estadoCita);
-                $('#detalle-inicio').text(cita.inicio_formateado || moment(calEvent.start).format('DD/MM/YYYY HH:mm'));
-                $('#detalle-fin').text(cita.fin_formateado || (calEvent.end ? moment(calEvent.end).format('DD/MM/YYYY HH:mm') : 'En curso'));
+                $('#detalle-inicio').text(cita.inicio_formateado || moment(ev.start).format('DD/MM/YYYY HH:mm'));
+                $('#detalle-fin').text(cita.fin_formateado || (ev.end ? moment(ev.end).format('DD/MM/YYYY HH:mm') : 'En curso'));
 
                 var $semaforo = $('#semaforo-cita');
                 if ($semaforo.length) {
-                    $semaforo.data('id-cita', calEvent.id)
+                    $semaforo.data('id-cita', ev.id)
                              .data('estado-actual', estadoCita)
                              .data('id-paciente', cita.id_paciente); 
                 }
@@ -346,7 +441,7 @@
         }
 
         // =========================================================================
-        // 4. SEMÁFORO ESTÁNDAR 
+        // 4. SEMAFORO ESTANDAR 
         // =========================================================================
         $(document).on('click', '.btn-semaforo', function () {
             var $btn         = $(this);
@@ -368,7 +463,7 @@
                     refrescarAgendaGlobal();
                 } else {
                     var msg = (r && r.error) ? r.error : 'No se pudo cambiar el estado.';
-                    alert('⚠ ' + msg);
+                    alert('Error: ' + msg);
                 }
             }, 'json')
             .always(function(){
@@ -377,13 +472,13 @@
         });
 
         // =========================================================================
-        // 5. TABLA DINÁMICA DE RECETAS Y DOCUMENTOS
+        // 5. TABLA DINAMICA DE RECETAS Y DOCUMENTOS
         // =========================================================================
         function renderizarReceta() {
             var tbody = $('#tbody-receta-actual').empty();
             
             if (recetaActual.length === 0) {
-                tbody.append('<tr><td colspan="5" class="text-center text-muted">La receta está vacía.</td></tr>');
+                tbody.append('<tr><td colspan="5" class="text-center text-muted">La receta esta vacia.</td></tr>');
             } else {
                 recetaActual.forEach(function(item, index) {
                     var fila = '<tr>' +
@@ -402,7 +497,7 @@
         $('#btn-anadir-de-inventario').on('click', function() {
             var sel = $('#select-medicamento-inventario');
             if (!sel.val()) {
-                alert('Atención: Seleccione un medicamento del inventario primero.');
+                alert('Atencion: Seleccione un medicamento del inventario primero.');
                 return;
             }
 
@@ -421,7 +516,7 @@
         $('#btn-anadir-manual').on('click', function() {
             var nombreLibre = $('#input-medicamento-manual').val().trim();
             if (!nombreLibre) {
-                alert('Atención: Escriba el nombre del medicamento manual.');
+                alert('Atencion: Escriba el nombre del medicamento manual.');
                 return;
             }
 
@@ -439,8 +534,8 @@
 
         $('#tbody-receta-actual').on('input', 'input', function() {
             var index = $(this).data('index');
-            if ($(this).hasClass('receta-dosis'))         recetaActual[index].dosis = $(this).val();
-            if ($(this).hasClass('receta-frecuencia'))    recetaActual[index].frecuencia = $(this).val();
+            if ($(this).hasClass('receta-dosis'))        recetaActual[index].dosis = $(this).val();
+            if ($(this).hasClass('receta-frecuencia'))   recetaActual[index].frecuencia = $(this).val();
             if ($(this).hasClass('receta-instrucciones')) recetaActual[index].instrucciones = $(this).val();
             $('#receta_json_hidden').val(JSON.stringify(recetaActual));
         });
@@ -530,7 +625,7 @@
         });
 
         // =========================================================================
-        // 6. APERTURA DE MODALES DE ACCIÓN
+        // 6. APERTURA DE MODALES DE ACCION
         // =========================================================================
         $(document).on('click', '#btn-abrir-modal-finalizar', function () {
             var id_cita = $('#semaforo-cita').data('id-cita');
@@ -578,7 +673,7 @@
         });
 
         // =========================================================================
-        // 7. ENVÍOS DE FORMULARIOS AJAX
+        // 7. ENVIOS DE FORMULARIOS AJAX
         // =========================================================================
         $('#form-cancelar-cita').on('submit', function (e) {
             e.preventDefault();
@@ -627,13 +722,13 @@
                     if (r && r.success) {
                         $('#modal-finalizar-cita').modal('hide');
                         refrescarAgendaGlobal();
-                        alert('Atención médica registrada y finalizada correctamente.');
+                        alert('Atencion medica registrada y finalizada correctamente.');
                     } else {
                         alert('Error: ' + (r.error || 'No se pudo guardar la consulta.'));
                     }
                 },
                 error: function () {
-                    alert('Error de conexión al finalizar la cita.');
+                    alert('Error de conexion al finalizar la cita.');
                 },
                 complete: function () {
                     $btn.prop('disabled', false).html(originalText);
@@ -722,7 +817,7 @@
             });
             $select.prop('disabled', false);
             if (idPre) $select.val(idPre);
-            $select.trigger('change.select2'); // Actualiza UI sin forzar bucles
+            $select.trigger('change.select2'); 
         }
 
         function actualizarHorarios(form, horaSeleccionar) {
@@ -760,7 +855,7 @@
         }
 
         // =========================================================================
-        // 11. FILTRO BARRA SUPERIOR E INICIALIZACIÓN DINÁMICA
+        // 11. FILTRO BARRA SUPERIOR E INICIALIZACION DINAMICA
         // =========================================================================
         $('#filtro-consultorio').on('change', function () {
             var idConsultorio = $(this).val();
@@ -799,35 +894,34 @@
                 });
             }
 
-            $.post(BASE_URL + 'Ajax/citasA.php', {
-                action: 'obtenerHorarioConsultorio',
-                id_consultorio: idConsultorio
-            }, function(res) {
-                var cfg = {};
-                try {
-                    cfg = (typeof res === 'object') ? (res.data || res) : (JSON.parse(res).data || JSON.parse(res));
-                } catch(e) {}
-                
-                var apertura = cfg.apertura || '08:00:00';
-                var cierre   = cfg.cierre   || '20:00:00';
-                
-                inicializarCalendario(apertura, cierre);
-            }).fail(function() {
-                inicializarCalendario('08:00:00', '20:00:00');
+            $.ajax({
+                url: BASE_URL + 'Ajax/citasA.php',
+                type: 'POST',
+                dataType: 'json',
+                data: { action: 'obtenerHorarioConsultorio', id_consultorio: idConsultorio },
+                success: function(res) {
+                    var hor = parsearHorarios(res.data);
+                    inicializarCalendario(hor.apertura, hor.cierre);
+                },
+                error: function() {
+                    inicializarCalendario('08:00:00', '20:00:00');
+                }
             });
 
         });
 
         // =========================================================================
-        // 12. INICIALIZACIÓN DE EVENTOS FINALES
+        // 12. INICIALIZACION DE EVENTOS FINALES
         // =========================================================================
         cargarCalendarioDinamico();
 
         $('#btn-nueva-cita-resumen').on('click', function () {
             var fecha = $(this).data('fecha');
             $('#modal-resumen-dia').one('hidden.bs.modal', function () {
-                $calGlobal.fullCalendar('gotoDate', fecha);
-                $calGlobal.fullCalendar('changeView', 'agendaDay');
+                if (calendarObj) {
+                    calendarObj.gotoDate(fecha);
+                    calendarObj.changeView('timeGridDay');
+                }
                 $('#modal-nueva-cita .input-fecha').val(fecha).trigger('change');
                 $('#modal-nueva-cita').modal('show');
             });
@@ -841,7 +935,6 @@
             if (e.which === 13) refrescarAgendaGlobal();
         });
 
-        // Corrección de Limpieza para evitar Loops
         $('#limpiar-filtros').on('click', function () {
             $('#filtro-paciente').val('');
             $('#filtro-estado').val('');
@@ -849,7 +942,6 @@
 
             var $fConsultorio = $('#filtro-consultorio');
             if ($fConsultorio.length && $fConsultorio[0].tagName.toLowerCase() === 'select') {
-                // Al limpiar, solo reseteamos el valor sin forzar el recargo inmediato de FullCalendar
                 $fConsultorio.val('').trigger('change.select2'); 
             }
             
@@ -868,7 +960,9 @@
 
         $('#filtro-fecha').on('change', function () {
             var fecha = $(this).val();
-            if (fecha) $calGlobal.fullCalendar('gotoDate', fecha);
+            if (fecha && calendarObj) {
+                calendarObj.gotoDate(fecha);
+            }
         });
 
         $('.select-paciente').on('change select2:select', function () {
@@ -896,7 +990,6 @@
                 var $selectTratNueva    = $('#modal-nueva-cita .select-tratamiento');
                 var $selectTratEditar   = $('#modal-editar-cita .select-tratamiento');
 
-                // Ponemos los selectores en estado "Cargando"
                 $selectDoctorFiltro.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
                 $selectDocNueva.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
                 $selectDocEditar.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
@@ -904,7 +997,6 @@
                 $selectTratNueva.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
                 $selectTratEditar.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
                 
-                // Petición para cargar Doctores
                 $.post(BASE_URL + 'Ajax/citasA.php', {
                     action: 'obtenerDoctoresPorConsultorio',
                     id_consultorio: sedeAsignada
@@ -922,14 +1014,12 @@
                         $selectDocEditar.append(opt);
                     });
                     
-                    // Activamos y actualizamos visualmente (sin trabar el DOM)
                     $selectDoctorFiltro.prop('disabled', false).trigger('change.select2');
                     $selectDocNueva.prop('disabled', false).trigger('change.select2');
                     $selectDocEditar.prop('disabled', false).trigger('change.select2');
                     
                 }, 'json');
 
-                // Petición para cargar Tratamientos
                 $.post(BASE_URL + 'Ajax/citasA.php', {
                     action: 'obtenerTratamientosPorConsultorio',
                     id_consultorio: sedeAsignada

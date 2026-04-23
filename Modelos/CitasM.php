@@ -603,60 +603,66 @@ class CitasM {
      * fin puede ser NULL para citas que aún no finalizaron.
      */
   public function ListarCitasCalendarioM(array $filtros): array {
-        try {
-            $sql = "SELECT
-                        c.id,
-                        c.inicio,
-                        c.fin,
-                        c.estado,
-                        c.motivo,
-                        c.id_doctor,
-                        c.id_consultorio,
-                        c.id_paciente,
-                        p.numero_documento  AS dni,
-                        p.nombre            AS nombre_p,
-                        p.apellido          AS apellido_p,
-                        d.nombre            AS nombre_d,
-                        d.apellido          AS apellido_d,
-                        con.nombre          AS consultorio,
-                        COALESCE(os.nombre, 'Particular') AS cobertura,
-                        t.nombre            AS tratamiento,
-                        COALESCE(tr.duracion_minutos, 30) AS duracion_minutos
-                    FROM citas AS c
-                    INNER JOIN pacientes     AS p   ON p.id   = c.id_paciente
-                    INNER JOIN doctores      AS d   ON d.id   = c.id_doctor
-                    INNER JOIN consultorios  AS con ON con.id = c.id_consultorio
-                    LEFT  JOIN obras_sociales     AS os ON os.id  = c.id_tipo_pago
-                    LEFT  JOIN cita_tratamiento   AS ct ON ct.id_cita     = c.id
-                    LEFT  JOIN tratamientos       AS tr ON tr.id          = ct.id_tratamiento
-                    LEFT  JOIN tratamientos       AS t  ON t.id           = ct.id_tratamiento
-                    WHERE c.inicio BETWEEN :start AND :end
-                      AND c.estado NOT IN ('Cancelada', 'Finalizada', 'Completada', 'Ausente')"; // <-- 'Ausente' añadido aquí
+    try {
+        $sql = "SELECT
+                    c.id,
+                    c.inicio,
+                    c.fin,
+                    c.estado,
+                    c.motivo,
+                    c.id_doctor,
+                    c.id_consultorio,
+                    c.id_paciente,
+                    p.numero_documento  AS dni,
+                    p.nombre            AS nombre_p,
+                    p.apellido          AS apellido_p,
+                    d.nombre            AS nombre_d,
+                    d.apellido          AS apellido_d,
+                    con.nombre          AS consultorio,
+                    COALESCE(os.nombre, 'Particular') AS cobertura,
+                    t.nombre            AS tratamiento,
+                    COALESCE(tr.duracion_minutos, 30) AS duracion_minutos
+                FROM citas AS c
+                INNER JOIN pacientes     AS p   ON p.id   = c.id_paciente
+                INNER JOIN doctores      AS d   ON d.id   = c.id_doctor
+                INNER JOIN consultorios  AS con ON con.id = c.id_consultorio
+                LEFT  JOIN obras_sociales     AS os ON os.id  = c.id_tipo_pago
+                LEFT  JOIN cita_tratamiento   AS ct ON ct.id_cita     = c.id
+                LEFT  JOIN tratamientos       AS tr ON tr.id          = ct.id_tratamiento
+                LEFT  JOIN tratamientos       AS t  ON t.id           = ct.id_tratamiento
+                WHERE c.inicio BETWEEN :start AND :end
+                  AND c.estado NOT IN ('Cancelada', 'Finalizada', 'Completada', 'Ausente')";
 
-            $params = [
-                ':start' => $filtros['start'] . ' 00:00:00',
-                ':end'   => $filtros['end']   . ' 23:59:59',
-            ];
+        $params = [
+            ':start' => $filtros['start'] . ' 00:00:00',
+            ':end'   => $filtros['end']   . ' 23:59:59',
+        ];
 
-            if (!empty($filtros['id_consultorio'])) {
-                $sql .= " AND c.id_consultorio = :id_con";
-                $params[':id_con'] = (int)$filtros['id_consultorio'];
-            }
-            if (!empty($filtros['id_doctor'])) {
-                $sql .= " AND c.id_doctor = :id_doc";
-                $params[':id_doc'] = (int)$filtros['id_doctor'];
-            }
-
-            $sql .= " GROUP BY c.id ORDER BY c.inicio ASC";
-
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute($params);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Error en ListarCitasCalendarioM: " . $e->getMessage());
-            return [];
+        /* Ajuste Dinamico para Administrador: 
+           Si id_consultorio es null o 0, se ignora el filtro y trae todas las sedes */
+        if (!empty($filtros['id_consultorio'])) {
+            $sql .= " AND c.id_consultorio = :id_con";
+            $params[':id_con'] = (int)$filtros['id_consultorio'];
         }
+
+        if (!empty($filtros['id_doctor'])) {
+            $sql .= " AND c.id_doctor = :id_doc";
+            $params[':id_doc'] = (int)$filtros['id_doctor'];
+        }
+
+        /* Agrupamos para evitar duplicados si hay multiples tratamientos por cita */
+        $sql .= " GROUP BY c.id ORDER BY c.inicio ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    } catch (PDOException $e) {
+        error_log("Error en ListarCitasCalendarioM: " . $e->getMessage());
+        return [];
     }
+}
 
 public function ObtenerBloqueosCalendarioM(array $filtros): array {
         try {
