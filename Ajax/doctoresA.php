@@ -1,135 +1,130 @@
 <?php
 /**
  * Ajax/doctoresA.php
- * Endpoint AJAX para la gestión de Doctores y sus horarios.
+ * Enrutador AJAX para el módulo de Doctores.
+ * Arquitectura: Router -> Controller -> Model
  */
 
 ob_start();
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0); // Desactivamos en producción para no romper el JSON
 
-$autoloadPath = __DIR__ . '/../vendor/autoload.php';
-if (file_exists($autoloadPath)) require_once $autoloadPath;
-require_once __DIR__ . '/../loader.php';
+require_once __DIR__ . '/../loader.php'; // Asegura carga de clases y configuración
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 
 try {
-    // Unificación de la captura de acciones (GET o POST, 'action' o 'accion')
-    $accion = $_REQUEST['action'] ?? $_REQUEST['accion'] ?? '';
+    // 1. CAPTURA Y LIMPIEZA DE ACCIÓN
+    $accion = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_SPECIAL_CHARS) 
+              ?? filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS) 
+              ?? '';
 
-    // 1. Seguridad de roles dinámica
+    // 2. SEGURIDAD: Definición de privilegios por acción
     $rolesPermitidos = ['Secretario', 'Administrador'];
     
-    // Permitimos que Doctores y Pacientes consulten horarios para agendar citas
+    // Acciones de consulta permitidas también para otros roles si es necesario
     if ($accion === 'obtenerHorarioPorFecha') {
         $rolesPermitidos[] = 'Doctor';
         $rolesPermitidos[] = 'Paciente';
     }
 
     if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], $rolesPermitidos)) {
-        if (ob_get_length()) ob_clean();
         http_response_code(403); 
-        exit(json_encode(['success' => false, 'error' => 'Acceso no autorizado.']));
-    }
-
-    if (!class_exists('DoctoresC')) {
-        throw new Exception("El controlador DoctoresC no está disponible.");
+        throw new Exception("Acceso denegado. No tiene permisos para esta acción.");
     }
 
     $controlador = new DoctoresC();
     $rol_sesion = $_SESSION['rol'];
     $id_consultorio_sesion = $_SESSION['id_consultorio'] ?? null;
     
-    $respuesta = ['success' => false, 'error' => 'Acción no definida.'];
+    $respuesta = ['success' => false, 'error' => 'Acción no reconocida.'];
 
-    // 2. Enrutador
+    // 3. ENRUTADOR (Delegación total al Controlador)
     switch ($accion) {
+
         case 'obtener':
             $id = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
-            if ($id) {
-                $respuesta = $controlador->ObtenerDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'ID de doctor inválido.'];
-            }
+            $respuesta = $controlador->ObtenerDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion);
             break;
 
         case 'eliminar':
             $id = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
-            if ($id) {
-                $respuesta = $controlador->BorrarDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'ID de doctor inválido.'];
-            }
+            $respuesta = $controlador->BorrarDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion);
             break;
 
         case 'obtenerHorarios':
             $id = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
-            if ($id) {
-                $resultado = $controlador->ObtenerHorariosDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion);
-                // Evitamos null para que DataTables o JS no colapsen
-                $respuesta = $resultado ?: [];
-            }
+            $respuesta = $controlador->ObtenerHorariosDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion);
             break;
+        case 'obtenerAnalisisDoctor':
+            $id = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
+            $desde = filter_input(INPUT_POST, 'desde', FILTER_SANITIZE_SPECIAL_CHARS);
+            $hasta = filter_input(INPUT_POST, 'hasta', FILTER_SANITIZE_SPECIAL_CHARS);
+            $respuesta = $controlador->ObtenerAnalisisDoctorAjaxC(
+            $id,
+            $desde,
+            $hasta,
+            $rol_sesion,
+            $id_consultorio_sesion);
+           break;
+
+        // NUEVA ACCIÓN: Soporta la ayuda visual con límites de sede
+        case 'obtenerHorariosConLimites':
+            $id_doctor = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
+            $id_con = filter_input(INPUT_POST, 'id_consultorio', FILTER_VALIDATE_INT);
+            $respuesta = $controlador->ObtenerHorariosConLimitesAjaxC($id_doctor, $id_con);
+            break;
+
+            
+        case 'obtenerPerfilCompleto':
+    $id = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
+    $respuesta = $controlador->ObtenerPerfilCompletoAjaxC(
+        $id,
+        $rol_sesion,
+        $id_consultorio_sesion
+    );
+break;
 
         case 'guardarHorarios':
             $id = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
+            // El JSON viene del frontend incluyendo el id_consultorio para evitar huérfanos
             $horarios = json_decode($_POST['horarios'] ?? '[]', true);
-            if ($id) {
-                $respuesta = $controlador->GuardarHorariosDoctorAjaxC($id, $horarios, $rol_sesion, $id_consultorio_sesion);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'ID de doctor inválido.'];
-            }
+            $respuesta = $controlador->GuardarHorariosDoctorAjaxC($id, $horarios, $rol_sesion, $id_consultorio_sesion);
             break;
 
         case 'obtenerTratamientosParaAsignar':
             $id_doctor = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
-            if ($id_doctor) {
-                $respuesta = $controlador->ObtenerTratamientosParaAsignarAjaxC($id_doctor, $rol_sesion, $id_consultorio_sesion);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'ID de doctor inválido.'];
-            }
+            $respuesta = $controlador->ObtenerTratamientosParaAsignarAjaxC($id_doctor, $rol_sesion, $id_consultorio_sesion);
             break;
 
         case 'guardarTratamientosAsignados':
             $id_doctor = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
             $ids_tratamientos = json_decode($_POST['ids_tratamientos'] ?? '[]', true);
-            if ($id_doctor) {
-                $respuesta = $controlador->GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'ID de doctor inválido.'];
-            }
+            $respuesta = $controlador->GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion);
             break;
 
         case 'obtenerHorarioPorFecha':
-            // Toma el ID por POST si es Admin/Secretario/Paciente, o usa el de la sesión si es el propio Doctor
             $id_doctor = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT) ?: ($_SESSION['id'] ?? 0);
             $fecha = filter_input(INPUT_POST, 'fecha', FILTER_SANITIZE_SPECIAL_CHARS);
-            
-            if ($id_doctor && $fecha) {
-                $respuesta = $controlador->ObtenerHorarioDoctorPorFechaAjaxC($id_doctor, $fecha);
-            } else {
-                $respuesta = ['success' => false, 'error' => 'Faltan datos de fecha o doctor.'];
-            }
+            $respuesta = $controlador->ObtenerHorarioDoctorPorFechaAjaxC($id_doctor, $fecha);
             break;
 
         default:
             http_response_code(400);
-            $respuesta = ['success' => false, 'error' => 'Acción no reconocida: ' . htmlspecialchars($accion)];
             break;
     }
 
+    // 4. SALIDA LIMPIA
     if (ob_get_length()) ob_clean();
     echo json_encode($respuesta);
 
 } catch (Throwable $e) {
     if (ob_get_length()) ob_clean();
     http_response_code(500);
-    error_log("Error crítico en doctoresA.php: " . $e->getMessage());
+    error_log("Error en doctoresA.php: " . $e->getMessage());
     echo json_encode([
         'success' => false, 
-        'error' => 'Error fatal en el servidor.',
-        'message' => $e->getMessage()
+        'error'   => $e->getMessage()
     ]);
 }

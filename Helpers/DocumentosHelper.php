@@ -102,6 +102,29 @@ class DocumentosHelper {
         ];
     }
 
+    public static function GenerarHtmlReceta(array $receta_items): string {
+        if (empty($receta_items)) {
+            return "<em>Sin medicamentos prescritos.</em>";
+        }
+
+        $html = "<ul style='padding-left: 20px; margin: 0;'>";
+        foreach ($receta_items as $item) {
+            $nombre     = htmlspecialchars($item['nombre_completo'] ?? '');
+            $dosis      = htmlspecialchars($item['dosis'] ?? '');
+            $frecuencia = htmlspecialchars($item['frecuencia'] ?? '');
+            $instr      = htmlspecialchars($item['instrucciones'] ?? '');
+            
+            $html .= "<li style='margin-bottom: 5px;'><strong>{$nombre}</strong>";
+            if ($dosis) $html .= " - {$dosis}";
+            if ($frecuencia) $html .= " (Cada {$frecuencia})";
+            if ($instr) $html .= "<br>Indicación: {$instr}";
+            $html .= "</li>";
+        }
+        $html .= "</ul>";
+        
+        return $html;
+    }
+
     public static function generar_uuid() {
         return sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
             mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff),

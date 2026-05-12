@@ -1,12 +1,19 @@
 
 
 (function() {
-    var iniciarModuloCalendario = function($) {
+   var iniciarModuloCalendario = function($) {
         
         var $calGlobal = $('#calendario-maestro');
         var calendarObj = null; 
         var _cacheDocConsultorio = {};
         var recetaActual = []; 
+
+        // =====================================================================
+        // LECTURA DE CONTEXTO (Arquitectura Limpia, sin variables globales)
+        // =====================================================================
+        var contextoApp = document.getElementById('app-context');
+        var ROL_USUARIO = contextoApp ? contextoApp.getAttribute('data-rol') : '';
+        var ID_CONSULTORIO_SESION = contextoApp ? contextoApp.getAttribute('data-consultorio') : '';
 
         /* Select2 Inicializacion Temprana */
         try {
@@ -274,31 +281,44 @@
                     mostrarDetalleCita(ev);
                 },
 
-            eventContent: function (arg) {
-                    var ev = arg.event;
-                    var p = ev.extendedProps || {};
-                    var tipo = p.tipo || ev.tipo || '';
-                    if (tipo !== 'cita' && tipo !== 'bloqueo' && !p.paciente) return;
-                    
-                    var nombrePaciente = p.paciente || ev.title || 'S/D';
-                    var tratamiento = p.tratamiento || 'Consulta';
-                    var textoAMostrar = nombrePaciente + " - " + tratamiento;
-                    
-                    if (arg.view.type === 'dayGridMonth') {
-                        // VISTA MES: Texto limpio y de una sola linea. FC maneja el fondo.
-                        return { html: '<div style="font-size:11px; font-weight:bold; letter-spacing:0.3px;"><i class="fa fa-clock-o"></i> ' + moment(ev.start).format('HH:mm') + ' ' + textoAMostrar + '</div>' };
-                    } else {
-                        // VISTA SEMANA/DÍA: Tarjeta completa con flexbox
-                        var colorBase = ev.backgroundColor || p.color || '#3788d8'; 
-                        var htmlStr = '<div style="background-color:' + colorBase + '; color:#fff; width:100%; height:100%; padding:4px 6px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center;">' +
-                            '<div style="font-size:11px; font-weight:bold; margin-bottom:2px;"><i class="fa fa-clock-o"></i> ' + moment(ev.start).format('HH:mm') + '</div>' +
-                            '<div style="font-size:12px; font-weight:bold; line-height:1.1; margin-bottom:2px; white-space:normal; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">' + textoAMostrar + '</div>' +
-                            '<div style="font-size:10px;"><i class="fa fa-user-md"></i> ' + (p.doctor || 'S/D') + '</div>' +
-                            (p.retraso === 'SI' ? '<div style="font-size:10px; color:#ffe082; font-weight:bold; margin-top:2px;">⚠ Demorado</div>' : '') +
-                        '</div>';
-                        return { html: htmlStr };
-                    }
+           eventContent: function (arg) {
+                var ev = arg.event;
+                var p = ev.extendedProps || {};
+                var tipo = p.tipo || ev.tipo || '';
+                
+                if (tipo !== 'cita' && tipo !== 'bloqueo' && !p.paciente) return;
+                
+                var nombrePaciente = p.paciente || ev.title || 'S/D';
+                var tratamiento = p.tratamiento || 'Consulta';
+                var textoAMostrar = nombrePaciente + " - " + tratamiento;
+                
+                if (arg.view.type === 'dayGridMonth') {
+                    // VISTA MES: Template Literal limpio
+                    return { 
+                        html: `<div style="font-size:11px; font-weight:bold; letter-spacing:0.3px;">
+                                   <i class="fa fa-clock-o"></i> ${moment(ev.start).format('HH:mm')} ${textoAMostrar}
+                               </div>` 
+                    };
+                } else {
+                    // VISTA SEMANA/DÍA: Tarjeta completa con flexbox usando Template Literal multilínea
+                    var colorBase = ev.backgroundColor || p.color || '#3788d8'; 
+                    var htmlStr = `
+                        <div style="background-color:${colorBase}; color:#fff; width:100%; height:100%; padding:4px 6px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center;">
+                            <div style="font-size:11px; font-weight:bold; margin-bottom:2px;">
+                                <i class="fa fa-clock-o"></i> ${moment(ev.start).format('HH:mm')}
+                            </div>
+                            <div style="font-size:12px; font-weight:bold; line-height:1.1; margin-bottom:2px; white-space:normal; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">
+                                ${textoAMostrar}
+                            </div>
+                            <div style="font-size:10px;">
+                                <i class="fa fa-user-md"></i> ${p.doctor || 'S/D'}
+                            </div>
+                            ${p.retraso === 'SI' ? `<div style="font-size:10px; color:#ffe082; font-weight:bold; margin-top:2px;">⚠ Demorado</div>` : ''}
+                        </div>`;
+                        
+                    return { html: htmlStr };
                 }
+            }
             });
 
             calendarObj.render();
@@ -402,7 +422,8 @@
                 if ($semaforo.length) {
                     $semaforo.data('id-cita', ev.id)
                              .data('estado-actual', estadoCita)
-                             .data('id-paciente', cita.id_paciente); 
+                             .data('id-paciente', cita.id_paciente)
+                             .data('cita-completa', cita); 
                 }
 
                 var $btnEspera    = $('#btn-estado-espera');
@@ -474,20 +495,22 @@
         // =========================================================================
         // 5. TABLA DINAMICA DE RECETAS Y DOCUMENTOS
         // =========================================================================
-        function renderizarReceta() {
+       function renderizarReceta() {
             var tbody = $('#tbody-receta-actual').empty();
             
             if (recetaActual.length === 0) {
-                tbody.append('<tr><td colspan="5" class="text-center text-muted">La receta esta vacia.</td></tr>');
+                tbody.append('<tr><td colspan="5" class="text-center text-muted">La receta está vacía.</td></tr>');
             } else {
                 recetaActual.forEach(function(item, index) {
-                    var fila = '<tr>' +
-                        '<td><strong>' + item.nombre_completo + '</strong></td>' +
-                        '<td><input type="text" class="form-control input-sm receta-dosis" data-index="'+index+'" value="'+(item.dosis||'')+'"></td>' +
-                        '<td><input type="text" class="form-control input-sm receta-frecuencia" data-index="'+index+'" value="'+(item.frecuencia||'')+'"></td>' +
-                        '<td><input type="text" class="form-control input-sm receta-instrucciones" data-index="'+index+'" value="'+(item.instrucciones||'')+'"></td>' +
-                        '<td><button type="button" class="btn btn-danger btn-xs btn-quitar-medicamento" data-index="'+index+'"><i class="fa fa-times"></i></button></td>' +
-                    '</tr>';
+                    // ARQUITECTURA: Uso de Template Literals para HTML limpio en JS
+                    var fila = `
+                    <tr>
+                        <td><strong>${item.nombre_completo}</strong></td>
+                        <td><input type="text" class="form-control input-sm receta-dosis" data-index="${index}" value="${item.dosis || ''}"></td>
+                        <td><input type="text" class="form-control input-sm receta-frecuencia" data-index="${index}" value="${item.frecuencia || ''}"></td>
+                        <td><input type="text" class="form-control input-sm receta-instrucciones" data-index="${index}" value="${item.instrucciones || ''}"></td>
+                        <td><button type="button" class="btn btn-danger btn-xs btn-quitar-medicamento" data-index="${index}"><i class="fa fa-times"></i></button></td>
+                    </tr>`;
                     tbody.append(fila);
                 });
             }
@@ -664,10 +687,46 @@
         });
 
         $(document).on('click', '.btn-editar-cita', function () {
-            var id_cita = $('#semaforo-cita').data('id-cita');
-            if (!id_cita) return;
+            var $semaforo = $('#semaforo-cita');
+            var id_cita = $semaforo.data('id-cita');
+            var cita = $semaforo.data('cita-completa');
+
+            if (!id_cita || !cita) return;
             
+            var $form = $('#modal-editar-cita form');
+            
+            // Limpiamos formularios previos y guardamos los datos pre-seleccionados
+            $form[0].reset();
             $('#id_cita_editar').val(id_cita);
+            
+            $form.data('hora-pre', cita.inicio ? moment(cita.inicio).format('HH:mm:ss') : '');
+            $form.data('pago-pre', cita.id_tipo_pago || '');
+            
+            // Evaluamos la sede
+            if ($('#consultorio_display_editar').is('select')) {
+                $('#consultorio_display_editar').val(cita.id_consultorio).trigger('change.select2');
+            }
+            
+            // Disparamos la carga asíncrona de doctores y tratamientos pre-seleccionándolos
+            actualizarSelectoresPorConsultorio($form, cita.id_consultorio, cita.id_doctor, cita.id_tratamiento);
+
+            // Disparamos carga del paciente y sus obras sociales
+            if (cita.id_paciente) {
+                $('#id_paciente_editar').val(cita.id_paciente).trigger('change.select2');
+                actualizarAfiliaciones($form, cita.id_paciente, cita.id_tipo_pago);
+            }
+            
+            // Cobertura manual adicional
+            if (cita.id_cobertura_aplicada) {
+                $('#id_cobertura_aplicada_editar').val(cita.id_cobertura_aplicada);
+            }
+
+            // Disparamos los horarios
+            if (cita.inicio) {
+                $('#fecha_editar').val(moment(cita.inicio).format('YYYY-MM-DD'));
+                actualizarHorarios($form, $form.data('hora-pre'), cita.id_doctor);
+            }
+
             $('#modal-detalle-cita').modal('hide');
             $('#modal-editar-cita').modal('show');
         });
@@ -739,7 +798,7 @@
         // =========================================================================
         // 8-10. OTROS SELECTORES
         // =========================================================================
-        function actualizarAfiliaciones(form, idPaciente) {
+        function actualizarAfiliaciones(form, idPaciente, idPagoPre) {
             var $selectCob = form.find('.select-cobertura');
             if (!$selectCob.length || !idPaciente) return;
 
@@ -759,6 +818,12 @@
                     $selectCob.append('<option value="' + af.id + '">' + textoVisible + '</option>');
                 });
                 $selectCob.prop('disabled', false);
+                
+                if (idPagoPre) {
+                    $selectCob.val(idPagoPre).trigger('change');
+                } else if (form.data('pago-pre')) {
+                    $selectCob.val(form.data('pago-pre')).trigger('change');
+                }
             }, 'json').fail(function () {
                 $selectCob.empty().append('<option value="">Error al cargar</option>').prop('disabled', false);
             });
@@ -820,10 +885,12 @@
             $select.trigger('change.select2'); 
         }
 
-        function actualizarHorarios(form, horaSeleccionar) {
-            var idDoctor       = form.find('.select-doctor').val() || form.find('.doctor-oculto').val();
+        function actualizarHorarios(form, horaSeleccionar, idDocForzado) {
+            var idDoctor       = idDocForzado || form.find('.select-doctor').val() || form.find('.doctor-oculto').val();
             var fecha          = form.find('.input-fecha').val();
             var $selectHorario = form.find('.select-hora-inicio');
+
+            if (!horaSeleccionar) horaSeleccionar = form.data('hora-pre');
 
             if (!idDoctor || !fecha) {
                 $selectHorario.empty().append('<option value="">Seleccione doctor y fecha primero</option>').prop('disabled', true);
@@ -845,7 +912,15 @@
                         $selectHorario.append('<option value="' + h + '">' + h + '</option>');
                     });
                     $selectHorario.prop('disabled', false);
-                    if (horaSeleccionar) $selectHorario.val(horaSeleccionar);
+                    
+                    if (horaSeleccionar) {
+                        var hrFmt = horaSeleccionar.length > 5 ? horaSeleccionar.substring(0, 5) : horaSeleccionar;
+                        // Si la hora preseleccionada no está en la lista (porque ya figura ocupada), la agregamos
+                        if ($selectHorario.find('option[value="' + hrFmt + '"]').length === 0) {
+                            $selectHorario.append('<option value="' + hrFmt + '">' + hrFmt + ' (Actual)</option>');
+                        }
+                        $selectHorario.val(hrFmt);
+                    }
                 } else {
                     $selectHorario.append('<option value="" disabled>Sin horarios disponibles</option>');
                 }

@@ -1,36 +1,46 @@
 <?php
-// En Vistas/modulos/perfil-Doctor.php
-
-// 1. SEGURIDAD: Validación de rol (usando return y redirección)
+// 1. SEGURIDAD: Validación de rol
 if (!isset($_SESSION["rol"]) || $_SESSION["rol"] !== "Doctor") {
     echo '<script>window.location = "inicio";</script>';
     return;
 }
 
-// 2. LÓGICA DE ACTUALIZACIÓN (POST)
+$doctorC = new DoctoresC();
+
+// 2. PROCESAMIENTO DE ACCIONES (POST)
+// ARQUITECTURA: Delegamos la lógica al controlador inyectando los datos
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actualizarPerfilDoctor'])) {
-    $actualizarPerfil = new DoctoresC();
-    $actualizarPerfil->ActualizarPerfilDoctorC();
+    $doctorC->ActualizarPerfilDoctorC($_POST, $_FILES);
 }
 
-// 3. CARGA DE DATOS PARA LA VISTA (GET)
-$doctor = null;
-try {
-    $doctorC = new DoctoresC();
-    $doctor = $doctorC->ObtenerPerfilDoctorC();
-
-    if (!$doctor) {
-        throw new Exception("El perfil no fue encontrado.");
-    }
-} catch (Exception $e) {
-    error_log("Error al cargar perfil de doctor: " . $e->getMessage());
-    $_SESSION['mensaje_perfil'] = "Error al cargar los datos del perfil.";
-    $_SESSION['tipo_mensaje_perfil'] = "danger";
-}
+// 3. CARGA DE DATOS MEDIANTE VIEWMODEL
+// Este método centraliza la seguridad y prepara el array de horarios agrupados
+$datosVista      = $doctorC->PrepararVistaPerfilC();
+$doctor          = $datosVista['doctor'];
+$horariosPorSede = $datosVista['horariosPorSede'];
 ?>
 
+<style>
+    /* Estilos para la Grilla de Horarios Moderna */
+    .schedule-card { border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 25px; border-top: 3px solid #3c8dbc !important; }
+    .schedule-venue-title { padding: 15px; border-bottom: 1px solid #f4f4f4; background-color: #fcfcfc; }
+    .schedule-venue-title h4 { margin: 0; color: #333; font-weight: 700; }
+    .schedule-day-row { display: flex; align-items: center; padding: 12px 15px; border-bottom: 1px solid #f9f9f9; transition: background 0.2s; }
+    .schedule-day-row:last-child { border-bottom: none; }
+    .schedule-day-row:hover { background: #fbfcfd; }
+    .day-name { width: 110px; font-weight: 700; color: #444; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .time-slots-container { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+    .time-badge { 
+        background: #eef4ff; color: #2c7be5; padding: 5px 12px; 
+        border-radius: 15px; font-size: 12px; font-weight: 600;
+        border: 1px solid #d2e3fc; display: inline-flex; align-items: center;
+    }
+    .time-badge i { margin-right: 5px; font-size: 10px; opacity: 0.7; }
+    .no-schedule-msg { padding: 40px; text-align: center; color: #999; }
+</style>
+
 <section class="content-header">
-    <h1>Mi Perfil Profesional</h1>
+    <h1>Mi Perfil Profesional <small>Gestión de datos y agenda</small></h1>
     <ol class="breadcrumb">
         <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
         <li class="active">Mi Perfil</li>
@@ -42,6 +52,7 @@ try {
     <?php if (isset($_SESSION['mensaje_perfil'])): ?>
         <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_perfil']) ?> alert-dismissible">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <h4><i class="icon fa fa-info-circle"></i> Notificación</h4>
             <?= htmlspecialchars($_SESSION['mensaje_perfil']) ?>
         </div>
         <?php unset($_SESSION['mensaje_perfil'], $_SESSION['tipo_mensaje_perfil']); ?>
@@ -50,64 +61,101 @@ try {
     <?php if ($doctor): ?>
     <div class="row">
         <div class="col-md-4">
-            
             <div class="box box-primary">
                 <div class="box-body box-profile">
                     <?php $fotoPerfil = !empty($doctor['foto']) ? $doctor['foto'] : 'Vistas/img/usuarios/default.png'; ?>
                     <img class="profile-user-img img-responsive img-circle" 
                          src="<?= BASE_URL . $fotoPerfil ?>" 
-                         alt="Foto de perfil">
+                         alt="Foto de perfil"
+                         style="width: 120px; height: 120px; object-fit: cover;">
                     
                     <h3 class="profile-username text-center"><?= htmlspecialchars($doctor['nombre'] . ' ' . $doctor['apellido']) ?></h3>
-                    <p class="text-muted text-center"><?= htmlspecialchars($doctor['especialidad'] ?? 'Sin especialidad') ?></p>
+                    <p class="text-muted text-center"><?= htmlspecialchars($doctor['especialidad'] ?? 'Médico Especialista') ?></p>
                     
                     <ul class="list-group list-group-unbordered">
                         <li class="list-group-item">
-                            <b>Usuario</b> <span class="pull-right"><?= htmlspecialchars($doctor['usuario']) ?></span>
+                            <b>Usuario</b> <span class="pull-right text-primary"><?= htmlspecialchars($doctor['usuario']) ?></span>
                         </li>
                         <li class="list-group-item">
-                            <b>Email</b> <span class="pull-right"><?= htmlspecialchars($doctor['email'] ?? 'No especificado') ?></span>
+                            <b>Email</b> <span class="pull-right"><?= htmlspecialchars($doctor['email'] ?? 'N/A') ?></span>
                         </li>
                         <li class="list-group-item">
-                            <b>Consultorio</b> <span class="pull-right"><?= htmlspecialchars($doctor['nombre_consultorio'] ?? 'No asignado') ?></span>
+                            <b>Matrícula Nac.</b> <span class="pull-right"><?= htmlspecialchars($doctor['matricula_nacional'] ?? 'S/D') ?></span>
                         </li>
                         <li class="list-group-item">
-                            <b>Matrícula Nac.</b> <span class="pull-right"><?= htmlspecialchars($doctor['matricula_nacional'] ?? 'No especificada') ?></span>
-                        </li>
-                        <li class="list-group-item">
-                            <b>Matrícula Prov.</b> <span class="pull-right"><?= htmlspecialchars($doctor['matricula_provincial'] ?? 'No especificada') ?></span>
+                            <b>Matrícula Prov.</b> <span class="pull-right"><?= htmlspecialchars($doctor['matricula_provincial'] ?? 'S/D') ?></span>
                         </li>
                     </ul>
-                    <button class="btn btn-primary btn-block" data-toggle="modal" data-target="#modalEditarPerfilDoctor">
-                        <b><i class="fa fa-pencil"></i> Editar Perfil</b>
+
+                    <button class="btn btn-primary btn-block btn-flat" data-toggle="modal" data-target="#modalEditarPerfilDoctor">
+                        <i class="fa fa-edit"></i> Editar Información General
                     </button>
                 </div>
             </div>
 
             <div class="box box-info">
                 <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-pencil-square-o"></i> Firma para Documentos</h3>
+                    <h3 class="box-title"><i class="fa fa-pencil-square-o"></i> Firma Digital</h3>
                 </div>
-                <div class="box-body text-center">
+                <div class="box-body text-center" style="min-height: 150px; display: flex; align-items: center; justify-content: center;">
                     <?php if (!empty($doctor['firma_digital'])): ?>
-                        <img src="<?= BASE_URL . htmlspecialchars($doctor['firma_digital']) ?>" class="img-responsive" alt="Firma Digital" style="max-height: 120px; margin: auto; border: 1px solid #eee; padding: 5px; background: white;">
+                        <img src="<?= BASE_URL . htmlspecialchars($doctor['firma_digital']) ?>" 
+                             class="img-responsive" 
+                             alt="Firma Digital" 
+                             style="max-height: 100px; border: 1px dashed #ddd; padding: 10px; background: #fff;">
                     <?php else: ?>
-                        <p class="text-muted"><i class="fa fa-file-image-o fa-3x" style="margin-bottom: 10px;"></i><br>Aún no ha subido una firma digital.</p>
-                        <p class="text-muted"><small>Puede agregarla desde "Editar Perfil".</small></p>
+                        <div class="text-muted">
+                            <i class="fa fa-cloud-upload fa-3x" style="display:block; margin-bottom:10px;"></i>
+                            <small>Sin firma digital registrada</small>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
-            
         </div>
 
         <div class="col-md-8">
-            <div class="box box-primary">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-clock-o"></i> Mis Horarios de Atención</h3>
-                </div>
-                <div class="box-body">
-                    <p class="text-muted">Aquí se mostrará el panel de horarios configurados para el doctor.</p>
+            <div class="nav-tabs-custom">
+                <ul class="nav nav-tabs">
+                    <li class="active"><a href="#tab_horarios" data-toggle="tab"><i class="fa fa-calendar-check-o"></i> Mi Agenda de Atención</a></li>
+                </ul>
+                <div class="tab-content" style="background: #fdfdfd;">
+                    <div class="tab-pane active" id="tab_horarios">
+                        
+                        <?php if (empty($horariosPorSede)): ?>
+                            <div class="no-schedule-msg">
+                                <i class="fa fa-calendar-times-o fa-4x" style="opacity:0.2;"></i>
+                                <h4>No hay horarios asignados</h4>
+                                <p>Comuníquese con el administrador para configurar sus turnos de atención.</p>
+                            </div>
+                        <?php else: ?>
+                            <?php foreach ($horariosPorSede as $id_con => $info): ?>
+                                <div class="box schedule-card">
+                                    <div class="schedule-venue-title">
+                                        <h4><i class="fa fa-hospital-o text-primary"></i> Sede: <?= htmlspecialchars($info['nombre']) ?></h4>
+                                    </div>
+                                    <div class="box-body no-padding">
+                                        <?php foreach ($info['dias'] as $dia => $slots): ?>
+                                            <div class="schedule-day-row">
+                                                <div class="day-name"><?= $dia ?></div>
+                                                <div class="time-slots-container">
+                                                    <?php foreach ($slots as $slot): ?>
+                                                        <span class="time-badge">
+                                                            <i class="fa fa-clock-o"></i> <?= $slot['inicio'] ?> - <?= $slot['fin'] ?>
+                                                        </span>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+
+                        <div class="alert alert-warning btn-flat" style="margin-top: 10px;">
+                            <small><i class="fa fa-info-circle"></i> Los horarios de atención son gestionados exclusivamente por la administración clínica.</small>
+                        </div>
                     </div>
+                </div>
             </div>
         </div>
     </div>
@@ -120,59 +168,62 @@ try {
                         <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                             <span aria-hidden="true" style="color: white;">&times;</span>
                         </button>
-                        <h4 class="modal-title">Editar Mi Perfil</h4>
+                        <h4 class="modal-title">Editar Mi Perfil Profesional</h4>
                     </div>
                     <div class="modal-body">
                         
                         <input type="hidden" name="actualizarPerfilDoctor" value="ok">
-                        <input type="hidden" name="idDoctor" value="<?= $doctor['id'] ?>">
+                        <input type="hidden" name="idDoctor" value="<?= (int)$doctor['id'] ?>">
                         <input type="hidden" name="passwordActual" value="<?= htmlspecialchars($doctor['clave'] ?? '') ?>">
                         <input type="hidden" name="fotoActual" value="<?= htmlspecialchars($doctor['foto'] ?? '') ?>">
                         <input type="hidden" name="firmaActual" value="<?= htmlspecialchars($doctor['firma_digital'] ?? '') ?>">
                         
-                        <div class="form-group">
-                            <label>Nombre *</label>
-                            <input type="text" class="form-control" name="nombreE" value="<?= htmlspecialchars($doctor['nombre'] ?? '') ?>" required>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Nombre *</label>
+                                    <input type="text" class="form-control" name="nombreE" value="<?= htmlspecialchars($doctor['nombre'] ?? '') ?>" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Apellido *</label>
+                                    <input type="text" class="form-control" name="apellidoE" value="<?= htmlspecialchars($doctor['apellido'] ?? '') ?>" required>
+                                </div>
+                            </div>
                         </div>
+
                         <div class="form-group">
-                            <label>Apellido *</label>
-                            <input type="text" class="form-control" name="apellidoE" value="<?= htmlspecialchars($doctor['apellido'] ?? '') ?>" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Email *</label>
+                            <label>Correo Electrónico *</label>
                             <input type="email" class="form-control" name="emailE" value="<?= htmlspecialchars($doctor['email'] ?? '') ?>" required>
                         </div>
 
-                        <hr>
-                        
                         <div class="form-group">
-                            <label>Nueva Contraseña:</label>
-                            <input type="password" class="form-control" name="clave" placeholder="Dejar en blanco para conservar la actual">
+                            <label>Actualizar Contraseña</label>
+                            <input type="password" class="form-control" name="clave" placeholder="Dejar en blanco para mantener la actual">
                         </div>
-                        
+
                         <hr>
                         
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label>Foto de Perfil:</label>
-                                    <input type="file" name="foto" class="form-control" accept="image/jpeg,image/png,image/jpg">
-                                    <p class="help-block text-sm">Formato: JPG, PNG.</p>
+                                    <label>Foto de Perfil</label>
+                                    <input type="file" name="foto" class="form-control" accept="image/jpeg,image/png">
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label>Firma Digital:</label>
+                                    <label>Firma Digital (PNG)</label>
                                     <input type="file" name="firma_digital" class="form-control" accept="image/png">
-                                    <p class="help-block text-sm">Formato recomendado: PNG transparente.</p>
                                 </div>
                             </div>
                         </div>
 
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                        <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cerrar</button>
+                        <button type="submit" class="btn btn-primary btn-flat">Guardar Cambios</button>
                     </div>
                 </form>
             </div>
@@ -180,9 +231,9 @@ try {
     </div>
 
     <?php else: ?>
-        <div class="alert alert-danger">
-            <h4><i class="icon fa fa-ban"></i> Error Crítico</h4>
-            No se pudieron cargar los datos del perfil.
+        <div class="alert alert-danger btn-flat">
+            <h4><i class="icon fa fa-ban"></i> Error</h4>
+            No se pudo recuperar la información de su perfil profesional. Reintente el acceso más tarde.
         </div>
     <?php endif; ?>
 </section>

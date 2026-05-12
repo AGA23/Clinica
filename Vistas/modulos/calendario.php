@@ -1,63 +1,25 @@
 <?php
-if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Administrador", "Secretario", "Doctor"])) {
-    header("Location: " . BASE_URL . "inicio");
-    exit();
-}
+// ── 1. INSTANCIAS Y PROCESAMIENTO POST ───────────────────────────────
+$citasControlador    = new CitasC();
+$bloqueosControlador = new BloqueosC();
 
-$rol_sesion            = $_SESSION["rol"];
-$id_consultorio_sesion = $_SESSION["id_consultorio"] ?? null;
-$id_usuario_sesion     = $_SESSION["id"];
+if (isset($_POST['crear_cita_secretario']))  $citasControlador->CrearCitaSecretarioC($_POST);
+if (isset($_POST['editar_cita_secretario'])) $citasControlador->ActualizarCitaC($_POST);
+if (isset($_POST['guardar_bloqueo_doctor'])) $bloqueosControlador->CrearBloqueoMaestroC(); // Se mantiene intacto hasta refactorizar Bloqueos
 
-// ── 1. INSTANCIAS DE CONTROLADORES PRINCIPALES ───────────────────────────
-$citasControlador        = new CitasC();
-$consultoriosControlador = new ConsultoriosC();
-$pacientesControlador    = new PacientesC();
-$bloqueosControlador     = new BloqueosC();
+// ── 2. CARGA DEL VIEWMODEL (ARQUITECTURA LIMPIA) ─────────────────────
+$datosVista = $citasControlador->PrepararVistaCalendarioC();
 
-// ── 2. PROCESAMIENTO DE FORMULARIOS (POST) ───────────────────────────────
-if (isset($_POST['crear_cita_secretario']))  $citasControlador->CrearCitaSecretarioC();
-if (isset($_POST['editar_cita_secretario'])) $citasControlador->ActualizarCitaC();
-if (isset($_POST['guardar_bloqueo_doctor'])) $bloqueosControlador->CrearBloqueoMaestroC();
-
-// ── 3. CARGA DE DATOS BÁSICOS DE LA AGENDA ───────────────────────────────
-$lista_completa_consultorios = ($rol_sesion === 'Administrador')
-    ? $consultoriosControlador->ObtenerListaConsultoriosC()
-    : [];
-$pacientes_agenda = $pacientesControlador->ListarPacientesC() ?: [];
-
-// ── 4. CARGA DE DATOS PARA EL MODAL MÉDICO (Recetas, Historial, Docs) ────
-
-// A. Obtener tratamientos
-$tratamientos_disponibles = [];
-if (class_exists('TratamientosC') && $rol_sesion === 'Doctor' && $id_usuario_sesion) {
-    $tratamientos_disponibles = (new TratamientosC())->ListarTratamientosPorDoctorC($id_usuario_sesion);
-}
-
-// B. Obtener el inventario de medicamentos
-$presentaciones_agrupadas = [];
-if (class_exists('MedicamentosC')) {
-    $presentaciones_agrupadas = (new MedicamentosC())->ObtenerPresentacionesAgrupadasC();
-}
-
-// C. Obtener plantillas
-$plantillas_certificados = [];
-$plantillas_recetas      = [];
-if (class_exists('PlantillasC')) {
-    $plantillasC = new PlantillasC();
-    $plantillas_certificados = $plantillasC->MostrarPlantillasC('certificado');
-    $plantillas_recetas      = $plantillasC->MostrarPlantillasC('receta');
-}
-
-// --- INYECCIÓN DE PLANTILLAS DEFAULT ---
-array_unshift($plantillas_recetas, [
-    'id'     => 'def_receta',
-    'titulo' => '★ Receta Base (Sistema)'
-]);
-
-array_unshift($plantillas_certificados, [
-    'id'     => 'def_certificado',
-    'titulo' => '★ Certificado Base (Sistema)'
-]);
+// Mapeo de variables para mantener compatibilidad con el HTML inferior
+$rol_sesion                  = $datosVista['rol_sesion'];
+$id_consultorio_sesion       = $datosVista['id_consultorio_sesion'];
+$id_usuario_sesion           = $datosVista['id_usuario_sesion'];
+$lista_completa_consultorios = $datosVista['lista_completa_consultorios'];
+$pacientes_agenda            = $datosVista['pacientes_agenda'];
+$tratamientos_disponibles    = $datosVista['tratamientos_disponibles'];
+$presentaciones_agrupadas    = $datosVista['presentaciones_agrupadas'];
+$plantillas_certificados     = $datosVista['plantillas_certificados'];
+$plantillas_recetas          = $datosVista['plantillas_recetas'];
 ?>
 
 <style>
@@ -88,7 +50,7 @@ array_unshift($plantillas_certificados, [
 .fc-daygrid-event { 
     white-space: nowrap !important; 
     margin: 2px 4px !important; 
-    padding: 4px 6px !important; /* Más espacio interior para que no se vea aplastado */
+    padding: 4px 6px !important; 
 }
 .fc-daygrid-event .fc-event-main {
     overflow: hidden !important;
@@ -97,7 +59,7 @@ array_unshift($plantillas_certificados, [
     font-size: 12px !important;
 }
 .fc-daygrid-day-frame {
-    min-height: 110px !important; /* Fuerza a que los casilleros del mes sean amplios siempre */
+    min-height: 110px !important; 
 }
 
 /* Extras */
@@ -140,7 +102,7 @@ array_unshift($plantillas_certificados, [
                         <select id="filtro-consultorio" class="form-control select2">
                             <option value="">-- Todas --</option>
                             <?php foreach ($lista_completa_consultorios as $con): ?>
-                                <option value="<?= $con['id'] ?>"><?= htmlspecialchars($con['nombre']) ?></option>
+                                <option value="<?= htmlspecialchars($con['id']) ?>"><?= htmlspecialchars($con['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -333,7 +295,7 @@ array_unshift($plantillas_certificados, [
                             <select name="id_consultorio" class="form-control select-consultorio" required>
                                 <option value="">Seleccione sede...</option>
                                 <?php foreach ($lista_completa_consultorios as $con): ?>
-                                    <option value="<?= $con['id'] ?>"><?= htmlspecialchars($con['nombre']) ?></option>
+                                    <option value="<?= htmlspecialchars($con['id']) ?>"><?= htmlspecialchars($con['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         <?php else: ?>
@@ -360,7 +322,7 @@ array_unshift($plantillas_certificados, [
                             <select name="id_tratamiento" class="form-control select2" required style="width: 100%;">
                                 <option value="">Seleccione tratamiento...</option>
                                 <?php foreach ($tratamientos_disponibles as $trat): ?>
-                                    <option value="<?= $trat['id'] ?>"><?= htmlspecialchars($trat['nombre']) ?></option>
+                                    <option value="<?= htmlspecialchars($trat['id']) ?>"><?= htmlspecialchars($trat['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         <?php else: ?>
@@ -375,7 +337,7 @@ array_unshift($plantillas_certificados, [
                         <select name="id_paciente" class="form-control select2 select-paciente" style="width:100%;" required>
                             <option value="">-- Buscar Paciente --</option>
                             <?php foreach ($pacientes_agenda as $pac): ?>
-                                <option value="<?= $pac['id'] ?>">
+                                <option value="<?= htmlspecialchars($pac['id']) ?>">
                                     <?= htmlspecialchars($pac['apellido'] . ' ' . $pac['nombre']) ?>
                                     - DNI: <?= htmlspecialchars($pac['numero_documento'] ?? 'N/A') ?>
                                 </option>
@@ -426,7 +388,7 @@ array_unshift($plantillas_certificados, [
                         <label>Sede:</label>
                         <select name="id_consultorio" id="consultorio_display_editar" class="form-control select-consultorio" required>
                             <?php foreach ($lista_completa_consultorios as $con): ?>
-                                <option value="<?= $con['id'] ?>"><?= htmlspecialchars($con['nombre']) ?></option>
+                                <option value="<?= htmlspecialchars($con['id']) ?>"><?= htmlspecialchars($con['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -446,7 +408,7 @@ array_unshift($plantillas_certificados, [
                         <label>Paciente:</label>
                         <select name="id_paciente_editar" id="id_paciente_editar" class="form-control select2 select-paciente" style="width:100%;" required>
                             <?php foreach ($pacientes_agenda as $pac): ?>
-                                <option value="<?= $pac['id'] ?>"><?= htmlspecialchars($pac['apellido'] . ' ' . $pac['nombre']) ?></option>
+                                <option value="<?= htmlspecialchars($pac['id']) ?>"><?= htmlspecialchars($pac['apellido'] . ' ' . $pac['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -485,8 +447,8 @@ array_unshift($plantillas_certificados, [
                     <h4 class="modal-title"><i class="fa fa-lock"></i> Bloquear Agenda</h4>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="id_doctor" value="<?= ($rol_sesion === 'Doctor') ? $id_usuario_sesion : '' ?>" id="id_doctor_bloqueo">
-                    <input type="hidden" name="id_consultorio" value="<?= $id_consultorio_sesion ?>">
+                    <input type="hidden" name="id_doctor" value="<?= ($rol_sesion === 'Doctor') ? htmlspecialchars($id_usuario_sesion) : '' ?>" id="id_doctor_bloqueo">
+                    <input type="hidden" name="id_consultorio" value="<?= htmlspecialchars($id_consultorio_sesion) ?>">
                     <div class="row">
                         <div class="col-md-6">
                             <label>Inicio:</label>
@@ -614,7 +576,7 @@ array_unshift($plantillas_certificados, [
                                 <label>Tratamientos Realizados:</label>
                                 <select class="form-control select2" name="tratamientos[]" multiple style="width: 100%;">
                                     <?php foreach ($tratamientos_disponibles as $trat): ?>
-                                        <option value="<?= $trat['id'] ?>"><?= htmlspecialchars($trat['nombre']) ?></option>
+                                        <option value="<?= htmlspecialchars($trat['id']) ?>"><?= htmlspecialchars($trat['nombre']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -640,7 +602,7 @@ array_unshift($plantillas_certificados, [
                                             <?php foreach ($presentaciones_agrupadas as $farmaco => $presentaciones): ?>
                                                 <optgroup label="<?= htmlspecialchars($farmaco) ?>">
                                                     <?php foreach ($presentaciones as $pres): ?>
-                                                        <option value="<?= $pres['id'] ?>" data-nombre="<?= htmlspecialchars($farmaco . ' - ' . $pres['presentacion']) ?>">
+                                                        <option value="<?= htmlspecialchars($pres['id']) ?>" data-nombre="<?= htmlspecialchars($farmaco . ' - ' . $pres['presentacion']) ?>">
                                                             <?= htmlspecialchars($pres['presentacion']) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -703,7 +665,7 @@ array_unshift($plantillas_certificados, [
                                             <select class="form-control select2" id="select_plantilla_certificado" style="width:100%">
                                                 <option value="">-- Manual --</option>
                                                 <?php foreach($plantillas_certificados as $p): ?>
-                                                    <option value="<?= $p['id'] ?>"><?= $p['titulo'] ?></option>
+                                                    <option value="<?= htmlspecialchars($p['id']) ?>"><?= htmlspecialchars($p['titulo']) ?></option>
                                                 <?php endforeach; ?>
                                             </select>
                                         </div>
@@ -730,7 +692,7 @@ array_unshift($plantillas_certificados, [
                                     <select class="form-control select2" id="select_plantilla_receta" style="width:100%">
                                         <option value="">-- Manual --</option>
                                         <?php foreach($plantillas_recetas as $p): ?>
-                                            <option value="<?= $p['id'] ?>"><?= $p['titulo'] ?></option>
+                                            <option value="<?= htmlspecialchars($p['id']) ?>"><?= htmlspecialchars($p['titulo']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
@@ -753,8 +715,10 @@ array_unshift($plantillas_certificados, [
 
 <?php ob_start(); ?>
 <script>
-    var ROL_USUARIO           = "<?= $rol_sesion ?>";
-    var ID_CONSULTORIO_SESION = "<?= $id_consultorio_sesion ?>";
+    // Variables escapadas para seguridad de XSS. Se mantiene la estructura actual
+    // para no romper calendario.js hasta que pasemos a refactorizarlo con atributos data.
+    var ROL_USUARIO           = "<?= htmlspecialchars($rol_sesion) ?>";
+    var ID_CONSULTORIO_SESION = "<?= htmlspecialchars($id_consultorio_sesion) ?>";
 </script>
 <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
 <script src='https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.11/locales/es.global.min.js'></script>

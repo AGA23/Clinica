@@ -3,256 +3,311 @@
 class DoctoresC {
 
     // =========================================================================
-    //  MÉTODOS PARA OBTENER DATOS (VISTAS)
+    // 1. MÉTODOS DE SEGURIDAD Y PREPARACIÓN DE VISTA
     // =========================================================================
     
-    public function ListarDoctoresC() { 
-        $id_consultorio_filtro = null;
-        if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'Secretario') {
-            $id_consultorio_filtro = $_SESSION['id_consultorio'] ?? null;
+    /**
+     * Valida que el usuario sea administrativo.
+     * Sustituye la lógica que eliminamos de la vista para mantener la arquitectura.
+     */
+
+    private function ValidarAccesoAdministrativo() {
+        if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Secretario", "Administrador"])) {
+            header("Location: " . BASE_URL . "inicio");
+            exit();
         }
-        return (new DoctoresM())->ListarDoctoresM($id_consultorio_filtro); 
-    }
-    
-    public function ObtenerDoctorC($id) { 
-        return (new DoctoresM())->ObtenerDoctorM($id); 
     }
 
-    public function ObtenerPerfilDoctorC() {
-        if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'Doctor' && isset($_SESSION['id'])) {
-            return (new DoctoresM())->ObtenerPerfilDoctorM($_SESSION['id']);
+
+   public function ObtenerPerfilCompletoAjaxC($id, $rol_sesion, $id_consultorio_sesion) {
+    try {
+        if (!$id) throw new Exception("ID inválido");
+
+        $doctor = DoctoresM::ObtenerPerfilDoctorM($id);
+        if (!$doctor) throw new Exception("Doctor no encontrado");
+
+        // Seguridad por sede
+        if ($rol_sesion === 'Secretario' && $doctor['id_consultorio'] != $id_consultorio_sesion) {
+            throw new Exception("Permiso denegado");
         }
-        return false;
-    }
 
-    // 🟢 NUEVO MÉTODO: Soluciona el error en la vista del calendario
-    public function ObtenerConsultorioDeDoctorC($id_doctor) {
-        return (new DoctoresM())->ObtenerConsultorioDeDoctor($id_doctor);
+        $horarios = DoctoresM::ObtenerHorariosCompletosDoctorM($id);
+        $tratamientos = DoctoresM::ObtenerTratamientosPorDoctorM($id);
+
+        return [
+            'success' => true,
+            'data' => [
+                'doctor' => $doctor,
+                'horarios' => $horarios,
+                'tratamientos' => $tratamientos
+            ]
+        ];
+
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+
+
+    public function PrepararVistaPerfilC() {
+        if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Doctor' || !isset($_SESSION['id'])) {
+            header("Location: " . BASE_URL . "inicio");
+            exit();
+        }
+
+        $id_doctor = (int)$_SESSION['id'];
+        $perfil = DoctoresM::ObtenerPerfilDoctorM($id_doctor);
+        
+        if (!$perfil) return ['doctor' => false, 'horariosPorSede' => []];
+
+        $horariosRaw = DoctoresM::ObtenerHorariosCompletosDoctorM($id_doctor);
+        
+        $nombresDias = [
+            1 => "Lunes", 2 => "Martes", 3 => "Miércoles", 
+            4 => "Jueves", 5 => "Viernes", 6 => "Sábado", 7 => "Domingo"
+        ];
+
+        $horariosAgrupados = [];
+
+        if (is_array($horariosRaw)) {
+            foreach ($horariosRaw as $h) {
+                $id_con = !empty($h['id_consultorio']) ? $h['id_consultorio'] : 'sin_sede';
+                
+                if (!isset($horariosAgrupados[$id_con])) {
+                    $horariosAgrupados[$id_con] = [
+                        'nombre' => $h['nombre_consultorio'] ?? 'Sede Principal',
+                        'dias'   => []
+                    ];
+                }
+                
+                $diaTexto = $nombresDias[$h['dia_semana']] ?? "Día";
+                $horariosAgrupados[$id_con]['dias'][$diaTexto][] = [
+                    'inicio' => date("H:i", strtotime($h['hora_inicio'])),
+                    'fin'    => date("H:i", strtotime($h['hora_fin']))
+                ];
+            }
+        }
+
+        return ['doctor' => $perfil, 'horariosPorSede' => $horariosAgrupados];
     }
 
     // =========================================================================
-    //  CREAR Y ACTUALIZAR
+    // 2. ACCIONES DE PERSISTENCIA (POST) - SEGURIDAD REFORZADA
     // =========================================================================
-    
+
     public function CrearDoctorC() {
         if (isset($_POST["crear_doctor"])) {
-            
-            $datosC = [
-                "nombre" => trim($_POST["nombre"]),
-                "apellido" => trim($_POST["apellido"]),
-                "email" => trim($_POST["email"]),
-                "sexo" => $_POST["sexo"],
-                "usuario" => trim($_POST["usuario"]),
-                "clave" => password_hash($_POST["clave"], PASSWORD_DEFAULT),
-                "id_consultorio" => $_POST["id_consultorio"],
-                "rol" => "Doctor",
-                "matricula_nacional" => trim($_POST["matricula_nacional"]),
-                "matricula_provincial" => trim($_POST["matricula_provincial"])
-            ];
+            $this->ValidarAccesoAdministrativo();
 
-            if ((new DoctoresM())->CrearDoctorM($datosC)) {
-                AlertasHelper::redirigir("doctores", "Doctor creado correctamente.", "success", "mensaje_doctores");
-            } else {
-                AlertasHelper::redirigir("doctores", "Error al crear. Verifique que el usuario o matrículas no existan.", "danger", "mensaje_doctores");
+            try {
+                $id_con = (int)$_POST["id_consultorio"];
+
+                // Si es secretario, forzamos su sede de sesión para evitar datos de otras sedes
+                if ($_SESSION["rol"] === "Secretario") {
+                    $id_con = (int)$_SESSION["id_consultorio"];
+                }
+
+                $datosC = [
+                    "nombre"               => trim($_POST["nombre"]),
+                    "apellido"             => trim($_POST["apellido"]),
+                    "email"                => trim($_POST["email"]),
+                    "sexo"                 => $_POST["sexo"],
+                    "usuario"              => trim($_POST["usuario"]),
+                    "clave"                => password_hash($_POST["clave"], PASSWORD_DEFAULT),
+                    "id_consultorio"       => $id_con,
+                    "matricula_nacional"   => trim($_POST["matricula_nacional"]),
+                    "matricula_provincial" => trim($_POST["matricula_provincial"])
+                ];
+
+                if (DoctoresM::CrearDoctorM($datosC)) {
+                    AlertasHelper::redirigir("doctores", "Doctor creado correctamente.", "success", "mensaje_doctores");
+                }
+            } catch (Exception $e) {
+                AlertasHelper::redirigir("doctores", $e->getMessage(), "danger", "mensaje_doctores");
             }
         }
     }
 
     public function ActualizarDoctorC() {
         if (isset($_POST["editar_doctor"])) {
-            
-            $datos = [
-                "id" => $_POST['id_doctor_editar'],
-                "nombre" => trim($_POST['nombre_editar']),
-                "apellido" => trim($_POST['apellido_editar']),
-                "email" => trim($_POST['email_editar'] ?? ''),
-                "usuario" => trim($_POST['usuario_editar']),
-                "id_consultorio" => $_POST['id_consultorio_editar'],
-                "sexo" => $_POST['sexo_editar'],
-                "matricula_nacional" => trim($_POST["matricula_nacional_editar"]),
-                "matricula_provincial" => trim($_POST["matricula_provincial_editar"])
-            ];
+            $this->ValidarAccesoAdministrativo();
 
-            $datos["clave"] = !empty(trim($_POST['clave_editar'])) 
-                              ? password_hash(trim($_POST['clave_editar']), PASSWORD_DEFAULT) 
-                              : null;
-            
-            if ((new DoctoresM())->ActualizarDoctorM($datos)) {
-                AlertasHelper::redirigir("doctores", "Doctor actualizado correctamente.", "success", "mensaje_doctores");
-            } else {
-                AlertasHelper::redirigir("doctores", "Error al actualizar el doctor.", "danger", "mensaje_doctores");
-            }
-        }
-    }
-
-    public function ActualizarPerfilDoctorC() {
-        if (isset($_POST["actualizarPerfilDoctor"]) && $_POST['idDoctor'] == $_SESSION['id']) {
             try {
-                $clave = !empty(trim($_POST["clave"])) 
-                         ? password_hash(trim($_POST["clave"]), PASSWORD_DEFAULT) 
-                         : $_POST["passwordActual"];
+                $id_doctor = (int)$_POST['id_doctor_editar'];
+                $doctor_actual = DoctoresM::ObtenerDoctorM($id_doctor);
 
-                $rutaFoto = ArchivosHelper::procesarImagen(
-                    $_FILES["foto"] ?? [], 
-                    "Vistas/img/doctores/", 
-                    "doctor_" . $_POST["idDoctor"], 
-                    $_POST["fotoActual"], 
-                    ArchivosHelper::MAX_FOTO_MB 
-                );
+                if (!$doctor_actual) throw new Exception("El doctor no existe.");
 
-                $rutaFirma = ArchivosHelper::procesarImagen(
-                    $_FILES["firma_digital"], 
-                    "Vistas/img/firmas/", 
-                    "firma_" . $_POST["idDoctor"], 
-                    $_POST["firmaActual"], 
-                    ArchivosHelper::MAX_FIRMA_KB 
-                );
-
-                $datos = [
-                    "id" => $_POST["idDoctor"],
-                    "nombre" => trim($_POST["nombreE"]),
-                    "apellido" => trim($_POST["apellidoE"]),
-                    "email" => trim($_POST["emailE"]),
-                    "clave" => $clave,
-                    "foto" => $rutaFoto,
-                    "firma_digital" => $rutaFirma 
-                ];
-
-                if ((new DoctoresM())->ActualizarPerfilM($datos)) {
-                    $_SESSION['nombre'] = $datos['nombre'];
-                    $_SESSION['apellido'] = $datos['apellido'];
-                    $_SESSION['foto'] = $datos['foto'];
-                    
-                    AlertasHelper::redirigir("perfil-Doctor", "Perfil actualizado correctamente.", "success", "mensaje_perfil");
-                } else {
-                    AlertasHelper::redirigir("perfil-Doctor", "Error al actualizar la base de datos.", "danger", "mensaje_perfil");
+                // Validar que el secretario no edite doctores de otra sede
+                if ($_SESSION["rol"] === "Secretario" && $doctor_actual["id_consultorio"] != $_SESSION["id_consultorio"]) {
+                    throw new Exception("No tiene permisos para modificar profesionales de otras sedes.");
                 }
 
+                $id_con_final = (int)$_POST['id_consultorio_editar'];
+                if ($_SESSION["rol"] === "Secretario") {
+                    $id_con_final = (int)$_SESSION["id_consultorio"]; 
+                }
+
+                $datos = [
+                    "id"                   => $id_doctor,
+                    "nombre"               => trim($_POST['nombre_editar']),
+                    "apellido"             => trim($_POST['apellido_editar']),
+                    "email"                => trim($_POST['email_editar'] ?? ''),
+                    "usuario"              => trim($_POST['usuario_editar']),
+                    "id_consultorio"       => $id_con_final,
+                    "sexo"                 => $_POST['sexo_editar'],
+                    "matricula_nacional"   => trim($_POST["matricula_nacional_editar"]),
+                    "matricula_provincial" => trim($_POST["matricula_provincial_editar"]),
+                    "clave"                => !empty(trim($_POST['clave_editar'])) ? password_hash(trim($_POST['clave_editar']), PASSWORD_DEFAULT) : null
+                ];
+
+                if (DoctoresM::ActualizarDoctorM($datos)) {
+                    AlertasHelper::redirigir("doctores", "Información actualizada correctamente.", "success", "mensaje_doctores");
+                }
             } catch (Exception $e) {
-                AlertasHelper::redirigir("perfil-Doctor", $e->getMessage(), "danger", "mensaje_perfil");
+                AlertasHelper::redirigir("doctores", $e->getMessage(), "danger", "mensaje_doctores");
             }
         }
     }
 
+    public function ActualizarPerfilDoctorC(array $datosPost, array $archivos) {
+        if (!isset($datosPost["actualizarPerfilDoctor"]) || $datosPost['idDoctor'] != $_SESSION['id']) {
+            return;
+        }
+
+        try {
+            $idDoctor = (int)$datosPost["idDoctor"];
+            $clave = !empty(trim($datosPost["clave"])) ? password_hash(trim($datosPost["clave"]), PASSWORD_DEFAULT) : $datosPost["passwordActual"];
+
+            $rutaFoto = ArchivosHelper::procesarImagen($archivos["foto"] ?? [], "Vistas/img/doctores/", "doctor_" . $idDoctor, $datosPost["fotoActual"], ArchivosHelper::MAX_FOTO_MB);
+            $rutaFirma = ArchivosHelper::procesarImagen($archivos["firma_digital"] ?? [], "Vistas/img/firmas/", "firma_" . $idDoctor, $datosPost["firmaActual"], ArchivosHelper::MAX_FIRMA_KB);
+
+            $datosM = [
+                "id"            => $idDoctor,
+                "nombre"        => trim($datosPost["nombreE"]),
+                "apellido"      => trim($datosPost["apellidoE"]),
+                "email"         => trim($datosPost["emailE"]),
+                "clave"         => $clave,
+                "foto"          => $rutaFoto,
+                "firma_digital" => $rutaFirma 
+            ];
+
+            if (DoctoresM::ActualizarPerfilM($datosM)) {
+                $_SESSION['nombre']   = $datosM['nombre'];
+                $_SESSION['apellido'] = $datosM['apellido'];
+                $_SESSION['foto']     = $datosM['foto'];
+                AlertasHelper::redirigir("perfil-Doctor", "Tu perfil ha sido actualizado correctamente.", "success", "mensaje_perfil");
+            }
+        } catch (Exception $e) {
+            error_log("Error en ActualizarPerfilDoctorC: " . $e->getMessage());
+            AlertasHelper::redirigir("perfil-Doctor", $e->getMessage(), "danger", "mensaje_perfil");
+        }
+    }
+
     // =========================================================================
-    //  MÉTODOS PARA PETICIONES AJAX
+    // 3. MÉTODOS AJAX Y SOPORTE
     // =========================================================================
 
-    private function verificarPermisoDoctorAjax($id_doctor, $rol_sesion, $id_consultorio_sesion) {
-        if ($rol_sesion === 'Secretario') {
-            $doctor = (new DoctoresM())->ObtenerDoctorM($id_doctor);
-            if (!$doctor || $doctor['id_consultorio'] != $id_consultorio_sesion) {
-                return false;
-            }
-        }
-        return true;
+    public function ListarDoctoresC() { 
+        try {
+            $id_con = (isset($_SESSION['rol']) && $_SESSION['rol'] === 'Secretario') ? ($_SESSION['id_consultorio'] ?? null) : null;
+            return DoctoresM::ListarDoctoresM($id_con);
+        } catch (Exception $e) { return []; }
     }
 
     public function ObtenerDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion) {
-        if (!$id) return ['success' => false, 'error' => 'ID inválido.'];
-        if (!$this->verificarPermisoDoctorAjax($id, $rol_sesion, $id_consultorio_sesion)) {
-            return ['success' => false, 'error' => 'Permiso denegado sobre este doctor.'];
-        }
-        
-        $doctor = (new DoctoresM())->ObtenerDoctorM($id);
-        return $doctor ? ['success' => true, 'datos' => $doctor] : ['success' => false, 'error' => 'Doctor no encontrado.'];
+        try {
+            $doctor = DoctoresM::ObtenerDoctorM($id);
+            if (!$doctor) throw new Exception('No encontrado.');
+            if ($rol_sesion === 'Secretario' && $doctor['id_consultorio'] != $id_consultorio_sesion) throw new Exception('Permiso denegado.');
+            return ['success' => true, 'datos' => $doctor];
+        } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
 
-    public function BorrarDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion) {
-        if (!$id) return ['success' => false, 'error' => 'ID inválido.'];
-        if (!$this->verificarPermisoDoctorAjax($id, $rol_sesion, $id_consultorio_sesion)) {
-            return ['success' => false, 'error' => 'Permiso denegado sobre este doctor.'];
+    public function ObtenerHorariosConLimitesAjaxC($id_doctor, $id_consultorio) {
+        try {
+            if (!$id_doctor || !$id_consultorio) throw new Exception("Datos insuficientes.");
+
+            // 1. Obtener la sede con su grilla de horarios completa
+            $sede = ConsultoriosM::ObtenerConsultorioPorIdM($id_consultorio);
+            if (!$sede) throw new Exception("La sede no existe o no tiene horarios configurados.");
+            
+            // 2. Obtener horarios actuales del doctor
+            $horariosDoctor = DoctoresM::ObtenerHorariosDoctorM($id_doctor);
+            
+            return [
+                "success" => true,
+                "limites_sede" => $sede['horarios'], // Enviamos el array de horarios de la sede
+                "horarios" => $horariosDoctor
+            ];
+        } catch (Exception $e) {
+            return ["success" => false, "error" => $e->getMessage()];
         }
-
-        // Antes de borrar, eliminamos sus tratamientos asociados
-        require_once __DIR__ . '/../Modelos/TratamientosM.php';
-        (new DoctoresM())->GuardarTratamientosAsignadosM($id, []); 
-
-        $resultado = (new DoctoresM())->BorrarDoctorM($id);
-        return ['success' => $resultado, 'error' => $resultado ? '' : 'No se pudo eliminar. El doctor puede tener citas asociadas.'];
-    }
-
-    public function ObtenerHorariosDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion) {
-        if (!$id) return ['success' => false, 'error' => 'ID inválido.'];
-        if (!$this->verificarPermisoDoctorAjax($id, $rol_sesion, $id_consultorio_sesion)) {
-            return ['success' => false, 'error' => 'Permiso denegado.'];
-        }
-        
-        $horarios = (new DoctoresM())->ObtenerHorariosDoctorM($id);
-        return ['success' => true, 'horarios' => $horarios];
     }
 
     public function GuardarHorariosDoctorAjaxC($id, $horarios, $rol_sesion, $id_consultorio_sesion) {
-        if (!$id) return ['success' => false, 'error' => 'ID inválido.'];
-        if (!$this->verificarPermisoDoctorAjax($id, $rol_sesion, $id_consultorio_sesion)) {
-            return ['success' => false, 'error' => 'Permiso denegado.'];
-        }
-        
-        $resultado = (new DoctoresM())->GuardarHorariosDoctorM($id, $horarios);
-        
-        if ($resultado === true) {
+        try {
+            $doctor = DoctoresM::ObtenerDoctorM($id);
+            if ($rol_sesion === 'Secretario' && $doctor['id_consultorio'] != $id_consultorio_sesion) throw new Exception('Permiso denegado.');
+            DoctoresM::GuardarHorariosDoctorM($id, $horarios);
             return ['success' => true];
-        } else {
-            return ['success' => false, 'error' => 'Error en BD: ' . $resultado];
-        }
+        } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
 
     public function ObtenerTratamientosParaAsignarAjaxC($id_doctor, $rol_sesion, $id_consultorio_sesion) {
-        if (!$id_doctor) return ['success' => false, 'error' => 'ID inválido.'];
-        if (!$this->verificarPermisoDoctorAjax($id_doctor, $rol_sesion, $id_consultorio_sesion)) {
-            return ['success' => false, 'error' => 'Permiso denegado.'];
-        }
-        
-        $doctor = (new DoctoresM())->ObtenerDoctorM($id_doctor);
-
-        if (!$doctor || empty($doctor['id_consultorio'])) {
-            return [
-                'success' => true,
-                'todos' => [], 
-                'asignados' => [],
-                'error_message' => 'Este doctor no tiene un consultorio asignado.'
-            ];
-        }
-        
-        $id_consultorio_del_doctor = $doctor['id_consultorio'];
-        
-        require_once __DIR__ . '/../Modelos/TratamientosM.php';
-        $tratamientos_disponibles = (new TratamientosM())->ObtenerTratamientosPorConsultorioM($id_consultorio_del_doctor);
-        $tratamientos_asignados = (new DoctoresM())->ObtenerTratamientosAsignadosM($id_doctor);
-        
-        return [
-            'success' => true, 
-            'todos' => $tratamientos_disponibles, 
-            'asignados' => $tratamientos_asignados
-        ];
+        try {
+            $doctor = DoctoresM::ObtenerDoctorM($id_doctor);
+            if ($rol_sesion === 'Secretario' && $doctor['id_consultorio'] != $id_consultorio_sesion) throw new Exception('Permiso denegado.');
+            require_once __DIR__ . '/../Modelos/TratamientosM.php';
+            $todos = (new TratamientosM())->ObtenerTratamientosPorConsultorioM($doctor['id_consultorio']);
+            $asignados = DoctoresM::ObtenerTratamientosAsignadosM($id_doctor);
+            return ['success' => true, 'todos' => $todos, 'asignados' => $asignados];
+        } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
 
     public function GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion) {
-        if (!$id_doctor) return ['success' => false, 'error' => 'ID inválido.'];
-        if (!$this->verificarPermisoDoctorAjax($id_doctor, $rol_sesion, $id_consultorio_sesion)) {
-            return ['success' => false, 'error' => 'Permiso denegado.'];
-        }
-        
-        $resultado = (new DoctoresM())->GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos);
-        return ['success' => $resultado];
+        try {
+            $doctor = DoctoresM::ObtenerDoctorM($id_doctor);
+            if ($rol_sesion === 'Secretario' && $doctor['id_consultorio'] != $id_consultorio_sesion) throw new Exception('Permiso denegado.');
+            DoctoresM::GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos);
+            return ['success' => true];
+        } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
 
-    public function ObtenerHorarioDoctorPorFechaAjaxC($id_doctor, $fecha) {
-        if (!$id_doctor || empty($fecha)) {
-            return ['existe' => false, 'error' => 'Faltan datos requeridos.'];
-        }
+    public function BorrarDoctorAjaxC($id, $rol_sesion, $id_consultorio_sesion) {
+        try {
+            if ($rol_sesion !== 'Administrador') throw new Exception('Solo Administradores.');
+            DoctoresM::GuardarTratamientosAsignadosM($id, []); 
+            DoctoresM::BorrarDoctorM($id);
+            return ['success' => true];
+        } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
+    }
 
-        $dia_semana = date('N', strtotime($fecha));
-        $horario = (new DoctoresM())->ObtenerHorarioDoctorPorDiaM($id_doctor, $dia_semana);
+    public function ObtenerAnalisisDoctorAjaxC($id, $desde, $hasta, $rol, $id_consultorio) {
 
-        if ($horario) {
+    if (!$id) {
+        return ['success' => false, 'error' => 'ID inválido'];
+    }
+
+    $data = ReportesM::EficienciaDoctores($desde, $hasta, $id_consultorio);
+
+    foreach ($data as $d) {
+        if ($d['id'] == $id) {
             return [
-                'existe' => true,
-                'hora_inicio' => substr($horario['hora_inicio'], 0, 5),
-                'hora_fin' => substr($horario['hora_fin'], 0, 5)
+                'success' => true,
+                'data' => $d
             ];
-        } else {
-            return ['existe' => false];
         }
+    }
+
+    return ['success' => false, 'error' => 'Doctor no encontrado'];
+}
+
+    public function ObtenerHorarioDoctorPorFechaAjaxC($id_doctor, $fecha) {
+        if (!$id_doctor || empty($fecha)) return ['existe' => false];
+        $dia = date('N', strtotime($fecha));
+        $horario = DoctoresM::ObtenerHorarioDoctorPorDiaM($id_doctor, $dia);
+        return $horario ? ['existe' => true, 'hora_inicio' => substr($horario['hora_inicio'], 0, 5), 'hora_fin' => substr($horario['hora_fin'], 0, 5)] : ['existe' => false];
     }
 }

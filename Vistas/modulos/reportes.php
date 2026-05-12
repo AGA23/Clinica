@@ -1,179 +1,412 @@
 <?php
 
-// 1. SEGURIDAD DE ROL
 if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Secretario", "Administrador"])) {
     header("Location: " . BASE_URL . "inicio");
     exit();
 }
 
-// 2. INSTANCIACIÓN DE CONTROLADORES Y OBTENCIÓN DE DATOS
 $reportesControlador = new ReportesC();
 
-$fecha_desde = filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01');
-$fecha_hasta = filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-t');
-$id_consultorio = filter_input(INPUT_GET, 'id_consultorio', FILTER_VALIDATE_INT) ?: null;
+$fecha_desde = $_REQUEST['fecha_desde'] ?? date('Y-m-01');
+$fecha_hasta = $_REQUEST['fecha_hasta'] ?? date('Y-m-t');
+$id_consultorio = empty($_REQUEST['id_consultorio']) ? null : (int)$_REQUEST['id_consultorio'];
 
-$datos_reportes = $reportesControlador->obtenerDatosCompletosReporte($fecha_desde, $fecha_hasta, $id_consultorio);
+$datos = $reportesControlador->obtenerDatosCompletosReporte(
+    $fecha_desde,
+    $fecha_hasta,
+    $id_consultorio
+) ?? [];
 
-// 3. LISTA DE CONSULTORIOS (Solo para Admin)
-$consultorios = ($_SESSION['rol'] === 'Administrador') ? $reportesControlador->ObtenerListaConsultoriosC() : [];
+$consultorios = ($_SESSION['rol'] === 'Administrador')
+    ? $reportesControlador->ObtenerListaConsultoriosC()
+    : [];
 
-// Construcción de URL para Exportación
-$url_export = BASE_URL . "index.php?url=exportar-reportes&action=exportar_excel&fecha_desde=" . urlencode($fecha_desde) . "&fecha_hasta=" . urlencode($fecha_hasta);
-if (!empty($id_consultorio)) {
-    $url_export .= "&id_consultorio=" . urlencode($id_consultorio);
+// Variables extraídas de $datos
+$ranking = $datos['eficiencia_doctores'] ?? [];
+$pacientes = $datos['ranking_pacientes'] ?? [];
+$w = $datos['widgets'] ?? [];
+$consultorioData = !empty($datos['grafico_eficiencia_consultorios']['data']) ? $datos['grafico_eficiencia_consultorios'] : ['labels'=>[], 'data'=>[]];
+$flujoData = !empty($datos['grafico_flujo_pacientes']['data']) ? $datos['grafico_flujo_pacientes'] : ['labels'=>[], 'data'=>[]];
+$pieData = !empty($datos['grafico_pie_pacientes']['data']) ? $datos['grafico_pie_pacientes'] : ['labels'=>[], 'data'=>[]];
+
+
+// =========================================================================================
+// FUNCIÓN BYPASS: Crea una cápsula (iframe) que aísla Chart.js del resto de la plantilla
+// =========================================================================================
+function generarCapsulaGrafico($tipo, $datos, $titulo) {
+    $json = json_encode($datos);
+    
+    // Configuramos el gráfico según su tipo
+    $configJS = '';
+    if ($tipo === 'bar') {
+        $configJS = '{
+            type: "bar",
+            data: { labels: d.labels, datasets: [{ label: "Eficiencia (%)", data: d.data, backgroundColor: "rgba(23, 162, 184, 0.7)", borderColor: "#17a2b8", borderWidth: 1 }] },
+            options: { 
+                responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } },
+                onClick: function(event, elements, chart) {
+                    if (elements.length > 0) {
+                        const index = elements[0].index;
+                        const consultorio = chart.data.labels[index];
+                        if(window.parent && window.parent.abrirTratamientosConsultorio) {
+                            window.parent.abrirTratamientosConsultorio(consultorio);
+                        }
+                    }
+                },
+                plugins: { tooltip: { callbacks: { afterLabel: function() { return "Click para ver tratamientos"; } } } }
+            }
+        }';
+    } elseif ($tipo === 'line') {
+        $configJS = '{
+            type: "line",
+            data: { labels: d.labels, datasets: [{ label: "Pacientes Atendidos", data: d.data, borderColor: "#28a745", backgroundColor: "rgba(40, 167, 69, 0.1)", fill: true, tension: 0.3 }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        }';
+    } elseif ($tipo === 'doughnut') {
+        $configJS = '{
+            type: "doughnut",
+            data: { labels: d.labels, datasets: [{ data: d.data, backgroundColor: ["#17a2b8", "#ffc107"] }] },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                onClick: function(event, elements, chart) {
+                    if (elements.length > 0) {
+                        const index = elements[0].index;
+                        const label = chart.data.labels[index];
+                        // Determina si se hizo clic en Nuevos o Recurrentes
+                        const tipoPaciente = label.includes("Nuevos") ? "nuevos" : "recurrentes";
+                        // Llama a la función de tu archivo JS principal
+                        if(window.parent && window.parent.abrirDetallePie) {
+                            window.parent.abrirDetallePie(tipoPaciente);
+                        }
+                    }
+                }
+            }
+        }';
+    }
+
+    $html = '<!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <style>
+            body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+            .alerta { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #856404; background-color: #fff3cd; border: 1px dashed #ffeeba; border-radius: 5px; padding: 20px; text-align: center; box-sizing: border-box; }
+            .alerta h4 { margin: 0 0 10px 0; font-size: 16px; }
+            .alerta p { margin: 0; font-size: 13px; }
+        </style>
+    </head>
+    <body>
+        <canvas id="miCanvas" style="display:none;"></canvas>
+        <div id="miAlerta" class="alerta" style="display:none;">
+            <h4>⚠️ Sin datos para: '.$titulo.'</h4>
+            <p>No hay citas completadas en el rango de fechas seleccionado.</p>
+        </div>
+        <script>
+            const d = ' . $json . ';
+            const suma = (d && d.data) ? d.data.reduce((a, b) => a + b, 0) : 0;
+            // Si hay datos y la suma es mayor a 0, dibujamos el gráfico
+            if (d && d.data && d.data.length > 0 && suma > 0) {
+                document.getElementById("miCanvas").style.display = "block";
+                new Chart(document.getElementById("miCanvas").getContext("2d"), ' . $configJS . ');
+            } else {
+                // Si todo es cero o está vacío, mostramos la alerta amarilla
+                document.getElementById("miAlerta").style.display = "flex";
+            }
+        </script>
+    </body>
+    </html>';
+
+    return htmlspecialchars($html, ENT_QUOTES, 'UTF-8');
 }
 ?>
 
+<style>
+    /* ==================== ESTILOS PROFESIONALES ==================== */
+    .report-container { background: #f5f5f5; padding-bottom: 40px; }
+    .stat-box { border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transition: transform 0.3s ease; border: none; }
+    .stat-box:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .rank-item { padding: 15px; border-left: 4px solid #00a65a; background: white; margin-bottom: 10px; border-radius: 4px; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .rank-item:hover { background: #f9f9f9; box-shadow: 0 2px 6px rgba(0,0,0,0.1); transform: translateX(5px); }
+    .rank-item.top1 { border-left-color: #ffc107; background: linear-gradient(90deg, rgba(255,193,7,0.1), transparent); }
+    .rank-item.top2 { border-left-color: #17a2b8; background: linear-gradient(90deg, rgba(23,162,184,0.1), transparent); }
+    .rank-item.top3 { border-left-color: #28a745; background: linear-gradient(90deg, rgba(40,167,69,0.1), transparent); }
+    .rank-header { font-weight: bold; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .rank-value { background: #17a2b8; color: white; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+    .rank-item.top1 .rank-value { background: #ffc107; color: #333; }
+    .rank-item.top2 .rank-value { background: #17a2b8; color: white; }
+    .profile-header { display: flex; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #17a2b8; }
+    .profile-avatar { width: 100px; height: 100px; border-radius: 50%; margin-right: 20px; border: 3px solid #17a2b8; object-fit: cover; background: #f0f0f0; }
+    .profile-info h3 { margin: 0 0 10px 0; color: #333; font-size: 22px; }
+    .profile-info p { margin: 3px 0; color: #666; font-size: 13px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin: 20px 0; }
+    .stat-card { background: white; padding: 15px; border-radius: 6px; border-top: 3px solid #17a2b8; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .stat-card .value { font-size: 28px; font-weight: bold; color: #17a2b8; margin: 10px 0 5px 0; }
+    .stat-card .label { font-size: 12px; color: #999; text-transform: uppercase; font-weight: 600; }
+    .treatment-badge { display: inline-block; background: #e8f4f8; color: #17a2b8; padding: 6px 12px; border-radius: 20px; font-size: 12px; margin: 4px; border: 1px solid #17a2b8; }
+    .cita-item { padding: 12px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px; background: white; }
+    .cita-item.completada { border-left: 4px solid #28a745; background: rgba(40,167,69,0.02); }
+    .cita-item.cancelada { border-left: 4px solid #dc3545; background: rgba(220,53,69,0.02); }
+    .cita-item.ausente { border-left: 4px solid #ffc107; background: rgba(255,193,7,0.02); }
+    .filter-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #17a2b8; }
+    .filter-box form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .filter-box input, .filter-box select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: white; }
+    .filter-box .btn-primary { padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; background: #17a2b8; color: white; transition: all 0.3s ease; }
+    .filter-box .btn-primary:hover { background: #138496; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .chart-container { position: relative; height: 350px; width: 100%; margin-bottom: 20px; background: white; border-radius: 4px; padding: 10px; }
+    .box { box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #17a2b8; }
+    .box.box-success { border-top-color: #28a745; }
+    .box.box-warning { border-top-color: #ffc107; }
+    .box.box-info { border-top-color: #17a2b8; }
+    .treatments-table { width: 100%; border-collapse: collapse; }
+    .treatments-table th { background: #f5f5f5; padding: 12px; text-align: left; font-weight: bold; border-bottom: 2px solid #ddd; font-size: 13px; }
+    .treatments-table td { padding: 12px; border-bottom: 1px solid #eee; font-size: 13px; }
+    .treatments-table tbody tr:hover { background: #f9f9f9; }
+    .modal-lg { max-width: 900px; }
+    .modal-body { max-height: 75vh; overflow-y: auto; }
+    .empty-state { text-align: center; padding: 40px 20px; color: #999; }
+    .empty-state i { font-size: 48px; margin-bottom: 15px; opacity: 0.5; }
+    .loading { display: inline-block; width: 30px; height: 30px; border: 4px solid #f3f3f3; border-top: 4px solid #17a2b8; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 3px; font-size: 11px; font-weight: bold; margin-right: 5px; }
+    .badge-success { background: #d4edda; color: #155724; }
+    .badge-danger { background: #f8d7da; color: #721c24; }
+    .badge-warning { background: #fff3cd; color: #856404; }
+    .badge-info { background: #d1ecf1; color: #0c5460; }
+    .box-header.with-border { border-bottom: 1px solid #f4f4f4; }
+    .box-title { font-size: 16px; font-weight: 600; }
+    .content-header h1 { font-size: 32px; font-weight: 300; margin: 0; padding: 20px 0; color: #333; }
+</style>
+
 <section class="content-header">
-    <h1>Reportes y Estadísticas</h1>
-    <?php if($_SESSION['rol'] === 'Secretario'): ?>
-        <small>Mostrando datos únicamente de: <strong><?= htmlspecialchars($_SESSION['nombre_consultorio'] ?? 'Mi Consultorio') ?></strong></small>
-    <?php else: ?>
-        <small>Visión general de la clínica o por sede</small>
-    <?php endif; ?>
+    <h1><i class="fa fa-chart-line"></i> Dashboard de Reportes</h1>
     <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
+        <li><a href="#"><i class="fa fa-dashboard"></i> Inicio</a></li>
         <li class="active">Reportes</li>
     </ol>
 </section>
 
-<section class="content">
+<section class="content report-container">
 
-    <div class="box box-primary shadow-sm">
-        <div class="box-header with-border">
-            <h3 class="box-title"><i class="fa fa-filter"></i> Filtros del Reporte</h3>
-            <div class="box-tools pull-right">
-                <a href="<?= $url_export ?>" class="btn btn-success btn-sm btn-flat">
-                    <i class="fa fa-file-excel-o"></i> Exportar a Excel
-                </a>
+    <!-- ==================== FILTROS ==================== -->
+    <div class="alert alert-info" style="margin-bottom: 20px; border-radius: 5px;">
+        <i class="fa fa-info-circle"></i> Mostrando datos desde el <b><?= date('d/m/Y', strtotime($fecha_desde)) ?></b> hasta el <b><?= date('d/m/Y', strtotime($fecha_hasta)) ?></b>
+    </div>
+
+    <div class="filter-box">
+        <form method="GET" action="">
+            <input type="hidden" name="url" value="reportes">
+
+            <?php if($_SESSION['rol'] === 'Administrador'): ?>
+                <select name="id_consultorio" class="form-control" style="max-width: 300px;">
+                    <option value="">📍 Todas las sedes</option>
+                    <?php foreach($consultorios as $c): ?>
+                        <option value="<?= htmlspecialchars($c['id']) ?>" <?= ($id_consultorio == $c['id']) ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($c['nombre']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            <?php endif; ?>
+
+            <input type="date" name="fecha_desde" value="<?= htmlspecialchars($fecha_desde) ?>" class="form-control" style="max-width: 150px;">
+            <span style="color: #999; margin: 0 5px; font-weight: 600;">hasta</span>
+            <input type="date" name="fecha_hasta" value="<?= htmlspecialchars($fecha_hasta) ?>" class="form-control" style="max-width: 150px;">
+
+            <button type="submit" class="btn btn-primary">
+                <i class="fa fa-filter"></i> Filtrar
+            </button>
+        </form>
+    </div>
+
+    <!-- ==================== WIDGETS KPI ==================== -->
+    <div class="row">
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-aqua">
+                <div class="inner">
+                    <h3><?= htmlspecialchars($w['total_citas'] ?? 0) ?></h3>
+                    <p><i class="fa fa-calendar"></i> Total de Citas</p>
+                </div>
+                <div class="icon"><i class="fa fa-calendar-check-o"></i></div>
             </div>
         </div>
-        
-        <div class="box-body bg-gray-light">
-            <form method="GET" class="form-inline" action="<?= BASE_URL ?>index.php">
-                <input type="hidden" name="url" value="reportes">
-                
-                <?php if($_SESSION['rol'] === 'Administrador'): ?>
-                <div class="form-group" style="margin-right: 15px;">
-                    <label style="margin-right: 5px;">Sede:</label>
-                    <select name="id_consultorio" id="id_consultorio" class="form-control">
-                        <option value="">-- Todas las Sedes --</option>
-                        <?php if(!empty($consultorios)): foreach($consultorios as $c):
-                            $selected = ($id_consultorio == $c['id']) ? 'selected' : ''; ?>
-                            <option value="<?= $c['id'] ?>" <?= $selected ?>><?= htmlspecialchars($c['nombre']) ?></option>
-                        <?php endforeach; endif; ?>
-                    </select>
-                </div>
-                <?php endif; ?>
 
-                <div class="form-group" style="margin-right: 15px;">
-                    <label style="margin-right: 5px;">Desde:</label>
-                    <input type="date" name="fecha_desde" id="fecha_desde" class="form-control" value="<?= htmlspecialchars($fecha_desde) ?>" required>
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-green">
+                <div class="inner">
+                    <h3><?= htmlspecialchars($w['citas_completadas'] ?? 0) ?></h3>
+                    <p><i class="fa fa-check"></i> Completadas</p>
                 </div>
-                
-                <div class="form-group" style="margin-right: 15px;">
-                    <label style="margin-right: 5px;">Hasta:</label>
-                    <input type="date" name="fecha_hasta" id="fecha_hasta" class="form-control" value="<?= htmlspecialchars($fecha_hasta) ?>" required>
+                <div class="icon"><i class="fa fa-check-circle"></i></div>
+            </div>
+        </div>
+
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-red">
+                <div class="inner">
+                    <h3><?= htmlspecialchars($w['citas_canceladas'] ?? 0) ?></h3>
+                    <p><i class="fa fa-times"></i> Canceladas</p>
                 </div>
-                
-                <button type="submit" class="btn btn-primary btn-flat"><i class="fa fa-search"></i> Aplicar Filtros</button>
-                <a href="<?= BASE_URL ?>index.php?url=reportes" class="btn btn-default btn-flat">Limpiar</a>
-            </form>
+                <div class="icon"><i class="fa fa-times-circle"></i></div>
+            </div>
+        </div>
+
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-yellow">
+                <div class="inner">
+                    <h3><?= number_format($w['tasa_cancelacion'] ?? 0, 1) ?>%</h3>
+                    <p><i class="fa fa-warning"></i> Tasa Cancelación</p>
+                </div>
+                <div class="icon"><i class="fa fa-exclamation-triangle"></i></div>
+            </div>
         </div>
     </div>
 
+    <!-- ==================== ESTADÍSTICAS DE PACIENTES ==================== -->
+    <?php
+        $totalCitasP = array_sum(array_column($pacientes, 'total_citas'));
+        $totalAusP = array_sum(array_column($pacientes, 'ausentes'));
+        $totalCanP = array_sum(array_column($pacientes, 'canceladas'));
+        $totalCompP = array_sum(array_column($pacientes, 'completadas'));
+
+        $tasaAusP = $totalCitasP > 0 ? round(($totalAusP / $totalCitasP) * 100,1) : 0;
+        $tasaCanP = $totalCitasP > 0 ? round(($totalCanP / $totalCitasP) * 100,1) : 0;
+        $tasaCompP = $totalCitasP > 0 ? round(($totalCompP / $totalCitasP) * 100,1) : 0;
+    ?>
+
     <div class="row">
-        <div class="col-lg-3 col-xs-6">
-            <div class="small-box bg-aqua shadow-sm">
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-blue">
                 <div class="inner">
-                    <h3><?= $datos_reportes['widgets']['total_citas'] ?? 0 ?></h3>
-                    <p>Citas Totales</p>
+                    <h3><?= count($pacientes) ?></h3>
+                    <p><i class="fa fa-users"></i> Pacientes Atendidos</p>
                 </div>
-                <div class="icon"><i class="fa fa-calendar"></i></div>
+                <div class="icon"><i class="fa fa-users"></i></div>
             </div>
         </div>
-        <div class="col-lg-3 col-xs-6">
-            <div class="small-box bg-green shadow-sm">
+
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-green">
                 <div class="inner">
-                    <h3><?= $datos_reportes['widgets']['citas_completadas'] ?? 0 ?></h3>
-                    <p>Citas Completadas</p>
+                    <h3><?= $tasaCompP ?>%</h3>
+                    <p><i class="fa fa-check"></i> Asistencia</p>
                 </div>
-                <div class="icon"><i class="fa fa-check"></i></div>
+                <div class="icon"><i class="fa fa-thumbs-up"></i></div>
             </div>
         </div>
-        <div class="col-lg-3 col-xs-6">
-            <div class="small-box bg-red shadow-sm">
+
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-yellow">
                 <div class="inner">
-                    <h3><?= $datos_reportes['widgets']['citas_canceladas'] ?? 0 ?></h3>
-                    <p>Citas Canceladas</p>
+                    <h3><?= $tasaAusP ?>%</h3>
+                    <p><i class="fa fa-user-times"></i> Ausencias</p>
                 </div>
                 <div class="icon"><i class="fa fa-times"></i></div>
             </div>
         </div>
-        <div class="col-lg-3 col-xs-6">
-            <div class="small-box bg-yellow shadow-sm">
+
+        <div class="col-md-3 col-sm-6 col-xs-12">
+            <div class="small-box stat-box bg-red">
                 <div class="inner">
-                    <h3><?= $datos_reportes['widgets']['tasa_cancelacion'] ?? 0 ?>%</h3>
-                    <p>Tasa de Cancelación</p>
+                    <h3><?= $tasaCanP ?>%</h3>
+                    <p><i class="fa fa-ban"></i> Cancelaciones</p>
                 </div>
-                <div class="icon"><i class="fa fa-line-chart"></i></div>
+                <div class="icon"><i class="fa fa-ban"></i></div>
             </div>
         </div>
     </div>
 
+    <!-- ==================== RANKINGS SECTION ==================== -->
     <div class="row">
-        <div class="col-md-8">
-            <div class="box box-success shadow-sm">
-                <div class="box-header with-border"><h3 class="box-title">Flujo de Pacientes por Mes</h3></div>
-                <div class="box-body"><canvas id="grafFlujoPacientes" style="height: 250px;"></canvas></div>
+        <!-- Ranking Doctores -->
+        <div class="col-md-6">
+            <div class="box box-success" id="boxRanking" style="cursor: pointer;" onclick="abrirRankingCompleto('doctores')">
+                <div class="box-header with-border">
+                    <h3 class="box-title"><i class="fa fa-trophy"></i> Ranking de Doctores</h3>
+                    <div class="box-tools pull-right">
+                        <span class="badge badge-success"><?= count($ranking) ?> Doctores</span>
+                        <small style="display: block; margin-top: 8px; color: #999;">👆 Click para ver todos</small>
+                    </div>
+                </div>
+
+                <div class="box-body">
+                    <?php if(empty($ranking)): ?>
+                        <div class="empty-state">
+                            <i class="fa fa-inbox"></i>
+                            <p>No hay datos disponibles</p>
+                        </div>
+                    <?php else: ?>
+                        <?php foreach(array_slice($ranking, 0, 3) as $index => $d): ?>
+                            <div class="rank-item top<?= $index + 1 ?>">
+                                <div class="rank-header">
+                                    <span>
+                                        <i class="fa fa-medal" style="margin-right: 8px; color: <?php 
+                                            echo $index === 0 ? '#ffc107' : ($index === 1 ? '#c0c0c0' : '#cd7f32'); 
+                                        ?>"></i>
+                                        <strong><?= htmlspecialchars($d['doctor']) ?></strong>
+                                    </span>
+                                    <span class="rank-value"><?= round($d['eficiencia'], 1) ?>%</span>
+                                </div>
+                                <small style="color: #999; display: block; margin-top: 5px;">
+                                    📊 <?= htmlspecialchars($d['minutos_ocupados']) ?> min | 🏥 <?= htmlspecialchars($d['consultorio'] ?? 'N/A') ?>
+                                </small>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="box box-info shadow-sm">
-                <div class="box-header with-border"><h3 class="box-title">Pacientes Nuevos vs Recurrentes</h3></div>
-                <div class="box-body"><canvas id="grafPacientesNuevos" style="height: 250px;"></canvas></div>
+
+        <!-- Ranking Pacientes -->
+        <div class="col-md-6">
+            <div class="box box-warning" id="boxPacientes" style="cursor: pointer;" onclick="abrirRankingCompleto('pacientes')">
+                <div class="box-header with-border">
+                    <h3 class="box-title"><i class="fa fa-users"></i> Pacientes Frecuentes</h3>
+                    <div class="box-tools pull-right">
+                        <span class="badge badge-warning"><?= count($pacientes) ?> Pacientes</span>
+                        <small style="display: block; margin-top: 8px; color: #999;">👆 Click para ver todos</small>
+                    </div>
+                </div>
+
+                <div class="box-body">
+                    <?php if(empty($pacientes)): ?>
+                        <div class="empty-state">
+                            <i class="fa fa-inbox"></i>
+                            <p>No hay datos disponibles</p>
+                        </div>
+                    <?php else: ?>
+                        <?php foreach(array_slice($pacientes, 0, 3) as $index => $p): ?>
+                            <div class="rank-item">
+                                <div class="rank-header">
+                                    <span>
+                                        <i class="fa fa-user-circle" style="margin-right: 8px;"></i>
+                                        <strong><?= htmlspecialchars($p['nombre'] . ' ' . $p['apellido']) ?></strong>
+                                    </span>
+                                    <span class="rank-value"><?= htmlspecialchars($p['total_citas']) ?> citas</span>
+                                </div>
+                                <small style="color: #999; display: block; margin-top: 5px;">
+                                    ✅ <?= htmlspecialchars($p['completadas']) ?> | ❌ <?= htmlspecialchars($p['canceladas']) ?> | 🚫 <?= htmlspecialchars($p['ausentes']) ?>
+                                </small>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </div>
 
+    <!-- ==================== CÁPSULAS DE GRÁFICOS (IFRAME BYPASS) ==================== -->
     <div class="row">
         <div class="col-md-12">
-            <div class="box box-info shadow-sm">
-                <div class="box-header with-border"><h3 class="box-title">Análisis Detallado de Pacientes</h3></div>
-                <div class="box-body table-responsive">
-                    <table class="table table-bordered table-striped dt-responsive" width="100%">
-                        <thead class="bg-info text-white">
-                            <tr>
-                                <th>Paciente (ID)</th>
-                                <th>Visitas Completadas</th>
-                                <th>Citas Canceladas</th>
-                                <th>Tasa de Cancelación (%)</th>
-                                <th>Tratamiento Frecuente</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if(!empty($datos_reportes['analisis_pacientes'])): foreach($datos_reportes['analisis_pacientes'] as $p): ?>
-                                <tr>
-                                    <td>
-                                        <a href="#" class="link-perfil-paciente font-weight-bold" data-id-paciente="<?= $p['id_paciente'] ?>">
-                                            <?= htmlspecialchars($p['paciente']) ?>
-                                        </a> 
-                                        <span class="text-muted">(ID: <?= $p['id_paciente'] ?>)</span>
-                                    </td>
-                                    <td><span class="badge bg-green"><?= $p['visitas_completadas'] ?></span></td>
-                                    <td><span class="badge bg-red"><?= $p['citas_canceladas'] ?></span></td>
-                                    <td>
-                                        <?php $color = ($p['tasa_cancelacion'] > 30) ? 'bg-red' : 'bg-green'; ?>
-                                        <span class="badge <?= $color ?>"><?= round($p['tasa_cancelacion'], 1) ?>%</span>
-                                    </td>
-                                    <td><?= htmlspecialchars($p['tratamiento_frecuente'] ?? 'N/A') ?></td>
-                                </tr>
-                            <?php endforeach; else: ?>
-                                <tr><td colspan="5" class="text-center text-muted">No hay datos de pacientes para el período seleccionado.</td></tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
+            <div class="box box-info">
+                <div class="box-header with-border">
+                    <h3 class="box-title"><i class="fa fa-hospital-o"></i> Eficiencia por Consultorio</h3>
+                    <div class="box-tools pull-right">
+                        <small style="color: #999;">👆 Click en cada barra para ver tratamientos</small>
+                    </div>
+                </div>
+                <div class="box-body" style="min-height: 350px; padding: 0;">
+                    <iframe srcdoc="<?= generarCapsulaGrafico('bar', $consultorioData, 'Eficiencia Consultorios') ?>" style="width: 100%; height: 350px; border: none; display: block;" scrolling="no"></iframe>
                 </div>
             </div>
         </div>
@@ -181,38 +414,23 @@ if (!empty($id_consultorio)) {
 
     <div class="row">
         <div class="col-md-6">
-            <div class="box shadow-sm">
-                <div class="box-header with-border"><h3 class="box-title">Doctores con más Bloqueos</h3></div>
-                <div class="box-body no-padding">
-                    <table class="table table-striped">
-                        <tr><th>Doctor</th><th>Total Bloqueos</th></tr>
-                        <?php if(!empty($datos_reportes['bloqueos_doctores'])): foreach($datos_reportes['bloqueos_doctores'] as $b): ?>
-                            <tr>
-                                <td><?= htmlspecialchars($b['doctor']) ?></td>
-                                <td><span class="badge bg-purple"><?= $b['total'] ?></span></td>
-                            </tr>
-                        <?php endforeach; else: ?>
-                            <tr><td colspan="2" class="text-center text-muted">No hay datos registrados en este período.</td></tr>
-                        <?php endif; ?>
-                    </table>
+            <div class="box box-primary">
+                <div class="box-header with-border">
+                    <h3 class="box-title"><i class="fa fa-line-chart"></i> Flujo de Pacientes</h3>
+                </div>
+                <div class="box-body" style="min-height: 350px; padding: 0;">
+                    <iframe srcdoc="<?= generarCapsulaGrafico('line', $flujoData, 'Flujo de Pacientes') ?>" style="width: 100%; height: 350px; border: none; display: block;" scrolling="no"></iframe>
                 </div>
             </div>
         </div>
+
         <div class="col-md-6">
-            <div class="box shadow-sm">
-                <div class="box-header with-border"><h3 class="box-title">Horarios con más Cancelaciones</h3></div>
-                <div class="box-body no-padding">
-                    <table class="table table-striped">
-                        <tr><th>Rango Horario</th><th>Cancelaciones</th></tr>
-                        <?php if(!empty($datos_reportes['horarios_cancel'])): foreach($datos_reportes['horarios_cancel'] as $h): ?>
-                            <tr>
-                                <td><?= str_pad($h['hora'], 2, '0', STR_PAD_LEFT) ?>:00 - <?= str_pad($h['hora']+1, 2, '0', STR_PAD_LEFT) ?>:00</td>
-                                <td><span class="badge bg-orange"><?= $h['total'] ?></span></td>
-                            </tr>
-                        <?php endforeach; else: ?>
-                            <tr><td colspan="2" class="text-center text-muted">No hay datos registrados en este período.</td></tr>
-                        <?php endif; ?>
-                    </table>
+            <div class="box box-success">
+                <div class="box-header with-border">
+                    <h3 class="box-title"><i class="fa fa-pie-chart"></i> Nuevos vs Recurrentes</h3>
+                </div>
+                <div class="box-body" style="min-height: 350px; padding: 0;">
+                    <iframe srcdoc="<?= generarCapsulaGrafico('doughnut', $pieData, 'Nuevos vs Recurrentes') ?>" style="width: 100%; height: 350px; border: none; display: block;" scrolling="no"></iframe>
                 </div>
             </div>
         </div>
@@ -220,163 +438,66 @@ if (!empty($id_consultorio)) {
 
 </section>
 
-<div class="modal fade" id="modal-perfil-paciente">
+<!-- ==================== MODALES ==================== -->
+
+<div class="modal fade" id="modalRankingDoctores">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
-                <h4 class="modal-title">Perfil Analítico del Paciente: <strong id="perfil-nombre-paciente"></strong></h4>
+            <div class="modal-header" style="background: linear-gradient(135deg, #28a745, #20c997);">
+                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
+                <h4 class="modal-title" style="color: white;"><i class="fa fa-trophy"></i> Ranking Completo de Doctores</h4>
             </div>
-            <div class="modal-body bg-gray-light" id="perfil-modal-body">
-                <p class="text-center text-muted" style="padding: 40px 0;"><i class="fa fa-spinner fa-spin fa-3x fa-fw"></i><br>Cargando datos...</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default btn-flat" data-dismiss="modal">Cerrar</button>
-            </div>
+            <div class="modal-body" id="bodyRankingDoctores"></div>
         </div>
     </div>
 </div>
 
-<?php ob_start(); ?>
-<script>
-$(document).ready(function() {
-    
-    $('.dt-responsive').DataTable({
-        "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" },
-        "responsive": true,
-        "autoWidth": false,
-        "order": []
-    });
+<div class="modal fade" id="modalRankingPacientes">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #ffc107, #ff9800);">
+                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
+                <h4 class="modal-title" style="color: white;"><i class="fa fa-users"></i> Ranking Completo de Pacientes</h4>
+            </div>
+            <div class="modal-body" id="bodyRankingPacientes"></div>
+        </div>
+    </div>
+</div>
 
-    // --- GRÁFICOS ---
-    var flujoData = <?= json_encode($datos_reportes['grafico_flujo_pacientes'] ?? ['labels'=>[], 'data'=>[]]) ?>;
-    if(flujoData.labels.length > 0){
-        new Chart(document.getElementById('grafFlujoPacientes').getContext('2d'), {
-            type:'line',
-            data: {
-                labels: flujoData.labels,
-                datasets: [{
-                    label: 'Visitas Mensuales',
-                    data: flujoData.data,
-                    backgroundColor: 'rgba(60,141,188,0.2)',
-                    borderColor: 'rgba(60,141,188,1)',
-                    borderWidth: 2,
-                    fill: true,
-                    tension: 0.1
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
-        });
-    }
+<div class="modal fade" id="modalPerfilDoctor">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
+                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
+                <h4 class="modal-title" style="color: white;"><i class="fa fa-user-md"></i> Perfil del Doctor</h4>
+            </div>
+            <div class="modal-body" id="bodyPerfilDoctor"></div>
+        </div>
+    </div>
+</div>
 
-    var pieData = <?= json_encode($datos_reportes['grafico_pie_pacientes'] ?? ['labels'=>[], 'data'=>[]]) ?>;
-    if(pieData.data && (pieData.data[0] > 0 || pieData.data[1] > 0)){
-        new Chart(document.getElementById('grafPacientesNuevos').getContext('2d'), {
-            type:'doughnut',
-            data: {
-                labels: pieData.labels,
-                datasets: [{
-                    data: pieData.data,
-                    backgroundColor: ['#00a65a','#f39c12']
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false }
-        });
-    }
+<div class="modal fade" id="modalPerfilPaciente">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
+                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
+                <h4 class="modal-title" style="color: white;"><i class="fa fa-user"></i> Perfil del Paciente</h4>
+            </div>
+            <div class="modal-body" id="bodyPerfilPaciente"></div>
+        </div>
+    </div>
+</div>
 
-    // --- MODAL PERFIL PACIENTE AJAX ---
-    $('.dt-responsive').on('click', '.link-perfil-paciente', function(e){
-        e.preventDefault();
-        var idPaciente = $(this).data('id-paciente');
-        var modal = $('#modal-perfil-paciente');
-        var modalBody = $('#perfil-modal-body');
-        
-        modal.modal('show');
-        modalBody.html('<p class="text-center text-muted" style="padding:40px 0;"><i class="fa fa-spinner fa-spin fa-3x fa-fw"></i><br>Procesando analítica...</p>');
+<div class="modal fade" id="modalTratamientos">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
+                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
+                <h4 class="modal-title" style="color: white;"><i class="fa fa-pills"></i> Tratamientos por Consultorio</h4>
+            </div>
+            <div class="modal-body" id="bodyTratamientos"></div>
+        </div>
+    </div>
+</div>
 
-        $.post(BASE_URL + 'Ajax/reportesA.php', {
-            action: 'obtener_perfil_paciente',
-            id_paciente: idPaciente,
-            desde: $('#fecha_desde').val(),
-            hasta: $('#fecha_hasta').val()
-        }).done(function(r) {
-            if(typeof r === 'string') r = JSON.parse(r);
-
-            if(r.success){
-                var p = r.datos;
-                var html = `
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="box box-solid shadow-sm">
-                            <div class="box-header with-border"><h4 class="box-title">Datos Personales</h4></div>
-                            <div class="box-body no-padding">
-                                <ul class="list-group list-group-unbordered" style="margin-bottom:0;">
-                                    <li class="list-group-item" style="padding-left:15px; padding-right:15px;"><strong>ID Sistema:</strong> <span class="pull-right">${p.info_basica.id}</span></li>
-                                    <li class="list-group-item" style="padding-left:15px; padding-right:15px;"><strong>Email:</strong> <span class="pull-right">${p.info_basica.correo || 'N/A'}</span></li>
-                                    <li class="list-group-item" style="padding-left:15px; padding-right:15px;"><strong>Teléfono:</strong> <span class="pull-right">${p.info_basica.telefono || 'N/A'}</span></li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-8">
-                        <h4 style="margin-top:0;">Resumen de Actividad <small>(en período)</small></h4>
-                        <div class="row">
-                            <div class="col-sm-4"><div class="info-box bg-aqua shadow-sm"><span class="info-box-icon"><i class="fa fa-calendar"></i></span><div class="info-box-content"><span class="info-box-text">Total Citas</span><span class="info-box-number">${p.resumen_actividad.total_citas||0}</span></div></div></div>
-                            <div class="col-sm-4"><div class="info-box bg-green shadow-sm"><span class="info-box-icon"><i class="fa fa-check"></i></span><div class="info-box-content"><span class="info-box-text">Completadas</span><span class="info-box-number">${p.resumen_actividad.completadas||0}</span></div></div></div>
-                            <div class="col-sm-4"><div class="info-box bg-red shadow-sm"><span class="info-box-icon"><i class="fa fa-times"></i></span><div class="info-box-content"><span class="info-box-text">Canceladas</span><span class="info-box-number">${p.resumen_actividad.canceladas||0}</span></div></div></div>
-                        </div>
-                    </div>
-                </div>`;
-
-                html += `
-                <div class="row" style="margin-top:10px;">
-                    <div class="col-md-6">
-                        <div class="box box-solid shadow-sm">
-                            <div class="box-header with-border"><h4 class="box-title">Doctores Frecuentes</h4></div>
-                            <div class="box-body no-padding" style="max-height:200px; overflow-y:auto;">
-                                <ul class="list-group" style="margin-bottom:0;">`;
-                (p.doctores_frecuentes.length > 0) ? p.doctores_frecuentes.forEach(d => { html += `<li class="list-group-item" style="border-radius:0; border-left:0; border-right:0;">${d.doctor}<span class="badge bg-blue pull-right">${d.total}</span></li>`; }) : html += `<li class="list-group-item text-muted">Sin datos.</li>`;
-                html += `</ul></div></div></div>
-                    <div class="col-md-6">
-                        <div class="box box-solid shadow-sm">
-                            <div class="box-header with-border"><h4 class="box-title">Tratamientos Recibidos</h4></div>
-                            <div class="box-body no-padding" style="max-height:200px; overflow-y:auto;">
-                                <ul class="list-group" style="margin-bottom:0;">`;
-                (p.tratamientos_frecuentes.length > 0) ? p.tratamientos_frecuentes.forEach(t => { html += `<li class="list-group-item" style="border-radius:0; border-left:0; border-right:0;">${t.tratamiento}<span class="badge bg-yellow pull-right">${t.total}</span></li>`; }) : html += `<li class="list-group-item text-muted">Sin datos.</li>`;
-                html += `</ul></div></div></div></div>`;
-
-                html += `
-                <div class="box box-solid shadow-sm" style="margin-top:10px;">
-                    <div class="box-header with-border"><h4 class="box-title">Historial Completo en el Período</h4></div>
-                    <div class="box-body table-responsive" style="max-height:250px; overflow-y:auto;">
-                        <table class="table table-condensed table-bordered table-striped" style="margin-bottom:0;">
-                            <thead class="bg-gray"><tr><th>Fecha</th><th>Motivo</th><th>Doctor</th><th>Estado</th></tr></thead>
-                            <tbody>`;
-                (p.historial_reciente.length > 0) ? p.historial_reciente.forEach(c => {
-                    let fechaObj = new Date(c.fecha + 'T00:00:00'); 
-                    let fechaLocal = fechaObj.toLocaleDateString('es-ES');
-                    
-                    let estadoLabel = 'label-default';
-                    if(c.estado === 'Completada') estadoLabel = 'label-success';
-                    if(c.estado === 'Cancelada') estadoLabel = 'label-danger';
-                    if(c.estado === 'Pendiente') estadoLabel = 'label-warning';
-
-                    html += `<tr><td>${fechaLocal}</td><td>${c.motivo}</td><td>${c.doctor}</td><td><span class="label ${estadoLabel}">${c.estado}</span></td></tr>`;
-                }) : html += `<tr><td colspan="4" class="text-center text-muted">Sin historial en este período.</td></tr>`;
-                html += `</tbody></table></div></div>`;
-
-                $('#perfil-nombre-paciente').text(p.info_basica.nyaP);
-                modalBody.html(html);
-
-            } else { 
-                modalBody.html('<div class="alert alert-danger" style="margin:20px;">' + (r.error || 'Error al cargar el perfil') + '</div>'); 
-            }
-        }).fail(() => modalBody.html('<div class="alert alert-danger" style="margin:20px;">Error de comunicación con el servidor.</div>'));
-    });
-});
-</script>
-<?php 
-global $scriptDinamico;
-if (!isset($scriptDinamico)) { $scriptDinamico = ''; }
-$scriptDinamico .= ob_get_clean(); 
-?>
+<script src="Vistas/js/reportes.js"></script>

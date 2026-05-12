@@ -1,26 +1,25 @@
 <?php
 
-ob_start(); // Inicia el buffer de salida para evitar que advertencias rompan el JSON
+ob_start(); 
 error_reporting(E_ALL);
-ini_set('display_errors', 0); // Ocultamos errores en crudo, los formatearemos en el catch
+ini_set('display_errors', 0); 
 
-// Rutas de carga de dependencias
+/* Carga de dependencias y constantes */
 $autoloadPath = __DIR__ . '/../vendor/autoload.php';
 if (file_exists($autoloadPath)) require_once $autoloadPath;
 
 $loaderPath = __DIR__ . '/../loader.php';
 if (file_exists($loaderPath)) require_once $loaderPath;
 
-// Seguro extra: Forzamos la carga del Helper si el loader no lo incluyó
 $helperPath = __DIR__ . '/../Helpers/DocumentosHelper.php';
 if (file_exists($helperPath)) require_once $helperPath;
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-// =============================================================================
-// HELPER: lectura tipada de inputs (GET + POST)
-// =============================================================================
+/**
+ * HELPER: Lectura tipada de inputs.
+ */
 function input(string $key, string $tipo = 'string', mixed $default = null): mixed {
     $raw = $_REQUEST[$key] ?? $default;
     return match($tipo) {
@@ -31,34 +30,35 @@ function input(string $key, string $tipo = 'string', mixed $default = null): mix
     };
 }
 
-// =============================================================================
-// MIDDLEWARE GLOBAL BÁSICO DE AUTENTICACIÓN
-// =============================================================================
-if (!isset($_SESSION['Ingresar']) || $_SESSION['Ingresar'] !== true) {
-    if (ob_get_length()) ob_clean();
-    echo json_encode(['success' => false, 'error' => 'Acceso no autorizado.']);
-    exit;
+/**
+ * MIDDLEWARE: Verifica la sesion del usuario.
+ */
+function verificarAutenticacion(): void {
+    if (!isset($_SESSION['Ingresar']) || $_SESSION['Ingresar'] !== true) {
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success' => false, 'error' => 'Acceso no autorizado.']);
+        exit;
+    }
 }
 
-// =============================================================================
-// ENRUTADOR (DISPATCH)
-// =============================================================================
+// Ejecutamos la validacion de seguridad
+verificarAutenticacion();
+
 try {
     $accion = input('action');
     
-    // Blindaje de clases: Verificamos si el controlador existe antes de instanciarlo
     if (!class_exists('CitasC')) {
-        throw new Exception("El controlador CitasC no está cargado. Revisa tus requires.");
+        throw new Exception("El controlador CitasC no esta cargado.");
     }
     
     $controladorCitas = new CitasC();
 
-    // Datos de sesión compartidos
+    /* Datos de sesion compartidos */
     $rol_sesion            = (string)($_SESSION['rol'] ?? '');
     $id_usuario_sesion     = (int)($_SESSION['id'] ?? 0);
     $id_consultorio_sesion = (int)($_SESSION['id_consultorio'] ?? 0);
 
-    $r = []; // Aquí guardaremos la respuesta de cada case
+    $r = []; 
 
     switch ($accion) {
 
@@ -73,7 +73,8 @@ try {
                 'id_consultorio' => $id_con_final,
             ];
             $eventos = $controladorCitas->ListarCitasCalendarioC($filtros, $rol_sesion, $id_usuario_sesion);
-            // Fullcalendar requiere que se devuelva el array de eventos directamente, sin envoltorio 'success'
+            
+            // Fullcalendar requiere el array plano de eventos
             if (ob_get_length()) ob_clean();
             echo json_encode(is_array($eventos) ? $eventos : []);
             exit;
@@ -87,7 +88,8 @@ try {
             break;
 
         case 'finalizarCita':
-            $r = $controladorCitas->FinalizarCitaC();
+            // Se inyecta el $_POST completo al controlador para desacoplar el origen de los datos
+            $r = $controladorCitas->FinalizarCitaC($_POST);
             break;
 
         case 'obtenerNombreCobertura':
@@ -100,45 +102,18 @@ try {
 
         case 'obtenerDoctoresPorConsultorio':
             $id_con = ($rol_sesion === 'Secretario') ? $id_consultorio_sesion : input('id_consultorio', 'int');
-            $metodo = method_exists('DoctoresM', 'ListarDoctoresPorConsultorioM') ? 'ListarDoctoresPorConsultorioM' : 'ListarDoctoresM';
-            $doctores = ($metodo === 'ListarDoctoresPorConsultorioM') ? DoctoresM::$metodo($id_con) : (new DoctoresM())->ListarDoctoresM();
-            $r = ['success' => true, 'data' => ['doctores' => is_array($doctores) ? $doctores : []]];
+            $r = $controladorCitas->ObtenerDoctoresPorConsultorioC($id_con);
             break;
 
         case 'obtenerTratamientosPorConsultorio':
             $id_con = ($rol_sesion === 'Secretario') ? $id_consultorio_sesion : input('id_consultorio', 'int');
-            $tratamientos = TratamientosM::ObtenerTratamientosPorConsultorioM($id_con);
-            $r = ['success' => true, 'data' => ['tratamientos' => is_array($tratamientos) ? $tratamientos : []]];
+            $r = $controladorCitas->ObtenerTratamientosPorConsultorioC($id_con);
             break;
 
-       
-
-    break;
         case 'obtenerHorarioConsultorio':
-
-    $idConsultorio = $_REQUEST['id_consultorio'] ?? null;
-
-    $stmt = ConexionBD::getInstancia()->prepare("
-        SELECT 
-            dia_semana,
-            hora_apertura,
-            hora_cierre
-        FROM horarios_consultorios
-        WHERE id_consultorio = :id_consultorio
-        ORDER BY dia_semana
-    ");
-
-    $stmt->bindParam(':id_consultorio', $idConsultorio, PDO::PARAM_INT);
-    $stmt->execute();
-
-    $horarios = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $r = [
-        'success' => true,
-        'data' => $horarios
-    ];
-
-    break;
+            // Corregido: La logica de SQL se movio al Modelo y se llama mediante el Controlador
+            $r = $controladorCitas->ObtenerHorarioConsultorioC(input('id_consultorio', 'int'));
+            break;
 
         case 'obtenerAfiliacionesPaciente':
             $r = $controladorCitas->ObtenerAfiliacionesPacienteAjaxC(input('id_paciente', 'int'));
@@ -154,30 +129,22 @@ try {
             break;
 
         default:
-            $r = ['success' => false, 'error' => "Acción '{$accion}' no reconocida."];
+            $r = ['success' => false, 'error' => "Accion '{$accion}' no reconocida."];
             break;
     }
 
-    // 1. Limpiamos cualquier texto basura que se haya colado (warnings, espacios en blanco, etc)
     if (ob_get_length()) ob_clean();
-    
-    // 2. Enviamos la respuesta limpia
     echo json_encode($r);
     exit;
 
 } catch (Throwable $e) {
-    // CAPTURADOR MAESTRO DE ERRORES
-    // 1. Lo registramos en el servidor
-    error_log("AJAX ERROR FATAL [{$accion}]: " . $e->getMessage() . " en " . $e->getFile() . " línea " . $e->getLine());
+    error_log("AJAX ERROR FATAL [{$accion}]: " . $e->getMessage() . " en " . $e->getFile() . " linea " . $e->getLine());
     
-    // 2. Limpiamos el buffer
     if (ob_get_length()) ob_clean();
     
-    // 3. Enviamos un JSON controlado. Al no usar http_response_code(500), 
-    //    el JavaScript lo procesará como "success" de AJAX y leerá este mensaje:
     echo json_encode([
         'success' => false, 
-        'error'   => "⚠️ ERROR PHP: " . $e->getMessage() . " | Archivo: " . basename($e->getFile()) . " | Línea: " . $e->getLine()
+        'error'   => "ERROR SISTEMA: " . $e->getMessage() . " | Archivo: " . basename($e->getFile()) . " | Linea: " . $e->getLine()
     ]);
     exit;
 }

@@ -1,7 +1,64 @@
 <?php
 
 class CitasC {
+    
 
+// =========================================================================
+    // VIEW MODEL: PREPARACIÓN DE VISTA CALENDARIO
+    // =========================================================================
+
+    public function PrepararVistaCalendarioC(): array {
+        if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Administrador", "Secretario", "Doctor"])) {
+            header("Location: " . BASE_URL . "inicio");
+            exit();
+        }
+
+        $s = $this->sesion();
+
+        $datosVista = [
+            'rol_sesion'                  => $s['rol'],
+            'id_consultorio_sesion'       => $s['id_consultorio'],
+            'id_usuario_sesion'           => $s['id'],
+            'lista_completa_consultorios' => [],
+            'pacientes_agenda'            => [],
+            'tratamientos_disponibles'    => [],
+            'presentaciones_agrupadas'    => [],
+            'plantillas_certificados'     => [],
+            'plantillas_recetas'          => []
+        ];
+
+        if ($s['rol'] === 'Administrador') {
+            $datosVista['lista_completa_consultorios'] = (new ConsultoriosC())->ObtenerListaConsultoriosC();
+        }
+
+        $datosVista['pacientes_agenda'] = (new PacientesC())->ListarPacientesC() ?: [];
+
+        if (class_exists('TratamientosC') && $s['rol'] === 'Doctor' && $s['id']) {
+            $datosVista['tratamientos_disponibles'] = (new TratamientosC())->ListarTratamientosPorDoctorC($s['id']);
+        }
+
+        if (class_exists('MedicamentosC')) {
+            $datosVista['presentaciones_agrupadas'] = (new MedicamentosC())->ObtenerPresentacionesAgrupadasC();
+        }
+
+        if (class_exists('PlantillasC')) {
+            $plantillasC = new PlantillasC();
+            $datosVista['plantillas_certificados'] = $plantillasC->MostrarPlantillasC('certificado');
+            $datosVista['plantillas_recetas']      = $plantillasC->MostrarPlantillasC('receta');
+        }
+
+        array_unshift($datosVista['plantillas_recetas'], [
+            'id'     => 'def_receta',
+            'titulo' => '★ Receta Base (Sistema)'
+        ]);
+
+        array_unshift($datosVista['plantillas_certificados'], [
+            'id'     => 'def_certificado',
+            'titulo' => '★ Certificado Base (Sistema)'
+        ]);
+
+        return $datosVista;
+    }
     // =========================================================================
     // HELPERS PRIVADOS
     // =========================================================================
@@ -58,36 +115,35 @@ class CitasC {
     /**
      * Crea la cita con fin = NULL.
      * hora_fin se ignora — el fin real lo escribe FinalizarCitaC().
+     * Lanza Exception si falla la base de datos.
      */
     private function ejecutarCreacionCita(
         int $id_doctor, int $id_consultorio, int $id_paciente, int $id_tratamiento,
         string $fecha, string $hora_inicio,
         mixed $id_tipo_pago, mixed $id_cobertura_aplicada
-    ): bool|string {
+    ): void {
         $datosCita = [
-            'id_doctor'            => $id_doctor,
-            'id_consultorio'       => $id_consultorio,
-            'id_paciente'          => $id_paciente,
-            'motivo'               => (new TratamientosM())->ObtenerNombreTratamientoM($id_tratamiento),
-            'inicio'               => $fecha . ' ' . $hora_inicio . ':00',
-            'estado'               => 'Pendiente',
-            'observaciones'        => '',
-            'id_tipo_pago'         => $this->normalizarNull($id_tipo_pago),
-            'id_cobertura_aplicada'=> $this->normalizarNull($id_cobertura_aplicada),
+            'id_doctor'             => $id_doctor,
+            'id_consultorio'        => $id_consultorio,
+            'id_paciente'           => $id_paciente,
+            'motivo'                => (new TratamientosM())->ObtenerNombreTratamientoM($id_tratamiento),
+            'inicio'                => $fecha . ' ' . $hora_inicio . ':00',
+            'estado'                => 'Pendiente',
+            'observaciones'         => '',
+            'id_tipo_pago'          => $this->normalizarNull($id_tipo_pago),
+            'id_cobertura_aplicada' => $this->normalizarNull($id_cobertura_aplicada),
         ];
 
-        $resultado = (new CitasM())->CrearCitaM('citas', $datosCita);
+        // Se elimina el parámetro de tabla, delegando la responsabilidad al modelo
+        (new CitasM())->CrearCitaM($datosCita);
 
-        if ($resultado === true) {
-            $id_nueva = (int)ConexionBD::getInstancia()->lastInsertId();
-            $this->registrarLogCreacionCita($id_nueva, $datosCita);
+        $id_nueva = (int)ConexionBD::getInstancia()->lastInsertId();
+        $this->registrarLogCreacionCita($id_nueva, $datosCita);
 
-            // Asociar tratamiento a la cita recién creada
-            if ($id_tratamiento > 0) {
-                (new CitasM())->AsociarTratamientosACita($id_nueva, [$id_tratamiento]);
-            }
+        // Asociar tratamiento a la cita recién creada
+        if ($id_tratamiento > 0) {
+            (new CitasM())->AsociarTratamientosACita($id_nueva, [$id_tratamiento]);
         }
-        return $resultado;
     }
 
     private function registrarLogCreacionCita(int $id_nueva_cita, array $datosCita): void {
@@ -102,8 +158,8 @@ class CitasC {
     // MÉTODOS PÚBLICOS DE CREACIÓN
     // =========================================================================
 
-    public function CrearCitaC(): bool|string {
-        if (!isset($_POST['crear_cita_doctor'])) return false;
+    public function CrearCitaC(array $datosPost): bool|string {
+        if (!isset($datosPost['crear_cita_doctor'])) return false;
 
         $s = $this->sesion();
         if ($s['rol'] !== 'Doctor' || $s['id'] <= 0) {
@@ -111,81 +167,88 @@ class CitasC {
         }
 
         foreach (['id_consultorio','id_paciente','id_tratamiento','fecha','hora_inicio'] as $campo) {
-            if (empty($_POST[$campo])) return "Falta el campo: {$campo}";
+            if (empty($datosPost[$campo])) return "Falta el campo: {$campo}";
         }
 
-        return $this->ejecutarCreacionCita(
-            $s['id'],
-            (int)$_POST['id_consultorio'],
-            (int)$_POST['id_paciente'],
-            (int)$_POST['id_tratamiento'],
-            $_POST['fecha'],
-            $_POST['hora_inicio'],
-            $_POST['id_tipo_pago']          ?? null,
-            $_POST['id_cobertura_aplicada'] ?? null
-        );
+        try {
+            $this->ejecutarCreacionCita(
+                $s['id'],
+                (int)$datosPost['id_consultorio'],
+                (int)$datosPost['id_paciente'],
+                (int)$datosPost['id_tratamiento'],
+                $datosPost['fecha'],
+                $datosPost['hora_inicio'],
+                $datosPost['id_tipo_pago']          ?? null,
+                $datosPost['id_cobertura_aplicada'] ?? null
+            );
+            return true;
+        } catch (Exception $e) {
+            error_log("Error en CrearCitaC: " . $e->getMessage());
+            return "Error al agendar: " . $e->getMessage();
+        }
     }
 
-    public function CrearCitaAdminC(): void {
-        if (!isset($_POST['id_consultorio'])) return;
+    public function CrearCitaAdminC(array $datosPost): void {
+        if (!isset($datosPost['id_consultorio'])) return;
 
         $s = $this->sesion();
         if ($s['rol'] !== 'Administrador') return;
 
-        if (empty($_POST['id_consultorio'])) {
+        if (empty($datosPost['id_consultorio'])) {
             AlertasHelper::redirigir('calendario-admin', 'Debe seleccionar un consultorio.', 'danger', 'mensaje_calendario');
             return;
         }
 
-        $resultado = $this->ejecutarCreacionCita(
-            (int)$_POST['id_doctor'],
-            (int)$_POST['id_consultorio'],
-            (int)$_POST['id_paciente'],
-            (int)$_POST['id_tratamiento'],
-            $_POST['fecha'],
-            $_POST['hora_inicio'],
-            $_POST['id_tipo_pago']          ?? null,
-            $_POST['id_cobertura_aplicada'] ?? null
-        );
-
-        if ($resultado === true) {
+        try {
+            $this->ejecutarCreacionCita(
+                (int)$datosPost['id_doctor'],
+                (int)$datosPost['id_consultorio'],
+                (int)$datosPost['id_paciente'],
+                (int)$datosPost['id_tratamiento'],
+                $datosPost['fecha'],
+                $datosPost['hora_inicio'],
+                $datosPost['id_tipo_pago']          ?? null,
+                $datosPost['id_cobertura_aplicada'] ?? null
+            );
             AlertasHelper::redirigir('calendario-admin', 'Cita creada con éxito.', 'success', 'mensaje_calendario');
-        } else {
-            AlertasHelper::redirigir('calendario-admin', 'Error: ' . $resultado, 'danger', 'mensaje_calendario');
+        } catch (Exception $e) {
+            error_log("Error en CrearCitaAdminC: " . $e->getMessage());
+            AlertasHelper::redirigir('calendario-admin', 'Error: ' . $e->getMessage(), 'danger', 'mensaje_calendario');
         }
     }
 
-    public function CrearCitaSecretarioC(): void {
-        if (!isset($_POST['crear_cita_secretario'])) return;
+    public function CrearCitaSecretarioC(array $datosPost): void {
+        if (!isset($datosPost['crear_cita_secretario'])) return;
 
         $s = $this->sesion();
-        $redirect = $_POST['redirect_url'] ?? 'calendario-citas';
+        $redirect = $datosPost['redirect_url'] ?? 'calendario-citas';
 
-        // El consultorio siempre viene de la sesión del secretario
-        $id_consultorio = ($s['rol'] === 'Secretario') ? $s['id_consultorio'] : (int)($_POST['id_consultorio'] ?? 0);
+        $id_consultorio = ($s['rol'] === 'Secretario') ? $s['id_consultorio'] : (int)($datosPost['id_consultorio'] ?? 0);
 
         if ($id_consultorio <= 0) {
             AlertasHelper::redirigir($redirect, 'Consultorio no detectado.', 'danger', 'mensaje_calendario');
             return;
         }
 
-        $resultado = $this->ejecutarCreacionCita(
-            (int)$_POST['id_doctor'],
-            $id_consultorio,
-            (int)$_POST['id_paciente'],
-            (int)$_POST['id_tratamiento'],
-            $_POST['fecha'],
-            $_POST['hora_inicio'],
-            $_POST['id_tipo_pago']          ?? null,
-            $_POST['id_cobertura_aplicada'] ?? null
-        );
-
-        if ($resultado === true) {
+        try {
+            $this->ejecutarCreacionCita(
+                (int)$datosPost['id_doctor'],
+                $id_consultorio,
+                (int)$datosPost['id_paciente'],
+                (int)$datosPost['id_tratamiento'],
+                $datosPost['fecha'],
+                $datosPost['hora_inicio'],
+                $datosPost['id_tipo_pago']          ?? null,
+                $datosPost['id_cobertura_aplicada'] ?? null
+            );
             AlertasHelper::redirigir($redirect, 'Cita creada con éxito.', 'success', 'mensaje_calendario');
-        } else {
-            AlertasHelper::redirigir($redirect, 'Error: ' . $resultado, 'danger', 'mensaje_calendario');
+        } catch (Exception $e) {
+            error_log("Error en CrearCitaSecretarioC: " . $e->getMessage());
+            AlertasHelper::redirigir($redirect, 'Error: ' . $e->getMessage(), 'danger', 'mensaje_calendario');
         }
     }
+
+    
 
     // =========================================================================
     // LECTURA
@@ -462,11 +525,11 @@ class CitasC {
     // ACTUALIZAR / REPROGRAMAR CITA
     // =========================================================================
 
-    public function ActualizarCitaC(): void {
-        if (!isset($_POST['editar_cita_secretario'])) return;
+ public function ActualizarCitaC(array $datosPost): void {
+        if (!isset($datosPost['editar_cita_secretario'])) return;
 
         $citasM     = new CitasM();
-        $id_cita    = (int)($_POST['id_cita_editar'] ?? 0);
+        $id_cita    = (int)($datosPost['id_cita_editar'] ?? 0);
         $redirect   = 'calendario-citas';
 
         $cita_anterior = $citasM->ObtenerCitaM($id_cita);
@@ -475,30 +538,29 @@ class CitasC {
             return;
         }
 
-        try { $this->verificarPropiedadCita($cita_anterior); }
-        catch (Exception $e) {
-            AlertasHelper::redirigir($redirect, $e->getMessage(), 'danger', 'mensaje_calendario');
-            return;
-        }
+        try { 
+            $this->verificarPropiedadCita($cita_anterior); 
 
-        $datosNuevos = [
-            'id'                  => $id_cita,
-            'id_doctor'           => (int)$_POST['id_doctor_editar'],
-            'id_paciente'         => (int)$_POST['id_paciente_editar'],
-            'id_consultorio'      => $cita_anterior['id_consultorio'], // inmutable
-            'motivo'              => (new TratamientosM())->ObtenerNombreTratamientoM($_POST['id_tratamiento_editar']),
-            'inicio'              => $_POST['fecha_editar'] . ' ' . $_POST['hora_inicio_editar'] . ':00',
-            'id_tipo_pago'        => $this->normalizarNull($_POST['id_tipo_pago_editar']          ?? null),
-            'id_cobertura_aplicada' => $this->normalizarNull($_POST['id_cobertura_aplicada_editar'] ?? null),
-        ];
+            $datosNuevos = [
+                'id'                    => $id_cita,
+                'id_doctor'             => (int)$datosPost['id_doctor_editar'],
+                'id_paciente'           => (int)$datosPost['id_paciente_editar'],
+                'id_consultorio'        => $cita_anterior['id_consultorio'], // inmutable
+                'motivo'                => (new TratamientosM())->ObtenerNombreTratamientoM($datosPost['id_tratamiento_editar']),
+                'inicio'                => $datosPost['fecha_editar'] . ' ' . $datosPost['hora_inicio_editar'] . ':00',
+                'id_tipo_pago'          => $this->normalizarNull($datosPost['id_tipo_pago_editar']          ?? null),
+                'id_cobertura_aplicada' => $this->normalizarNull($datosPost['id_cobertura_aplicada_editar'] ?? null),
+            ];
 
-        $resultado = $citasM->ActualizarCitaM($datosNuevos);
-
-        if ($resultado === true) {
+            // Delegamos la actualización; si falla lanzará excepción
+            $citasM->ActualizarCitaM($datosNuevos);
+            
             $this->generarLogsDeActualizacion($id_cita, $cita_anterior, $datosNuevos);
             AlertasHelper::redirigir($redirect, 'Cita reprogramada con éxito.', 'success', 'mensaje_calendario');
-        } else {
-            AlertasHelper::redirigir($redirect, 'Error: ' . $resultado, 'danger', 'mensaje_calendario');
+
+        } catch (Exception $e) {
+            error_log("Error en ActualizarCitaC: " . $e->getMessage());
+            AlertasHelper::redirigir($redirect, 'Error: ' . $e->getMessage(), 'danger', 'mensaje_calendario');
         }
     }
 
@@ -506,17 +568,17 @@ class CitasC {
     // FINALIZAR CITA (Formulario Médico)
     // =========================================================================
 
-   public function FinalizarCitaC(): array {
+   public function FinalizarCitaC(array $datosPost): array {
         $s = $this->sesion();
         if ($s['rol'] !== 'Doctor') {
             return ['success' => false, 'error' => 'Permiso denegado: Solo el personal médico puede finalizar citas y emitir recetas.'];
         }
 
-        if (empty($_POST['id_cita_finalizar'])) {
+        if (empty($datosPost['id_cita_finalizar'])) {
             return ['success' => false, 'error' => 'No se recibió el ID de la cita.'];
         }
 
-        $id_cita = (int)$_POST['id_cita_finalizar'];
+        $id_cita = (int)$datosPost['id_cita_finalizar'];
         $citasM  = new CitasM();
 
         try {
@@ -525,49 +587,34 @@ class CitasC {
 
             $this->verificarPropiedadCita($cita_anterior);
 
-            // Blindaje: Si los modelos fallan por las tablas borradas, devolvemos un array vacío en vez de false
             $paciente    = (new PacientesM())->ObtenerPacienteM($cita_anterior['id_paciente']) ?: [];
             $doctor      = (new DoctoresM())->ObtenerDoctorM($cita_anterior['id_doctor']) ?: [];
             $infoClinica = (new ClinicaM())->ObtenerDatosGlobalesM() ?: [];
             $infoSede    = (new ConsultoriosM())->ObtenerDatosConsultorioM($cita_anterior['id_consultorio']) ?: [];
 
-            $motivo_final     = htmlspecialchars($_POST['motivo'] ?? $cita_anterior['motivo']);
-            $observaciones    = htmlspecialchars($_POST['observaciones'] ?? '');
-            $peso             = !empty($_POST['peso']) ? $_POST['peso'] : null;
-            $presion_arterial = !empty($_POST['presion_arterial']) ? htmlspecialchars($_POST['presion_arterial']) : null;
-            $indicaciones     = $_POST['indicaciones_receta'] ?? null;
+            $motivo_final     = htmlspecialchars($datosPost['motivo'] ?? $cita_anterior['motivo']);
+            $observaciones    = htmlspecialchars($datosPost['observaciones'] ?? '');
+            $peso             = !empty($datosPost['peso']) ? $datosPost['peso'] : null;
+            $presion_arterial = !empty($datosPost['presion_arterial']) ? htmlspecialchars($datosPost['presion_arterial']) : null;
+            $indicaciones     = $datosPost['indicaciones_receta'] ?? null;
             
-            $receta_items     = json_decode($_POST['receta_json'] ?? '[]', true);
-            $tratamientos_ids = $_POST['tratamientos'] ?? [];
+            $receta_items     = json_decode($datosPost['receta_json'] ?? '[]', true);
+            $tratamientos_ids = $datosPost['tratamientos'] ?? [];
 
-            // --- CORRECCIÓN CRÍTICA: Convertir el array de medicamentos a HTML puro para el Helper ---
-            $receta_html = "<ul style='padding-left: 20px; margin: 0;'>";
-            foreach ($receta_items as $item) {
-                $nombre = htmlspecialchars($item['nombre_completo'] ?? '');
-                $dosis = htmlspecialchars($item['dosis'] ?? '');
-                $frecuencia = htmlspecialchars($item['frecuencia'] ?? '');
-                $instr = htmlspecialchars($item['instrucciones'] ?? '');
-                
-                $receta_html .= "<li style='margin-bottom: 5px;'><strong>{$nombre}</strong>";
-                if ($dosis) $receta_html .= " - {$dosis}";
-                if ($frecuencia) $receta_html .= " (Cada {$frecuencia})";
-                if ($instr) $receta_html .= "<br>Indicación: {$instr}";
-                $receta_html .= "</li>";
-            }
-            $receta_html .= "</ul>";
-            if (empty($receta_items)) $receta_html = "<em>Sin medicamentos prescritos.</em>";
+            // ARQUITECTURA: Ya no creamos HTML aquí. Se lo pedimos al Helper de Documentos.
+            $receta_html = DocumentosHelper::GenerarHtmlReceta($receta_items);
 
             // Evaluamos las coberturas
-            $id_tipo_pago_final        = $this->normalizarNull($_POST['id_tipo_pago_finalizar'] ?? null)
+            $id_tipo_pago_final        = $this->normalizarNull($datosPost['id_tipo_pago_finalizar'] ?? null)
                                          ?? $this->normalizarNull($cita_anterior['id_tipo_pago'] ?? null);
-            $id_cobertura_final        = $this->normalizarNull($_POST['id_cobertura_aplicada_finalizar'] ?? null)
+            $id_cobertura_final        = $this->normalizarNull($datosPost['id_cobertura_aplicada_finalizar'] ?? null)
                                          ?? $this->normalizarNull($cita_anterior['id_cobertura_aplicada'] ?? null);
 
-            // Generamos los documentos pasando el HTML generado en lugar del Array
+            // Generamos los documentos
             $docs = DocumentosHelper::ProcesarTextosPDF(
                 $doctor, $paciente, $infoClinica, $infoSede,
-                $_POST['certificado_texto_final'] ?? '',
-                $_POST['receta_texto_final']      ?? '',
+                $datosPost['certificado_texto_final'] ?? '',
+                $datosPost['receta_texto_final']      ?? '',
                 $observaciones, $indicaciones, $receta_html
             );
 
@@ -582,7 +629,7 @@ class CitasC {
                 'certificado_uuid'        => $docs['certificado_uuid'],
                 'receta_texto_final'      => $docs['receta_texto'],
                 'receta_uuid'             => $docs['receta_uuid'],
-                'receta_json'             => $_POST['receta_json'] ?? '[]',
+                'receta_json'             => $datosPost['receta_json'] ?? '[]',
                 'id_tipo_pago'            => $id_tipo_pago_final,
                 'id_cobertura_aplicada'   => $id_cobertura_final,
             ];
@@ -622,6 +669,46 @@ class CitasC {
     // =========================================================================
     // AJAX: DETALLES DE CITA
     // =========================================================================
+    public function ObtenerDoctoresPorConsultorioC(int $id_consultorio): array {
+        try {
+            if ($id_consultorio <= 0) {
+                return ['success' => true, 'data' => ['doctores' => []]];
+            }
+            
+            // Respetamos tu lógica original para traer doctores
+            $metodo = method_exists('DoctoresM', 'ListarDoctoresPorConsultorioM') ? 'ListarDoctoresPorConsultorioM' : 'ListarDoctoresM';
+            $doctores = ($metodo === 'ListarDoctoresPorConsultorioM') 
+                        ? DoctoresM::$metodo($id_consultorio) 
+                        : (new DoctoresM())->ListarDoctoresM();
+                        
+            return [
+                'success' => true, 
+                'data'    => ['doctores' => is_array($doctores) ? $doctores : []]
+            ];
+        } catch (Exception $e) {
+            error_log("Error en ObtenerDoctoresPorConsultorioC: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Error al cargar doctores.'];
+        }
+    }
+
+    public function ObtenerTratamientosPorConsultorioC(int $id_consultorio): array {
+        try {
+            if ($id_consultorio <= 0) {
+                return ['success' => true, 'data' => ['tratamientos' => []]];
+            }
+            
+            // Llamada al modelo de tratamientos
+            $tratamientos = TratamientosM::ObtenerTratamientosPorConsultorioM($id_consultorio);
+            
+            return [
+                'success' => true, 
+                'data'    => ['tratamientos' => is_array($tratamientos) ? $tratamientos : []]
+            ];
+        } catch (Exception $e) {
+            error_log("Error en ObtenerTratamientosPorConsultorioC: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Error al cargar tratamientos.'];
+        }
+    }
 
     public function ObtenerDetallesCitaAjaxC(mixed $id_cita, string $rol_sesion, int $id_consultorio_sesion): array {
         try {

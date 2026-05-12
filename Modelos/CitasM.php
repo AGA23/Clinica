@@ -1,8 +1,10 @@
 <?php
 
-
 class CitasM {
     private $pdo;
+    
+    // ARQUITECTURA: El modelo conoce su propia tabla principal
+    const TABLA = 'citas';
 
     public function __construct() {
         $this->pdo = ConexionBD::getInstancia();
@@ -32,7 +34,7 @@ class CitasM {
                    d.nombre  AS doctor_nombre,
                    d.apellido AS doctor_apellido,
                    co.nombre AS nombre_consultorio
-             FROM citas c
+             FROM " . self::TABLA . " c
              LEFT JOIN pacientes     p  ON p.id  = c.id_paciente
              LEFT JOIN doctores      d  ON d.id  = c.id_doctor
              LEFT JOIN consultorios  co ON co.id = c.id_consultorio
@@ -61,7 +63,7 @@ class CitasM {
                             FROM cita_tratamiento ct
                             JOIN tratamientos t ON ct.id_tratamiento = t.id
                             WHERE ct.id_cita = c.id) AS tratamientos
-                    FROM citas c
+                    FROM " . self::TABLA . " c
                     LEFT JOIN doctores     d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
                     WHERE c.id_paciente = :id_paciente
@@ -77,14 +79,13 @@ class CitasM {
         }
     }
     
-// obtiene citas para pacientes
     public static function ObtenerProximasCitasPaciente(int $id_paciente): array {
         try {
             $sql = "SELECT c.id, c.inicio, c.motivo, c.estado,
                            CONCAT(d.nombre, ' ', d.apellido) AS nombre_doctor,
                            co.nombre AS nombre_consultorio,
                            co.direccion AS direccion_consultorio
-                    FROM citas c
+                    FROM " . self::TABLA . " c
                     LEFT JOIN doctores d ON d.id = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
                     WHERE c.id_paciente = :id 
@@ -103,10 +104,7 @@ class CitasM {
             return [];
         }
     }
-    /**
-     * Obtiene citas para el calendario del Admin/Secretario.
-     * Acepta filtros: start, end, id_consultorio, id_doctor.
-     */
+
     public static function ObtenerCitasParaAdminM(array $filtros): array {
         try {
             $sql = "SELECT c.id, c.inicio, c.fin,
@@ -117,7 +115,7 @@ class CitasM {
                            d.nombre  AS doctor_nombre,
                            d.apellido AS doctor_apellido,
                            co.nombre AS nombre_consultorio
-                    FROM citas c
+                    FROM " . self::TABLA . " c
                     LEFT JOIN pacientes     p  ON p.id  = c.id_paciente
                     LEFT JOIN doctores      d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios  co ON co.id = c.id_consultorio
@@ -147,10 +145,6 @@ class CitasM {
         }
     }
 
-    /**
-     * Obtiene cita completa por ID.
-     * fin_formateado solo se genera si fin no es NULL.
-     */
     public function ObtenerCitaM(int $id_cita): array|false {
         try {
             $sql = "SELECT c.*,
@@ -158,7 +152,7 @@ class CitasM {
                            CONCAT(d.nombre, ' ', d.apellido)          AS nombre_doctor,
                            co.nombre                                   AS nombre_consultorio,
                            CONCAT(p.nombre, ' ', p.apellido)          AS nombre_completo_paciente
-                    FROM citas c
+                    FROM " . self::TABLA . " c
                     LEFT JOIN doctores     d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
                     LEFT JOIN pacientes    p  ON p.id  = c.id_paciente
@@ -176,7 +170,6 @@ class CitasM {
             if (!$cita) return false;
 
             $cita['inicio_formateado'] = date('d/m/Y H:i', strtotime($cita['inicio']));
-            // fin puede ser NULL hasta que se Finalice la cita
             $cita['fin_formateado'] = $cita['fin']
                 ? date('d/m/Y H:i', strtotime($cita['fin']))
                 : null;
@@ -192,9 +185,6 @@ class CitasM {
     // VALIDACIONES
     // =========================================================================
 
-    /**
-     * Valida que el horario inicio-fin cae dentro del turno semanal del doctor.
-     */
     public function ValidarTurnoDoctorM(int $id_doctor, string $inicio, string $fin): bool {
         $dia_semana      = date('N', strtotime($inicio));
         $hora_inicio_cita = date('H:i:s', strtotime($inicio));
@@ -214,18 +204,11 @@ class CitasM {
         return (int)$stmt->fetchColumn() > 0;
     }
 
-    /**
-     * Verifica que no haya solapamiento para el doctor o el consultorio.
-     * Tolera registros existentes con fin = NULL (los considera "en curso" sin fin definido).
-     *
-     * @param int    $id_cita_a_excluir  0 = nueva cita; >0 = edición (excluye la propia).
-     */
    public function VerificarDisponibilidadM(int $id_doctor, int $id_consultorio, string $inicio, string $fin_nuevo, int $id_cita_a_excluir = 0): bool {
         try {
             if ($id_doctor <= 0 && $id_consultorio <= 0) return true;
 
-            // 1. SOLAPAMIENTO DE CITAS (Nombres únicos obligatorios para PDO)
-            $sqlCitas = "SELECT COUNT(*) AS cnt FROM citas
+            $sqlCitas = "SELECT COUNT(*) AS cnt FROM " . self::TABLA . "
                          WHERE estado NOT IN ('Cancelada', 'Completada', 'Finalizada', 'Ausente')
                            AND (
                                (id_doctor = :id_doc1 AND :id_doc2 > 0) 
@@ -255,7 +238,6 @@ class CitasM {
             $stmtC->execute($paramsC);
             if ((int)$stmtC->fetchColumn() > 0) return false;
 
-            // 2. SOLAPAMIENTO DE BLOQUEOS (Protegido)
             $sqlBloqueos = "SELECT COUNT(*) FROM bloqueos_doctor 
                             WHERE id_doctor = :id_doctor_b 
                               AND (inicio < :fin_b AND fin > :inicio_b)";
@@ -278,29 +260,19 @@ class CitasM {
     // ESCRITURA
     // =========================================================================
 
-    /**
-     * Crea una cita con fin = NULL.
-     * Usa transacción + SELECT … FOR UPDATE para evitar doble-reserva concurrente.
-     *
-     * $tablaBD se mantiene por compatibilidad pero siempre se usa "citas".
-     */
-   public function CrearCitaM(string $tablaBD, array $datosC): bool|string {
+    // ARQUITECTURA: Se elimina el parámetro $tablaBD. Y ahora lanza Excepciones en lugar de devolver strings.
+   public function CrearCitaM(array $datosC): bool {
         try {
             $inicio_dt = new DateTime($datosC['inicio']);
             if ($inicio_dt < new DateTime()) {
-                return "No se puede agendar una cita en una fecha u hora pasada.";
+                throw new Exception("No se puede agendar una cita en una fecha u hora pasada.");
             }
 
             $this->pdo->beginTransaction();
 
-            // ── BLOQUEO MAESTRO ANTI-CONCURRENCIA (MUTEX) ────────────────────
-            // Bloqueamos la fila del DOCTOR. Si 2 o más secretarias intentan agendar 
-            // para este doctor al mismo tiempo, MySQL las formará en fila india.
             $lockDoc = $this->pdo->prepare("SELECT id FROM doctores WHERE id = :id_doc FOR UPDATE");
             $lockDoc->execute([':id_doc' => (int)$datosC['id_doctor']]);
-            // ─────────────────────────────────────────────────────────────────
 
-            // Calculamos un fin estimado de 30 mins para validar disponibilidad en este instante
             $fin_check = $datosC['fin'] ?? date('Y-m-d H:i:s', strtotime($datosC['inicio']) + (30 * 60));
             
             if (!$this->VerificarDisponibilidadM(
@@ -310,7 +282,7 @@ class CitasM {
                 $fin_check
             )) {
                 $this->pdo->rollBack();
-                return "El horario seleccionado ya está ocupado (Solapamiento detectado).";
+                throw new Exception("El horario seleccionado ya está ocupado (Solapamiento detectado).");
             }
 
             if (!$this->ValidarTurnoDoctorM(
@@ -319,11 +291,10 @@ class CitasM {
                 $fin_check
             )) {
                 $this->pdo->rollBack();
-                return "La cita está fuera del horario de trabajo del doctor.";
+                throw new Exception("La cita está fuera del horario de trabajo del doctor.");
             }
 
-            // INSERT — fin = NULL (se completará al finalizar la cita médicamente)
-            $sql = "INSERT INTO citas
+            $sql = "INSERT INTO " . self::TABLA . "
                         (id_doctor, id_consultorio, id_paciente, motivo,
                          inicio, fin, estado, observaciones, creado_en,
                          id_tipo_pago, id_cobertura_aplicada)
@@ -351,25 +322,20 @@ class CitasM {
         } catch (PDOException $e) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
             error_log("Error en CrearCitaM: " . $e->getMessage());
-            return "Error interno al guardar la cita.";
+            throw new Exception("Error interno al guardar la cita.");
         }
     }
 
-    /**
-     * Actualiza una cita existente (reprogramación).
-     * fin se calcula a partir de la duración del tratamiento o del slot enviado.
-     */
-    public function ActualizarCitaM(array $datosC): bool|string {
+    // ARQUITECTURA: Ahora lanza Excepciones en lugar de devolver strings.
+    public function ActualizarCitaM(array $datosC): bool {
         try {
-            // Validar fecha no pasada
             if (isset($datosC['inicio'])) {
                 $inicio_dt = new DateTime($datosC['inicio']);
                 if ($inicio_dt < new DateTime()) {
-                    return "No se puede reprogramar a una fecha u hora pasada.";
+                    throw new Exception("No se puede reprogramar a una fecha u hora pasada.");
                 }
             }
 
-            // fin para validaciones — puede llegar null si no se envía
             $fin_check = $datosC['fin'] ?? date('Y-m-d H:i:s', strtotime($datosC['inicio']) + 1);
 
             if (!$this->VerificarDisponibilidadM(
@@ -379,17 +345,17 @@ class CitasM {
                 $fin_check,
                 (int)$datosC['id']
             )) {
-                return "Conflicto de horario: ya existe otra cita en ese lapso.";
+                throw new Exception("Conflicto de horario: ya existe otra cita en ese lapso.");
             }
             if (!$this->ValidarTurnoDoctorM(
                 (int)$datosC['id_doctor'],
                 $datosC['inicio'],
                 $fin_check
             )) {
-                return "El horario está fuera del turno del doctor.";
+                throw new Exception("El horario está fuera del turno del doctor.");
             }
 
-            $sql = "UPDATE citas SET
+            $sql = "UPDATE " . self::TABLA . " SET
                         id_doctor              = :id_doctor,
                         id_paciente            = :id_paciente,
                         motivo                 = :motivo,
@@ -413,13 +379,13 @@ class CitasM {
             return true;
         } catch (PDOException $e) {
             error_log("Error en ActualizarCitaM: " . $e->getMessage());
-            return "Error de base de datos al actualizar.";
+            throw new Exception("Error de base de datos al actualizar.");
         }
     }
 
     public function ActualizarEstadoCitaM(int $id_cita, string $estado): bool {
         try {
-            $stmt = $this->pdo->prepare("UPDATE citas SET estado = :estado WHERE id = :id");
+            $stmt = $this->pdo->prepare("UPDATE " . self::TABLA . " SET estado = :estado WHERE id = :id");
             $stmt->bindParam(':estado', $estado, PDO::PARAM_STR);
             $stmt->bindParam(':id',     $id_cita, PDO::PARAM_INT);
             return $stmt->execute();
@@ -429,12 +395,12 @@ class CitasM {
         }
     }
 
- public function CancelarCitaM(int $id_cita, string $motivo_cancelacion, int $id_usuario): bool {
+    public function CancelarCitaM(int $id_cita, string $motivo_cancelacion, int $id_usuario): bool {
         try {
             $this->pdo->beginTransaction();
 
             $stmt = $this->pdo->prepare(
-                "SELECT id, estado, motivo, observaciones FROM citas WHERE id = :id FOR UPDATE"
+                "SELECT id, estado, motivo, observaciones FROM " . self::TABLA . " WHERE id = :id FOR UPDATE"
             );
             $stmt->execute([':id' => $id_cita]);
             $cita = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -444,8 +410,6 @@ class CitasM {
                 throw new Exception('La cita no existe.');
             }
             
-            // CORRECCIÓN: Permitir cancelar citas Pendientes, En Espera o En Curso.
-            // Solo bloqueamos si la cita ya terminó su ciclo de vida.
             $estados_bloqueados = ['Completada', 'Finalizada', 'Cancelada', 'Ausente'];
             if (in_array($cita['estado'], $estados_bloqueados, true)) {
                 $this->pdo->rollBack();
@@ -456,7 +420,7 @@ class CitasM {
             $nuevas_observaciones = ($cita['observaciones'] ?? '') . "\nMotivo cancelación: " . $motivo_cancelacion;
 
             $upd = $this->pdo->prepare(
-                "UPDATE citas SET estado = 'Cancelada', motivo = :motivo, observaciones = :obs WHERE id = :id"
+                "UPDATE " . self::TABLA . " SET estado = 'Cancelada', motivo = :motivo, observaciones = :obs WHERE id = :id"
             );
             $upd->execute([
                 ':motivo' => $nuevo_motivo,
@@ -473,16 +437,11 @@ class CitasM {
         }
     }
 
-    /**
-     * Finaliza la cita: escribe fin = NOW(), hora_fin_real = NOW() y todos los datos clínicos.
-     * Esta es la ÚNICA función que establece el timestamp real de fin.
-     */
     public function FinalizarCitaM(array $datos, array $receta_items = [], array $tratamientos = []): bool {
         try {
             $this->pdo->beginTransaction();
 
-            // MAGIA DE CALENDARIO: Ajustamos el 'inicio' y el 'fin' a la realidad
-            $sql = "UPDATE citas SET
+            $sql = "UPDATE " . self::TABLA . " SET
                         estado                  = 'Completada',
                         fin                     = NOW(),
                         hora_fin_real           = NOW(),
@@ -507,7 +466,6 @@ class CitasM {
 
             $stmt = $this->pdo->prepare($sql);
             $ok = $stmt->execute([
-                // ... Todo lo demás (execute parameters) se mantiene exactamente igual que antes
                 ':id'                      => (int)$datos['id'],
                 ':motivo'                  => $datos['motivo'],
                 ':observaciones'           => $datos['observaciones'],
@@ -539,12 +497,7 @@ class CitasM {
     // SEMÁFORO
     // =========================================================================
 
-    /**
-     * Cambia estado del semáforo (En Espera / En Curso) y registra timestamps.
-     * Máquina de estados: solo permite transiciones válidas.
-     */
     public function ActualizarTiemposCitaM(int $id_cita, string $nuevo_estado, int $id_usuario, string $rol_usuario): array {
-        // Transiciones permitidas
         $transiciones = [
             'Pendiente' => ['En Espera'],
             'En Espera' => ['En Curso', 'Pendiente'],
@@ -554,7 +507,7 @@ class CitasM {
         try {
             $this->pdo->beginTransaction();
 
-            $prev = $this->pdo->prepare("SELECT estado FROM citas WHERE id = :id FOR UPDATE");
+            $prev = $this->pdo->prepare("SELECT estado FROM " . self::TABLA . " WHERE id = :id FOR UPDATE");
             $prev->execute([':id' => $id_cita]);
             $cita = $prev->fetch(PDO::FETCH_ASSOC);
 
@@ -580,7 +533,7 @@ class CitasM {
                 default     => '',
             };
 
-            $upd = $this->pdo->prepare("UPDATE citas SET estado = :estado {$col_tiempo} WHERE id = :id");
+            $upd = $this->pdo->prepare("UPDATE " . self::TABLA . " SET estado = :estado {$col_tiempo} WHERE id = :id");
             $upd->execute([':estado' => $nuevo_estado, ':id' => $id_cita]);
 
             $this->RegistrarCambiosCita($id_cita, 'Estado (Semáforo)', $estado_anterior, $nuevo_estado, 'Usuario', $id_usuario, $rol_usuario);
@@ -598,85 +551,62 @@ class CitasM {
     // CALENDARIO
     // =========================================================================
 
-    /**
-     * Devuelve citas para el calendario FullCalendar.
-     * fin puede ser NULL para citas que aún no finalizaron.
-     */
-  public function ListarCitasCalendarioM(array $filtros): array {
-    try {
-        $sql = "SELECT
-                    c.id,
-                    c.inicio,
-                    c.fin,
-                    c.estado,
-                    c.motivo,
-                    c.id_doctor,
-                    c.id_consultorio,
-                    c.id_paciente,
-                    p.numero_documento  AS dni,
-                    p.nombre            AS nombre_p,
-                    p.apellido          AS apellido_p,
-                    d.nombre            AS nombre_d,
-                    d.apellido          AS apellido_d,
-                    con.nombre          AS consultorio,
-                    COALESCE(os.nombre, 'Particular') AS cobertura,
-                    t.nombre            AS tratamiento,
-                    COALESCE(tr.duracion_minutos, 30) AS duracion_minutos
-                FROM citas AS c
-                INNER JOIN pacientes     AS p   ON p.id   = c.id_paciente
-                INNER JOIN doctores      AS d   ON d.id   = c.id_doctor
-                INNER JOIN consultorios  AS con ON con.id = c.id_consultorio
-                LEFT  JOIN obras_sociales     AS os ON os.id  = c.id_tipo_pago
-                LEFT  JOIN cita_tratamiento   AS ct ON ct.id_cita     = c.id
-                LEFT  JOIN tratamientos       AS tr ON tr.id          = ct.id_tratamiento
-                LEFT  JOIN tratamientos       AS t  ON t.id           = ct.id_tratamiento
-                WHERE c.inicio BETWEEN :start AND :end
-                  AND c.estado NOT IN ('Cancelada', 'Finalizada', 'Completada', 'Ausente')";
+    public function ListarCitasCalendarioM(array $filtros): array {
+        try {
+            $sql = "SELECT
+                        c.id, c.inicio, c.fin, c.estado, c.motivo, c.id_doctor,
+                        c.id_consultorio, c.id_paciente,
+                        p.numero_documento  AS dni, p.nombre AS nombre_p, p.apellido AS apellido_p,
+                        d.nombre AS nombre_d, d.apellido AS apellido_d,
+                        con.nombre AS consultorio,
+                        COALESCE(os.nombre, 'Particular') AS cobertura,
+                        t.nombre AS tratamiento,
+                        COALESCE(tr.duracion_minutos, 30) AS duracion_minutos
+                    FROM " . self::TABLA . " AS c
+                    INNER JOIN pacientes     AS p   ON p.id   = c.id_paciente
+                    INNER JOIN doctores      AS d   ON d.id   = c.id_doctor
+                    INNER JOIN consultorios  AS con ON con.id = c.id_consultorio
+                    LEFT  JOIN obras_sociales     AS os ON os.id  = c.id_tipo_pago
+                    LEFT  JOIN cita_tratamiento   AS ct ON ct.id_cita     = c.id
+                    LEFT  JOIN tratamientos       AS tr ON tr.id          = ct.id_tratamiento
+                    LEFT  JOIN tratamientos       AS t  ON t.id           = ct.id_tratamiento
+                    WHERE c.inicio BETWEEN :start AND :end
+                      AND c.estado NOT IN ('Cancelada', 'Finalizada', 'Completada', 'Ausente')";
 
-        $params = [
-            ':start' => $filtros['start'] . ' 00:00:00',
-            ':end'   => $filtros['end']   . ' 23:59:59',
-        ];
+            $params = [
+                ':start' => $filtros['start'] . ' 00:00:00',
+                ':end'   => $filtros['end']   . ' 23:59:59',
+            ];
 
-        /* Ajuste Dinamico para Administrador: 
-           Si id_consultorio es null o 0, se ignora el filtro y trae todas las sedes */
-        if (!empty($filtros['id_consultorio'])) {
-            $sql .= " AND c.id_consultorio = :id_con";
-            $params[':id_con'] = (int)$filtros['id_consultorio'];
+            if (!empty($filtros['id_consultorio'])) {
+                $sql .= " AND c.id_consultorio = :id_con";
+                $params[':id_con'] = (int)$filtros['id_consultorio'];
+            }
+
+            if (!empty($filtros['id_doctor'])) {
+                $sql .= " AND c.id_doctor = :id_doc";
+                $params[':id_doc'] = (int)$filtros['id_doctor'];
+            }
+
+            $sql .= " GROUP BY c.id ORDER BY c.inicio ASC";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        } catch (PDOException $e) {
+            error_log("Error en ListarCitasCalendarioM: " . $e->getMessage());
+            return [];
         }
-
-        if (!empty($filtros['id_doctor'])) {
-            $sql .= " AND c.id_doctor = :id_doc";
-            $params[':id_doc'] = (int)$filtros['id_doctor'];
-        }
-
-        /* Agrupamos para evitar duplicados si hay multiples tratamientos por cita */
-        $sql .= " GROUP BY c.id ORDER BY c.inicio ASC";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-        
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    } catch (PDOException $e) {
-        error_log("Error en ListarCitasCalendarioM: " . $e->getMessage());
-        return [];
     }
-}
 
-public function ObtenerBloqueosCalendarioM(array $filtros): array {
+    public function ObtenerBloqueosCalendarioM(array $filtros): array {
         try {
             $sql  = "SELECT 
-                        b.id, 
-                        b.id_doctor, 
-                        b.id_consultorio,
-                        b.inicio, 
-                        b.fin, 
-                        b.motivo,
-                        d.nombre AS doctor_nombre,
-                        d.apellido AS doctor_apellido,
-                        d.matricula_nacional, 
-                        d.matricula_provincial,
+                        b.id, b.id_doctor, b.id_consultorio, b.inicio, b.fin, b.motivo,
+                        d.nombre AS doctor_nombre, d.apellido AS doctor_apellido,
+                        d.matricula_nacional, d.matricula_provincial,
                         c.nombre AS consultorio_nombre
                      FROM bloqueos_doctor b
                      LEFT JOIN doctores d ON b.id_doctor = d.id
@@ -725,15 +655,10 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
     // HORARIOS DISPONIBLES
     // =========================================================================
 
-    /**
-     * Devuelve slots de inicio disponibles para un doctor en una fecha.
-     * Slots cada duracion_minutos del turno, excluyendo los ya ocupados y bloqueos.
-     */
     public function ObtenerHorariosDisponiblesM(int $id_doctor, string $fecha): array {
         try {
             $dia_semana = date('N', strtotime($fecha));
 
-            // Obtener turnos del doctor para ese día
             $stmt = $this->pdo->prepare(
                 "SELECT hora_inicio, hora_fin FROM horarios_doctores
                  WHERE id_doctor = :id AND dia_semana = :dia ORDER BY hora_inicio"
@@ -742,7 +667,6 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
             $turnos = $stmt->fetchAll(PDO::FETCH_ASSOC);
             if (empty($turnos)) return [];
 
-            // Duracion del slot: usa la del primer tratamiento del doctor, o 30 min
             $stmtDur = $this->pdo->prepare(
                 "SELECT COALESCE(MIN(tr.duracion_minutos), 30) AS dur
                  FROM doctor_tratamiento dt
@@ -752,16 +676,14 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
             $stmtDur->execute([':id' => $id_doctor]);
             $duracion = (int)($stmtDur->fetchColumn() ?: 30);
 
-            // --- CORRECCIÓN CLAVE: Ignorar citas Canceladas, Completadas, Ausentes y FINALIZADAS ---
             $stmtCitas = $this->pdo->prepare(
-                "SELECT TIME(inicio) AS h_inicio FROM citas
+                "SELECT TIME(inicio) AS h_inicio FROM " . self::TABLA . "
                  WHERE id_doctor = :id AND DATE(inicio) = :fecha
                    AND estado NOT IN ('Cancelada','Completada','Finalizada','Ausente')"
             );
             $stmtCitas->execute([':id' => $id_doctor, ':fecha' => $fecha]);
             $ocupados = array_column($stmtCitas->fetchAll(PDO::FETCH_ASSOC), 'h_inicio');
 
-            // Bloqueos ese día
             $stmtBlq = $this->pdo->prepare(
                 "SELECT inicio, fin FROM bloqueos_doctor
                  WHERE id_doctor = :id AND DATE(inicio) = :fecha"
@@ -779,13 +701,11 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
                     $hhmms = date('H:i:s', $cursor);
                     $cursor_fin = $cursor + ($duracion * 60);
 
-                    // Saltar si está ocupado
                     if (in_array($hhmms, $ocupados)) {
                         $cursor = $cursor_fin;
                         continue;
                     }
 
-                    // Saltar si cae en un bloqueo
                     $bloqueado = false;
                     foreach ($bloqueos as $blq) {
                         $b_ini = strtotime($blq['inicio']);
@@ -815,7 +735,7 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
         try {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare(
-                "SELECT id, estado FROM citas
+                "SELECT id, estado FROM " . self::TABLA . "
                  WHERE estado IN ('Pendiente','En Espera') AND inicio < NOW()
                  FOR UPDATE"
             );
@@ -825,7 +745,7 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
             if (empty($pendientes)) { $pdo->commit(); return 0; }
 
             $upd = $pdo->prepare(
-                "UPDATE citas SET estado = 'Ausente' WHERE id = :id AND estado IN ('Pendiente','En Espera')"
+                "UPDATE " . self::TABLA . " SET estado = 'Ausente' WHERE id = :id AND estado IN ('Pendiente','En Espera')"
             );
             $log = $pdo->prepare(
                 "INSERT INTO historial_cambios_citas
@@ -883,10 +803,11 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
     // PAGOS / COBERTURA
     // =========================================================================
 
-    public function ObtenerIdsPagoCitaM(string $tabla, int $id): array|false {
+    // ARQUITECTURA: Se elimina $tabla
+    public function ObtenerIdsPagoCitaM(int $id): array|false {
         try {
             $stmt = $this->pdo->prepare(
-                "SELECT id_tipo_pago, id_cobertura_aplicada FROM {$tabla} WHERE id = :id LIMIT 1"
+                "SELECT id_tipo_pago, id_cobertura_aplicada FROM " . self::TABLA . " WHERE id = :id LIMIT 1"
             );
             $stmt->execute([':id' => $id]);
             return $stmt->fetch(PDO::FETCH_ASSOC);
@@ -896,8 +817,7 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
         }
     }
 
-  public function ObtenerNombreCoberturaCitaM(?int $id_cobertura, ?int $id_tipo_pago): string {
-        // Como paciente_cobertura ya no existe, usamos directamente el id_tipo_pago
+    public function ObtenerNombreCoberturaCitaM(?int $id_cobertura, ?int $id_tipo_pago): string {
         if ($id_tipo_pago) {
             try {
                 $stmt = $this->pdo->prepare("SELECT nombre FROM obras_sociales WHERE id = :id LIMIT 1");
@@ -910,14 +830,15 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
     }
 
     // =========================================================================
-    // MÉTODOS ESTÁTICOS DE DOCUMENTOS (compatibilidad)
+    // MÉTODOS ESTÁTICOS DE DOCUMENTOS
     // =========================================================================
 
-    public static function mdlObtenerDocumentoPorUuid(string $tabla, string $tipo, string $uuid): array|false {
+    // ARQUITECTURA: Se elimina $tabla
+    public static function mdlObtenerDocumentoPorUuid(string $tipo, string $uuid): array|false {
         $colUuid  = ($tipo === 'certificado') ? 'certificado_uuid'        : 'receta_uuid';
         $colTexto = ($tipo === 'certificado') ? 'certificado_texto_final' : 'receta_texto_final';
         $stmt = ConexionBD::getInstancia()->prepare(
-            "SELECT {$colTexto} AS contenido FROM {$tabla} WHERE {$colUuid} = :uuid LIMIT 1"
+            "SELECT {$colTexto} AS contenido FROM " . self::TABLA . " WHERE {$colUuid} = :uuid LIMIT 1"
         );
         $stmt->execute([':uuid' => $uuid]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
@@ -925,22 +846,23 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
 
     public static function mdlVerificarDocumentoPorUuid(string $uuid): array|false {
         $stmt = ConexionBD::getInstancia()->prepare(
-            "(SELECT certificado_texto_final AS contenido, 'Certificado Médico' AS tipo_doc FROM citas WHERE certificado_uuid = :u1)
+            "(SELECT certificado_texto_final AS contenido, 'Certificado Médico' AS tipo_doc FROM " . self::TABLA . " WHERE certificado_uuid = :u1)
              UNION
-             (SELECT receta_texto_final AS contenido, 'Receta Médica' AS tipo_doc FROM citas WHERE receta_uuid = :u2)"
+             (SELECT receta_texto_final AS contenido, 'Receta Médica' AS tipo_doc FROM " . self::TABLA . " WHERE receta_uuid = :u2)"
         );
         $stmt->execute([':u1' => $uuid, ':u2' => $uuid]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    public static function ObtenerCitaPorIdM(string $tabla, int $id): array|false {
-        $stmt = ConexionBD::getInstancia()->prepare("SELECT * FROM {$tabla} WHERE id = :id LIMIT 1");
+    // ARQUITECTURA: Se elimina $tabla
+    public static function ObtenerCitaPorIdM(int $id): array|false {
+        $stmt = ConexionBD::getInstancia()->prepare("SELECT * FROM " . self::TABLA . " WHERE id = :id LIMIT 1");
         $stmt->execute([':id' => $id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
     // =========================================================================
-    // MEDICAMENTOS Y TRATAMIENTOS (sin cambios estructurales)
+    // MEDICAMENTOS Y TRATAMIENTOS
     // =========================================================================
 
     public function AsociarMedicamentosFlexibleM(int $id_cita, array $items): void {
@@ -984,9 +906,8 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
     // BÚSQUEDA / HISTORIAL
     // =========================================================================
 
- public function BuscarEnHistorialM(array $filtros, ?string $rol, ?int $id_usuario, ?int $id_consultorio): array {
+    public function BuscarEnHistorialM(array $filtros, ?string $rol, ?int $id_usuario, ?int $id_consultorio): array {
         try {
-            // Seleccionamos los nombres exactos que tu HTML espera (nyaP, doctor_atendio, etc.)
             $sql = "SELECT c.id, c.inicio, c.fin, c.estado, c.motivo, c.observaciones, c.id_paciente,
                            c.receta_json, c.receta_uuid, c.certificado_uuid,
                            CONCAT(p.apellido, ', ', p.nombre) AS nyaP,
@@ -996,7 +917,7 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
                             FROM cita_tratamiento ct
                             JOIN tratamientos t ON ct.id_tratamiento = t.id
                             WHERE ct.id_cita = c.id) AS tratamientos_aplicados
-                    FROM citas c
+                    FROM " . self::TABLA . " c
                     LEFT JOIN pacientes    p  ON p.id  = c.id_paciente
                     LEFT JOIN doctores     d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
@@ -1012,7 +933,6 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
                 $params[':id_doc'] = $id_usuario;
             }
 
-            // --- CORRECCIÓN EXACTA DEL BUSCADOR POR DNI ---
             if (!empty($filtros['palabra_clave'])) {
                 $sql .= " AND (p.numero_documento LIKE :dni 
                             OR p.nombre LIKE :nom 
@@ -1020,10 +940,7 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
                 
                 $palabra = trim($filtros['palabra_clave']);
                 
-                // LIKE '4%' -> Busca los DNI que EMPIEZAN con lo escrito
                 $params[':dni'] = $palabra . '%'; 
-                
-                // Para nombre y apellido buscamos en cualquier parte de la palabra
                 $params[':nom'] = '%' . $palabra . '%';
                 $params[':ape'] = '%' . $palabra . '%';
             }
@@ -1062,7 +979,7 @@ public function ObtenerBloqueosCalendarioM(array $filtros): array {
     public static function citasSolapadas(int $id_doctor, string $inicio, string $fin): array {
         try {
             $stmt = ConexionBD::getInstancia()->prepare(
-                "SELECT id, inicio, fin, id_paciente FROM citas
+                "SELECT id, inicio, fin, id_paciente FROM " . self::TABLA . "
                  WHERE id_doctor = :id AND estado IN ('Pendiente','Confirmada','En Espera','En Curso')
                    AND inicio < :fin AND (fin IS NULL OR fin > :inicio)"
             );

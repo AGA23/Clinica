@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gráficos</title>
+    <!-- Cargamos la librería más nueva sin miedo a que choque con nada -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: white; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 10px; }
+        .full-width { grid-column: 1 / -1; }
+        .chart-box { height: 260px; position: relative; border: 1px solid #eee; padding: 10px; border-radius: 5px; }
+        .chart-title { text-align: center; color: #555; font-size: 14px; font-weight: bold; margin-bottom: 10px; }
+        .no-data { text-align: center; color: #999; padding-top: 80px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="grid">
+        <div class="chart-box full-width">
+            <div class="chart-title">Eficiencia por Consultorio</div>
+            <canvas id="graficoConsultorios"></canvas>
+        </div>
+        <div class="chart-box">
+            <div class="chart-title">Flujo de Pacientes</div>
+            <canvas id="graficoFlujo"></canvas>
+        </div>
+        <div class="chart-box">
+            <div class="chart-title">Nuevos vs Recurrentes</div>
+            <canvas id="graficoPie"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // Leemos los datos que nos manda PHP a través de la URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const datosBrutos = urlParams.get('datos');
+        
+        if (datosBrutos) {
+            const data = JSON.parse(decodeURIComponent(datosBrutos));
+
+            // Función para dibujar o mostrar "Sin datos"
+            function dibujarGrafico(idCanvas, tipo, chartData, opcionesExtra = {}) {
+                const canvas = document.getElementById(idCanvas);
+                if (chartData.data && chartData.data.length > 0 && chartData.data.some(v => v > 0)) {
+                    new Chart(canvas.getContext('2d'), {
+                        type: tipo,
+                        data: {
+                            labels: chartData.labels,
+                            datasets: [{
+                                data: chartData.data,
+                                backgroundColor: tipo === 'pie' || tipo === 'doughnut' ? ['#17a2b8', '#ffc107'] : 'rgba(23, 162, 184, 0.7)',
+                                borderColor: tipo === 'line' ? '#28a745' : '#17a2b8',
+                                fill: tipo === 'line',
+                                tension: 0.3
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: tipo === 'doughnut' } }, ...opcionesExtra }
+                    });
+                } else {
+                    canvas.outerHTML = '<div class="no-data">⚠️ No hay datos en este período</div>';
+                }
+            }
+
+            // DIBUJAMOS LOS 3 GRÁFICOS
+            dibujarGrafico('graficoConsultorios', 'bar', data.consultorio, { scales: { y: { beginAtZero: true, max: 100 } } });
+            dibujarGrafico('graficoFlujo', 'line', data.flujo, { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } });
+            
+            // Para el Pie, validamos que la suma no sea 0
+            const sumaPie = data.pie.data ? data.pie.data.reduce((a, b) => a + b, 0) : 0;
+            if (sumaPie > 0) {
+                dibujarGrafico('graficoPie', 'doughnut', data.pie);
+            } else {
+                document.getElementById('graficoPie').outerHTML = '<div class="no-data">⚠️ No hay datos en este período</div>';
+            }
+        }
+    </script>
+</body>
+</html>
