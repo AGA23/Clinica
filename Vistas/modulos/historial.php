@@ -174,7 +174,7 @@ $tratamientos = (new TratamientosC())->ListarTratamientosC();
                                 <hr>
                             <?php endif; ?>
                             
-                            <?php if (!empty($cita['certificado_uuid']) || !empty($cita['receta_uuid'])): ?>
+                           <?php if (!empty($cita['certificado_uuid']) || !empty($cita['receta_uuid']) || !empty($cita['orden_uuid'])): ?>
                                 <h4><i class="fa fa-files-o"></i> Documentos Adjuntos</h4>
                                 <div class="btn-group">
                                     <?php if (!empty($cita['receta_uuid'])): ?>
@@ -182,6 +182,10 @@ $tratamientos = (new TratamientosC())->ListarTratamientosC();
                                     <?php endif; ?>
                                     <?php if (!empty($cita['certificado_uuid'])): ?>
                                         <a href="<?= BASE_URL ?>generar_documento.php?tipo=certificado&uuid=<?= $cita['certificado_uuid'] ?>" class="btn btn-warning btn-flat" target="_blank"><i class="fa fa-file-pdf-o"></i> Ver Certificado</a>
+                                    <?php endif; ?>
+                                    <!-- NUEVO BOTÓN PARA ORDEN MÉDICA -->
+                                    <?php if (!empty($cita['orden_uuid'])): ?>
+                                        <a href="<?= BASE_URL ?>generar_documento.php?tipo=orden&uuid=<?= $cita['orden_uuid'] ?>" class="btn btn-info btn-flat" target="_blank"><i class="fa fa-file-pdf-o"></i> Ver Orden Médica</a>
                                     <?php endif; ?>
                                 </div>
                             <?php endif; ?>

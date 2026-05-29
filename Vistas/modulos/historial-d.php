@@ -287,17 +287,33 @@ if ($buscar) {
                                                 </table>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="col-md-4 col-md-offset-1" style="border-left: 1px solid #eee;">
-                                            <strong>Atendido por:</strong> <?= htmlspecialchars($cita['doctor_atendio']) ?><br>
-                                            <strong>Sede:</strong> <?= htmlspecialchars($cita['nombre_consultorio'] ?? 'N/A') ?>
-                                            <div class="btn-group-vertical btn-block" style="margin-top:15px;">
-                                                <?php if($cita['receta_uuid']): ?>
-                                                    <a href="<?= BASE_URL ?>generar_documento.php?tipo=receta&uuid=<?= $cita['receta_uuid'] ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-red"></i> Ver Receta PDF</a>
-                                                <?php endif; ?>
-                                                <?php if($cita['certificado_uuid']): ?>
-                                                    <a href="<?= BASE_URL ?>generar_documento.php?tipo=certificado&uuid=<?= $cita['certificado_uuid'] ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-orange"></i> Ver Certificado PDF</a>
-                                                <?php endif; ?>
-                                            </div>
+                                       <div class="col-md-4 col-md-offset-1" style="border-left: 1px solid #eee;">
+    <strong>Atendido por:</strong> <?= htmlspecialchars($cita['doctor_atendio']) ?><br>
+    <strong>Sede:</strong> <?= htmlspecialchars($cita['nombre_consultorio'] ?? 'N/A') ?>
+    
+    <?php 
+    // Validación estricta: Que no esté vacío y que tenga al menos 10 caracteres (un UUID real tiene 36)
+    $tieneReceta = !empty($cita['receta_uuid']) && strlen(trim($cita['receta_uuid'])) > 10;
+    $tieneCertificado = !empty($cita['certificado_uuid']) && strlen(trim($cita['certificado_uuid'])) > 10;
+    $tieneOrden = !empty($cita['orden_uuid']) && strlen(trim($cita['orden_uuid'])) > 10;
+    
+    if($tieneReceta || $tieneCertificado || $tieneOrden): 
+    ?>
+    <div class="btn-group-vertical btn-block" style="margin-top:15px;">
+        <?php if($tieneReceta): ?>
+            <a href="<?= BASE_URL ?>generar_documento.php?tipo=receta&uuid=<?= trim($cita['receta_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-red"></i> Ver Receta PDF</a>
+        <?php endif; ?>
+        
+        <?php if($tieneCertificado): ?>
+            <a href="<?= BASE_URL ?>generar_documento.php?tipo=certificado&uuid=<?= trim($cita['certificado_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-orange"></i> Ver Certificado PDF</a>
+        <?php endif; ?>
+        
+        <?php if($tieneOrden): ?>
+            <a href="<?= BASE_URL ?>generar_documento.php?tipo=orden&uuid=<?= trim($cita['orden_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-blue"></i> Ver Orden Médica PDF</a>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+</div>
                                         </div>
                                     </div>
                                 </div>

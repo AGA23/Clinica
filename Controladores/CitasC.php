@@ -45,6 +45,7 @@ class CitasC {
             $plantillasC = new PlantillasC();
             $datosVista['plantillas_certificados'] = $plantillasC->MostrarPlantillasC('certificado');
             $datosVista['plantillas_recetas']      = $plantillasC->MostrarPlantillasC('receta');
+            $datosVista['plantillas_ordenes']      = $plantillasC->MostrarPlantillasC('orden');
         }
 
         array_unshift($datosVista['plantillas_recetas'], [
@@ -56,7 +57,11 @@ class CitasC {
             'id'     => 'def_certificado',
             'titulo' => '★ Certificado Base (Sistema)'
         ]);
-
+        
+        array_unshift($datosVista['plantillas_ordenes'], [
+            'id'     => 'def_orden',
+            'titulo' => '★ Orden Base (Sistema)'
+        ]);
         return $datosVista;
     }
     // =========================================================================
@@ -564,14 +569,16 @@ class CitasC {
         }
     }
 
+    
+
     // =========================================================================
     // FINALIZAR CITA (Formulario Médico)
     // =========================================================================
 
-   public function FinalizarCitaC(array $datosPost): array {
+    public function FinalizarCitaC(array $datosPost): array {
         $s = $this->sesion();
         if ($s['rol'] !== 'Doctor') {
-            return ['success' => false, 'error' => 'Permiso denegado: Solo el personal médico puede finalizar citas y emitir recetas.'];
+            return ['success' => false, 'error' => 'Permiso denegado: Solo el personal médico puede finalizar citas y emitir documentos.'];
         }
 
         if (empty($datosPost['id_cita_finalizar'])) {
@@ -610,13 +617,41 @@ class CitasC {
             $id_cobertura_final        = $this->normalizarNull($datosPost['id_cobertura_aplicada_finalizar'] ?? null)
                                          ?? $this->normalizarNull($cita_anterior['id_cobertura_aplicada'] ?? null);
 
-            // Generamos los documentos
+            // -------------------------------------------------------------------
+            // INYECCIÓN DE DATOS DE LA OBRA SOCIAL PARA LOS PLACEHOLDERS
+            // -------------------------------------------------------------------
+              $paciente['numero_afiliado'] = !empty($paciente['numero_afiliado']) 
+                                            ? $paciente['numero_afiliado'] 
+                                            : (!empty($paciente['nro_afiliado']) ? $paciente['nro_afiliado'] : 'S/D');
+
+            // 2. Plan del paciente
+            $paciente['plan'] = !empty($paciente['plan']) ? $paciente['plan'] : 'S/D';
+
+            // 3. Nombre de la Obra Social
+            if (!empty($paciente['nombre_obra_social'])) {
+                $paciente['nombre_obra_social'] = $paciente['nombre_obra_social'];
+            } elseif (!empty($paciente['obra_social'])) {
+                $paciente['nombre_obra_social'] = $paciente['obra_social'];
+            } elseif (!empty($id_tipo_pago_final)) {
+                // Si el paciente no tiene obra social en su perfil, usamos el tipo de pago que seleccionó el doctor
+                $paciente['nombre_obra_social'] = $citasM->ObtenerNombreCoberturaCitaM(null, $id_tipo_pago_final);
+            } else {
+                $paciente['nombre_obra_social'] = 'Particular';
+            }
+            // -------------------------------------------------------------------
+
+            // Generamos los documentos (Se pasa la orden médica y ahora `$paciente` lleva su obra social)
             $docs = DocumentosHelper::ProcesarTextosPDF(
                 $doctor, $paciente, $infoClinica, $infoSede,
                 $datosPost['certificado_texto_final'] ?? '',
                 $datosPost['receta_texto_final']      ?? '',
-                $observaciones, $indicaciones, $receta_html
+                $observaciones, $indicaciones, $receta_html,
+                $datosPost['orden_texto_final']       ?? ''
             );
+
+            // Fallback para Orden Médica
+            $ordenTextoFinal = $docs['orden_texto'] ?? (!empty($datosPost['orden_texto_final']) ? $datosPost['orden_texto_final'] : null);
+            $ordenUuidFinal  = $docs['orden_uuid']  ?? ($ordenTextoFinal ? sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x', mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0x0fff) | 0x4000, mt_rand(0, 0x3fff) | 0x8000, mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)) : null);
 
             $datosParaFinalizar = [
                 'id'                      => $id_cita,
@@ -625,10 +660,12 @@ class CitasC {
                 'peso'                    => $peso,
                 'presion_arterial'        => $presion_arterial,
                 'indicaciones_receta'     => $indicaciones,
-                'certificado_texto_final' => $docs['certificado_texto'],
-                'certificado_uuid'        => $docs['certificado_uuid'],
-                'receta_texto_final'      => $docs['receta_texto'],
-                'receta_uuid'             => $docs['receta_uuid'],
+                'certificado_texto_final' => $docs['certificado_texto'] ?? null,
+                'certificado_uuid'        => $docs['certificado_uuid'] ?? null,
+                'receta_texto_final'      => $docs['receta_texto'] ?? null,
+                'receta_uuid'             => $docs['receta_uuid'] ?? null,
+                'orden_texto_final'       => $ordenTextoFinal,           
+                'orden_uuid'              => $ordenUuidFinal,            
                 'receta_json'             => $datosPost['receta_json'] ?? '[]',
                 'id_tipo_pago'            => $id_tipo_pago_final,
                 'id_cobertura_aplicada'   => $id_cobertura_final,
@@ -651,12 +688,15 @@ class CitasC {
                 if ($peso)             $log->RegistrarCambioCitaC($id_cita, 'Signo Vital', 'Peso', $peso . ' kg');
                 if ($presion_arterial) $log->RegistrarCambioCitaC($id_cita, 'Signo Vital', 'Presión', $presion_arterial);
                 if ($observaciones)    $log->RegistrarCambioCitaC($id_cita, 'Diagnóstico', 'Añadido', substr($observaciones, 0, 100));
+                
                 foreach ($receta_items as $item) {
                     $nom = $item['nombre_completo'] ?? ($item['nombre_recetado'] ?? 'Medicamento');
                     $log->RegistrarCambioCitaC($id_cita, 'Receta', 'Medicamento', $nom . (!empty($item['dosis']) ? " ({$item['dosis']})" : ''));
                 }
-                if ($docs['certificado_uuid']) $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Certificado', 'ID: ' . $docs['certificado_uuid']);
-                if ($docs['receta_uuid'])      $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Receta',       'ID: ' . $docs['receta_uuid']);
+                
+                if (!empty($docs['certificado_uuid'])) $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Certificado', 'ID: ' . $docs['certificado_uuid']);
+                if (!empty($docs['receta_uuid']))      $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Receta',       'ID: ' . $docs['receta_uuid']);
+                if (!empty($ordenUuidFinal))           $log->RegistrarCambioCitaC($id_cita, 'Documento', 'Orden Médica', 'ID: ' . $ordenUuidFinal); 
             }
 
             return ['success' => true, 'data' => ['mensaje' => 'Cita finalizada y documentos generados correctamente.']];

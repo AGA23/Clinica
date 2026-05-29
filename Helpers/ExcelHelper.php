@@ -1,114 +1,640 @@
 <?php
 
-
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Font;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
 
 class ExcelHelper {
 
+    // ==================== COLORES CORPORATIVOS ====================
+    const HEADER_PRINCIPAL = 'FF2C3E50';     // Azul oscuro
+    const HEADER_SECUNDARIO = 'FF3498DB';   // Azul claro
+    const SUCCESS = 'FF27AE60';             // Verde
+    const WARNING = 'FFF39C12';             // Naranja/Amarillo
+    const DANGER = 'FFE74C3C';              // Rojo
+    const INFO = 'FF16A085';                // Teal
+    const GRIS_CLARO = 'FFEAEDED';          // Gris para filas
+    const BLANCO = 'FFFFFFFF';              // Blanco puro
+
     /**
-     * Genera y fuerza la descarga de un Excel de Reporte Ejecutivo
+     * ============================================================================
+     * MÉTODO PRINCIPAL - EXPORTA REPORTE COMPLETO
+     * ============================================================================
      */
-    public static function exportarReporteEjecutivo(array $datos_reportes, string $mes_anio) {
-        
-        $spreadsheet = new Spreadsheet();
-        $spreadsheet->getProperties()->setCreator("Sistema Clínico")->setTitle("Reporte Ejecutivo");
+    public static function exportarReporteEjecutivo($datos, $label) {
+        try {
+            $spreadsheet = new Spreadsheet();
+            $spreadsheet->getProperties()
+                ->setCreator("Sistema Clínico")
+                ->setTitle("Reporte Ejecutivo");
 
-        $estiloTitulo = [
-            'font' => ['bold' => true, 'size' => 14, 'color' => ['argb' => 'FFFFFFFF']],
-            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF2C3E50']],
-            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
+            if ($spreadsheet->getSheetCount() > 0) {
+                $spreadsheet->removeSheetByIndex(0);
+            }
+
+            self::crearHojaDashboard($spreadsheet, $datos);
+            self::crearHojaEficienciaDoctores($spreadsheet, $datos);
+            self::crearHojaPacientes($spreadsheet, $datos);
+            self::crearHojaTratamientos($spreadsheet, $datos);
+            self::crearHojaConsultorios($spreadsheet, $datos);
+            self::crearHojaKPIs($spreadsheet, $datos);
+
+            $spreadsheet->setActiveSheetIndex(0);
+
+            if (ob_get_length()) ob_end_clean();
+            
+            $fecha = date('d-m-Y_H-i-s');
+            $filename = "Reporte_Ejecutivo_{$label}_{$fecha}.xlsx";
+            
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header("Content-Disposition: attachment;filename=\"{$filename}\"");
+            header('Cache-Control: max-age=0');
+            header('Pragma: public');
+
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+            exit();
+
+        } catch (Exception $e) {
+            error_log("ExcelHelper Error: " . $e->getMessage());
+            if (ob_get_length()) ob_end_clean();
+            http_response_code(500);
+            die("Error al generar reporte: " . $e->getMessage());
+        }
+    }
+
+    // ==================== HOJA 1: DASHBOARD EJECUTIVO ====================
+    private static function crearHojaDashboard(Spreadsheet $spreadsheet, $datos) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('📊 Dashboard');
+
+        $w = $datos['widgets'] ?? [];
+        $fila = 1;
+
+        self::agregarTitulo($sheet, 'REPORTE EJECUTIVO CLÍNICO', $fila);
+
+        $sheet->setCellValue("A{$fila}", "Período: " . date('d/m/Y'));
+        $sheet->getStyle("A{$fila}")->getFont()->setSize(10)->setItalic(true);
+        $fila += 2;
+
+        $kpis = [
+            ['Total Citas', $w['total_citas'] ?? 0, self::SUCCESS],
+            ['Completadas', $w['citas_completadas'] ?? 0, self::INFO],
+            ['Canceladas', $w['citas_canceladas'] ?? 0, self::DANGER],
+            ['Tasa Cancelación', ($w['tasa_cancelacion'] ?? 0) . '%', self::WARNING],
         ];
-        $estiloCabecera = [
-            'font' => ['bold' => true, 'color' => ['argb' => 'FF000000']],
-            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFEAEDED']],
-            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]]
+
+        $col = 1;
+        foreach ($kpis as $kpi) {
+            $colLetra = chr(64 + $col);
+            self::agregarKPIGrande($sheet, $colLetra . $fila, $kpi[0] ?? '', $kpi[1] ?? '', $kpi[2] ?? self::INFO);
+            $col += 2;
+            if ($col > 7) {
+                $fila += 3;
+                $col = 1;
+            }
+        }
+
+        $fila += 5;
+
+        self::agregarSeccion($sheet, 'EFICIENCIA OPERATIVA', $fila);
+        
+        $eficiencia = $datos['eficiencia_doctores'] ?? [];
+        $min_ocupados = array_sum(array_column($eficiencia, 'minutos_ocupados'));
+        $min_cancelados = $w['minutos_cancelados'] ?? 0;
+        $total_min = $min_ocupados + $min_cancelados;
+        $tasa_tiempo = ($total_min > 0) ? round(($min_ocupados / $total_min) * 100, 2) : 0;
+
+        $metricas = [
+            ['Minutos Ocupados', $min_ocupados . ' min'],
+            ['Minutos Perdidos', $min_cancelados . ' min'],
+            ['Tasa Tiempo Útil', $tasa_tiempo . '%'],
+            ['Promedio por Cita', (($min_ocupados > 0 && $w['citas_completadas'] > 0) ? round($min_ocupados / $w['citas_completadas']) : 0) . ' min'],
         ];
-        $bordeThick = ['borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['argb' => 'FFBDC3C7']]]];
 
-        // --- HOJA 1: DASHBOARD EJECUTIVO ---
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Dashboard Ejecutivo');
+        $sheet->setCellValue("A{$fila}", "Métrica");
+        $sheet->setCellValue("B{$fila}", "Valor");
+        self::estiloHeader($sheet->getStyle("A{$fila}:B{$fila}"));
+        $fila++;
 
-        $sheet->setCellValue('A1', 'REPORTE EJECUTIVO DE RENDIMIENTO CLÍNICO');
-        $sheet->mergeCells('A1:D1');
-        $sheet->getStyle('A1:D1')->applyFromArray($estiloTitulo);
-        $sheet->setCellValue('A2', 'Período analizado: ' . str_replace('_', ' ', $mes_anio));
-        $sheet->mergeCells('A2:D2');
-        $sheet->getStyle('A2')->getFont()->setItalic(true);
-
-        $widgets = $datos_reportes['widgets'] ?? ['total_citas'=>0,'citas_completadas'=>0,'citas_canceladas'=>0,'tasa_cancelacion'=>0];
-        $tasa_decimal = (float)($widgets['tasa_cancelacion'] ?? 0) / 100.0;
-
-        $sheet->setCellValue('A4', 'Métricas Principales');
-        $sheet->mergeCells('A4:B4');
-        $sheet->getStyle('A4:B4')->applyFromArray($estiloTitulo);
-        $sheet->getStyle('A4:B4')->getFill()->getStartColor()->setARGB('FF2980B9');
-
-        $sheet->fromArray([
-            ['Citas Totales', (int)($widgets['total_citas'] ?? 0)],
-            ['Citas Completadas', (int)($widgets['citas_completadas'] ?? 0)],
-            ['Citas Canceladas', (int)($widgets['citas_canceladas'] ?? 0)],
-            ['Tasa de Cancelación', $tasa_decimal]
-        ], null, 'A5');
-        
-        $sheet->getStyle('B8')->getNumberFormat()->setFormatCode('0.00%');
-        $sheet->getStyle('A5:B8')->applyFromArray($bordeThick);
-        $sheet->getColumnDimension('A')->setAutoSize(true);
-        $sheet->getColumnDimension('B')->setAutoSize(true);
-
-        // --- HOJA 2: PACIENTES ---
-        $sheetPac = $spreadsheet->createSheet(); 
-        $sheetPac->setTitle('Pacientes');
-        $sheetPac->setCellValue('A1', 'ANÁLISIS DE PACIENTES'); 
-        $sheetPac->mergeCells('A1:E1'); 
-        $sheetPac->getStyle('A1:E1')->applyFromArray($estiloTitulo);
-        $sheetPac->fromArray(['Paciente', 'Visitas Completadas', 'Citas Canceladas', 'Tasa Cancelación', 'Tratamiento Frecuente'], null, 'A2');
-        $sheetPac->getStyle('A2:E2')->applyFromArray($estiloCabecera);
-
-        $data_pac = [];
-        foreach ($datos_reportes['analisis_pacientes'] ?? [] as $p) {
-            $data_pac[] = [($p['paciente'] ?? 'N/A').(isset($p['id_paciente']) ? " (ID:{$p['id_paciente']})" : ''), (int)($p['visitas_completadas'] ?? 0), (int)($p['citas_canceladas'] ?? 0), (float)($p['tasa_cancelacion'] ?? 0) / 100.0, $p['tratamiento_frecuente'] ?? 'N/A'];
+        foreach ($metricas as $m) {
+            $sheet->setCellValue("A{$fila}", $m[0] ?? '');
+            $sheet->setCellValue("B{$fila}", $m[1] ?? '');
+            $fila++;
         }
-        if (!empty($data_pac)) {
-            $sheetPac->fromArray($data_pac, null, 'A3');
-            $sheetPac->getStyle('D3:D'.(count($data_pac)+2))->getNumberFormat()->setFormatCode('0.00%');
-            $sheetPac->getStyle('A2:E'.(count($data_pac)+2))->applyFromArray($bordeThick);
+
+        $fila += 2;
+
+        self::agregarSeccion($sheet, 'ANÁLISIS DE PACIENTES', $fila);
+
+        $pac_data = $datos['grafico_pie_pacientes']['data'] ?? [0, 0];
+        $nuevos = $pac_data[0] ?? 0;
+        $recurrentes = $pac_data[1] ?? 0;
+        $total_pac = $nuevos + $recurrentes;
+
+        $pacientes = [
+            ['Pacientes Nuevos', $nuevos, ($total_pac > 0 ? round(($nuevos / $total_pac) * 100, 2) : 0) . '%'],
+            ['Pacientes Recurrentes', $recurrentes, ($total_pac > 0 ? round(($recurrentes / $total_pac) * 100, 2) : 0) . '%'],
+            ['Total Pacientes', $total_pac, '100%'],
+            ['Tasa Retención', ($total_pac > 0 ? round(($recurrentes / $total_pac) * 100, 2) : 0) . '%'],
+        ];
+
+        $sheet->setCellValue("A{$fila}", "Clasificación");
+        $sheet->setCellValue("B{$fila}", "Cantidad");
+        $sheet->setCellValue("C{$fila}", "Porcentaje");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        foreach ($pacientes as $p) {
+            $sheet->setCellValue("A{$fila}", $p[0] ?? '');
+            $sheet->setCellValue("B{$fila}", $p[1] ?? '');
+            $sheet->setCellValue("C{$fila}", $p[2] ?? '');
+            $fila++;
         }
-        foreach(range('A','E') as $col) $sheetPac->getColumnDimension($col)->setAutoSize(true);
 
-        // --- HOJA 3: TRATAMIENTOS ---
-        $sheetTrat = $spreadsheet->createSheet(); 
-        $sheetTrat->setTitle('Tratamientos');
-        $sheetTrat->setCellValue('A1', 'TRATAMIENTOS MÁS REALIZADOS'); 
-        $sheetTrat->mergeCells('A1:C1'); 
-        $sheetTrat->getStyle('A1:C1')->applyFromArray($estiloTitulo);
-        $sheetTrat->getStyle('A1:C1')->getFill()->getStartColor()->setARGB('FF27AE60');
-        $sheetTrat->fromArray(['Tratamiento', 'Cantidad de Usos', 'Doctor Principal'], null, 'A2');
-        $sheetTrat->getStyle('A2:C2')->applyFromArray($estiloCabecera);
+        $sheet->getColumnDimension('A')->setWidth(30);
+        $sheet->getColumnDimension('B')->setWidth(20);
+        $sheet->getColumnDimension('C')->setWidth(20);
+    }
 
-        $data_trat = [];
-        foreach ($datos_reportes['analisis_tratamientos'] ?? [] as $t) {
-            $data_trat[] = [$t['tratamiento'] ?? 'N/A', (int)($t['cantidad_usos'] ?? 0), $t['doctor_principal'] ?? 'Varios'];
+    // ==================== HOJA 2: EFICIENCIA DE DOCTORES ====================
+    private static function crearHojaEficienciaDoctores(Spreadsheet $spreadsheet, $datos) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('👨‍⚕️ Doctores');
+
+        $eficiencia = $datos['eficiencia_doctores'] ?? [];
+        $ranking = $datos['ranking_doctores'] ?? ['top' => [], 'bottom' => []];
+
+        $fila = 1;
+        self::agregarTitulo($sheet, 'ANÁLISIS DE DESEMPEÑO DE DOCTORES', $fila);
+
+        if (!empty($ranking['top'])) {
+            $fila += 2;
+            self::agregarSeccion($sheet, 'TOP DOCTORES (MÁXIMA EFICIENCIA)', $fila);
+
+            $sheet->setCellValue("A{$fila}", "Doctor");
+            $sheet->setCellValue("B{$fila}", "Eficiencia %");
+            $sheet->setCellValue("C{$fila}", "Completadas");
+            $sheet->setCellValue("D{$fila}", "Min. Ocupados");
+            self::estiloHeader($sheet->getStyle("A{$fila}:D{$fila}"));
+            $fila++;
+
+            foreach ($ranking['top'] as $doc) {
+                $sheet->setCellValue("A{$fila}", $doc['doctor'] ?? 'N/A');
+                $sheet->setCellValue("B{$fila}", $doc['eficiencia'] ?? 0);
+                $sheet->setCellValue("C{$fila}", $doc['citas_completadas'] ?? 0);
+                $sheet->setCellValue("D{$fila}", $doc['minutos_ocupados'] ?? 0);
+
+                $sheet->getStyle("B{$fila}")->getFont()->setColor(new Color(self::SUCCESS));
+                $sheet->getStyle("B{$fila}")->getFont()->setBold(true);
+                $fila++;
+            }
         }
-        if (!empty($data_trat)) {
-            $sheetTrat->fromArray($data_trat, null, 'A3');
-            $sheetTrat->getStyle('A2:C'.(count($data_trat)+2))->applyFromArray($bordeThick);
+
+        $fila += 2;
+        self::agregarSeccion($sheet, 'RANKING COMPLETO DE DOCTORES', $fila);
+
+        $sheet->setCellValue("A{$fila}", "Doctor");
+        $sheet->setCellValue("B{$fila}", "Eficiencia %");
+        $sheet->setCellValue("C{$fila}", "Total");
+        $sheet->setCellValue("D{$fila}", "Completadas");
+        $sheet->setCellValue("E{$fila}", "Canceladas");
+        $sheet->setCellValue("F{$fila}", "Min. Ocupados");
+        self::estiloHeader($sheet->getStyle("A{$fila}:F{$fila}"));
+        $fila++;
+
+        foreach ($eficiencia as $doc) {
+            $sheet->setCellValue("A{$fila}", $doc['doctor'] ?? 'N/A');
+            $sheet->setCellValue("B{$fila}", $doc['eficiencia'] ?? 0);
+            $sheet->setCellValue("C{$fila}", ($doc['citas_completadas'] ?? 0) + ($doc['citas_canceladas'] ?? 0));
+            $sheet->setCellValue("D{$fila}", $doc['citas_completadas'] ?? 0);
+            $sheet->setCellValue("E{$fila}", $doc['citas_canceladas'] ?? 0);
+            $sheet->setCellValue("F{$fila}", $doc['minutos_ocupados'] ?? 0);
+
+            $ef = (float)($doc['eficiencia'] ?? 0);
+            if ($ef >= 80) {
+                $color = self::SUCCESS;
+            } elseif ($ef >= 60) {
+                $color = self::WARNING;
+            } else {
+                $color = self::DANGER;
+            }
+            $sheet->getStyle("B{$fila}")->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color($color));
+            $sheet->getStyle("B{$fila}")->getFont()->setColor(new Color(self::BLANCO))->setBold(true);
+            $fila++;
         }
-        foreach(range('A','C') as $col) $sheetTrat->getColumnDimension($col)->setAutoSize(true);
 
-        // --- DESCARGA ---
-        $spreadsheet->setActiveSheetIndex(0);
-        if (ob_get_length()) ob_clean(); // Limpia cualquier echo perdido antes de descargar
-        
-        $filename = 'Reporte_Clinica_' . $mes_anio . '.xlsx';
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="'.$filename.'"');
-        header('Cache-Control: max-age=0');
+        foreach (['A' => 25, 'B' => 15, 'C' => 12, 'D' => 15, 'E' => 15, 'F' => 18] as $col => $ancho) {
+            $sheet->getColumnDimension($col)->setWidth($ancho);
+        }
+    }
 
-        $writer = new Xlsx($spreadsheet);
-        $writer->setIncludeCharts(true);
-        $writer->save('php://output');
-        exit();
+    // ==================== HOJA 3: PACIENTES ====================
+    private static function crearHojaPacientes(Spreadsheet $spreadsheet, $datos) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('👥 Pacientes');
+
+        $pacientes = $datos['ranking_pacientes'] ?? [];
+        $pie = $datos['grafico_pie_pacientes'] ?? ['labels' => [], 'data' => []];
+
+        $fila = 1;
+        self::agregarTitulo($sheet, 'ANÁLISIS DE PACIENTES Y TENDENCIAS', $fila);
+
+        $fila += 2;
+        self::agregarSeccion($sheet, 'CLASIFICACIÓN DE PACIENTES', $fila);
+
+        $nuevos = $pie['data'][0] ?? 0;
+        $recurrentes = $pie['data'][1] ?? 0;
+        $total = $nuevos + $recurrentes;
+
+        $sheet->setCellValue("A{$fila}", "Tipo");
+        $sheet->setCellValue("B{$fila}", "Cantidad");
+        $sheet->setCellValue("C{$fila}", "Porcentaje");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        $sheet->setCellValue("A{$fila}", "Pacientes Nuevos");
+        $sheet->setCellValue("B{$fila}", $nuevos);
+        $sheet->setCellValue("C{$fila}", ($total > 0 ? round(($nuevos / $total) * 100, 2) : 0) . '%');
+        $fila++;
+
+        $sheet->setCellValue("A{$fila}", "Pacientes Recurrentes");
+        $sheet->setCellValue("B{$fila}", $recurrentes);
+        $sheet->setCellValue("C{$fila}", ($total > 0 ? round(($recurrentes / $total) * 100, 2) : 0) . '%');
+        $fila += 3;
+
+        self::agregarSeccion($sheet, 'TOP 10 PACIENTES MÁS FRECUENTES', $fila);
+
+        $sheet->setCellValue("A{$fila}", "Paciente");
+        $sheet->setCellValue("B{$fila}", "Total Citas");
+        $sheet->setCellValue("C{$fila}", "Completadas");
+        $sheet->setCellValue("D{$fila}", "Canceladas");
+        $sheet->setCellValue("E{$fila}", "Tasa Asistencia");
+        self::estiloHeader($sheet->getStyle("A{$fila}:E{$fila}"));
+        $fila++;
+
+        $contador = 0;
+        foreach ($pacientes as $pac) {
+            if ($contador >= 10) break;
+
+            $sheet->setCellValue("A{$fila}", $pac['nombre'] ?? 'N/A');
+            $sheet->setCellValue("B{$fila}", $pac['total_citas'] ?? 0);
+            $sheet->setCellValue("C{$fila}", $pac['completadas'] ?? 0);
+            $sheet->setCellValue("D{$fila}", $pac['canceladas'] ?? 0);
+            $tasa = isset($pac['tasa_asistencia']) ? $pac['tasa_asistencia'] . '%' : '0%';
+            $sheet->setCellValue("E{$fila}", $tasa);
+            
+            $fila++;
+            $contador++;
+        }
+
+        foreach (['A' => 30, 'B' => 15, 'C' => 15, 'D' => 15, 'E' => 18] as $col => $ancho) {
+            $sheet->getColumnDimension($col)->setWidth($ancho);
+        }
+    }
+
+    // ==================== HOJA 4: TRATAMIENTOS (CORREGIDA) ====================
+    private static function crearHojaTratamientos(Spreadsheet $spreadsheet, $datos) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('💊 Tratamientos');
+
+        $tratamientos = $datos['tratamientos_por_consultorio'] ?? [];
+        $bloqueos = $datos['impacto_bloqueos'] ?? [];
+
+        $fila = 1;
+        self::agregarTitulo($sheet, 'TRATAMIENTOS Y ANÁLISIS POR CONSULTORIO', $fila);
+
+        // ========== TRATAMIENTOS POR CONSULTORIO (FILTRADOS) ==========
+        $fila += 2;
+        self::agregarSeccion($sheet, 'TRATAMIENTOS MÁS UTILIZADOS', $fila);
+
+        $sheet->setCellValue("A{$fila}", "Consultorio");
+        $sheet->setCellValue("B{$fila}", "Tratamiento");
+        $sheet->setCellValue("C{$fila}", "Pacientes Atendidos");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        $hay_tratamientos_activos = false;
+
+        if (!empty($tratamientos)) {
+            foreach ($tratamientos as $consultorio_data) {
+                $nombre_cons = $consultorio_data['nombre_consultorio'] ?? 'Sin Consultorio Asignado';
+                $tratamientos_raw = $consultorio_data['tratamientos'] ?? [];
+
+                // Filtrar para conservar solo tratamientos con cantidad de pacientes mayor a 0
+                $tratamientos_activos = array_filter($tratamientos_raw, function($t) {
+                    return isset($t['cantidad_pacientes']) && (int)$t['cantidad_pacientes'] > 0;
+                });
+
+                // Si tras filtrar el consultorio no tiene tratamientos activos, se omite
+                if (empty($tratamientos_activos)) {
+                    continue;
+                }
+
+                $hay_tratamientos_activos = true;
+                $primer_trat = true;
+
+                foreach ($tratamientos_activos as $trat) {
+                    if ($primer_trat) {
+                        $sheet->setCellValue("A{$fila}", $nombre_cons);
+                        $primer_trat = false;
+                    } else {
+                        $sheet->setCellValue("A{$fila}", "");
+                    }
+
+                    $sheet->setCellValue("B{$fila}", $trat['nombre'] ?? '');
+                    $sheet->setCellValue("C{$fila}", (int)$trat['cantidad_pacientes']);
+                    
+                    $cant = (int)$trat['cantidad_pacientes'];
+                    $color = $cant > 10 ? self::SUCCESS : self::INFO;
+                    $sheet->getStyle("C{$fila}")->getFont()->setColor(new Color($color))->setBold(true);
+                    
+                    $fila++;
+                }
+            }
+        }
+
+        if (!$hay_tratamientos_activos) {
+            $sheet->setCellValue("A{$fila}", "No se registraron tratamientos con pacientes atendidos en este período.");
+            $sheet->mergeCells("A{$fila}:C{$fila}");
+            $fila++;
+        }
+
+        // ========== IMPACTO DE BLOQUEOS ==========
+        if (!empty($bloqueos)) {
+            $fila += 3;
+            self::agregarSeccion($sheet, 'IMPACTO DE BLOQUEOS POR DOCTOR', $fila);
+
+            $sheet->setCellValue("A{$fila}", "Doctor");
+            $sheet->setCellValue("B{$fila}", "Total Citas");
+            $sheet->setCellValue("C{$fila}", "Bloqueadas");
+            $sheet->setCellValue("D{$fila}", "% Bloqueadas");
+            self::estiloHeader($sheet->getStyle("A{$fila}:D{$fila}"));
+            $fila++;
+
+            foreach ($bloqueos as $b) {
+                $sheet->setCellValue("A{$fila}", $b['doctor'] ?? '');
+                $sheet->setCellValue("B{$fila}", $b['total_citas'] ?? 0);
+                $sheet->setCellValue("C{$fila}", $b['canceladas_por_bloqueo'] ?? 0);
+                $porcentaje = ($b['porcentaje_impacto'] ?? 0);
+                $sheet->setCellValue("D{$fila}", $porcentaje . '%');
+                
+                if ($porcentaje > 20) {
+                    $color = self::DANGER;
+                } elseif ($porcentaje > 10) {
+                    $color = self::WARNING;
+                } else {
+                    $color = self::SUCCESS;
+                }
+                $sheet->getStyle("D{$fila}")->getFont()->setColor(new Color($color))->setBold(true);
+                
+                $fila++;
+            }
+        }
+
+        foreach (['A' => 28, 'B' => 32, 'C' => 20, 'D' => 18] as $col => $ancho) {
+            $sheet->getColumnDimension($col)->setWidth($ancho);
+        }
+    }
+
+    // ==================== HOJA 5: CONSULTORIOS ====================
+    private static function crearHojaConsultorios(Spreadsheet $spreadsheet, $datos) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('🏥 Consultorios');
+
+        $cons_data = $datos['grafico_eficiencia_consultorios'] ?? ['labels' => [], 'data' => []];
+
+        $fila = 1;
+        self::agregarTitulo($sheet, 'EFICIENCIA POR CONSULTORIO', $fila);
+
+        if (empty($cons_data['labels'])) {
+            $fila += 2;
+            $sheet->setCellValue("A{$fila}", "Sin datos de consultorios en el período.");
+            return;
+        }
+
+        $fila += 2;
+        self::agregarSeccion($sheet, 'RANKING DE CONSULTORIOS', $fila);
+
+        $sheet->setCellValue("A{$fila}", "Consultorio");
+        $sheet->setCellValue("B{$fila}", "Eficiencia %");
+        $sheet->setCellValue("C{$fila}", "Estado");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        $labels = $cons_data['labels'] ?? [];
+        $data = $cons_data['data'] ?? [];
+
+        foreach ($labels as $i => $label) {
+            $ef = $data[$i] ?? 0;
+
+            $sheet->setCellValue("A{$fila}", $label);
+            $sheet->setCellValue("B{$fila}", $ef);
+
+            if ($ef >= 80) {
+                $estado = '✓ Óptimo';
+                $color = self::SUCCESS;
+            } elseif ($ef >= 60) {
+                $estado = '⚠ Bueno';
+                $color = self::WARNING;
+            } else {
+                $estado = '✗ Requiere atención';
+                $color = self::DANGER;
+            }
+
+            $sheet->setCellValue("C{$fila}", $estado);
+            $sheet->getStyle("B{$fila}:C{$fila}")->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color($color));
+            $sheet->getStyle("B{$fila}:C{$fila}")->getFont()->setColor(new Color(self::BLANCO))->setBold(true);
+
+            $fila++;
+        }
+
+        foreach (['A' => 30, 'B' => 18, 'C' => 25] as $col => $ancho) {
+            $sheet->getColumnDimension($col)->setWidth($ancho);
+        }
+    }
+
+    // ==================== HOJA 6: KPIs AVANZADOS (SIN TIEMPO) ====================
+    private static function crearHojaKPIs(Spreadsheet $spreadsheet, $datos) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('📈 KPIs');
+
+        $kpis = $datos['kpis_personalizados'] ?? [];
+        $w = $datos['widgets'] ?? [];
+
+        $fila = 1;
+        self::agregarTitulo($sheet, 'KPIs PERSONALIZADOS Y MÉTRICAS CLAVE', $fila);
+
+        // ========== MÉTRICAS DE CITAS ==========
+        $fila += 2;
+        self::agregarSeccion($sheet, 'MÉTRICAS DE CITAS', $fila);
+
+        $metricas_citas = [
+            ['Tasa de Completación', ($kpis['tasa_completacion'] ?? 0) . '%', '≥ 85%'],
+            ['Tasa de Cancelación', ($kpis['tasa_cancelacion'] ?? 0) . '%', '≤ 15%'],
+            ['Ratio Completadas:Canceladas', $kpis['ratio_completadas_canceladas'] ?? '-', '≥ 5:1'],
+            ['Total de Citas', $w['total_citas'] ?? 0, '-'],
+        ];
+
+        $sheet->setCellValue("A{$fila}", "Métrica");
+        $sheet->setCellValue("B{$fila}", "Valor");
+        $sheet->setCellValue("C{$fila}", "Meta");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        foreach ($metricas_citas as $m) {
+            $sheet->setCellValue("A{$fila}", $m[0] ?? '');
+            $sheet->setCellValue("B{$fila}", $m[1] ?? '');
+            $sheet->setCellValue("C{$fila}", $m[2] ?? '');
+            $fila++;
+        }
+
+        // ========== MÉTRICAS DE EFICIENCIA ==========
+        $fila += 2;
+        self::agregarSeccion($sheet, 'MÉTRICAS DE EFICIENCIA', $fila);
+
+        $metricas_eficiencia = [
+            ['Eficiencia Promedio Doctores', ($kpis['eficiencia_promedio_doctores'] ?? 0) . '%', '≥ 75%'],
+            ['Doctor Más Eficiente', $kpis['doctor_mas_eficiente'] ?? 'N/A', '-'],
+            ['Eficiencia Doctor Top', ($kpis['eficiencia_doctor_top'] ?? 0) . '%', '-']
+        ];
+
+        $sheet->setCellValue("A{$fila}", "Métrica");
+        $sheet->setCellValue("B{$fila}", "Valor");
+        $sheet->setCellValue("C{$fila}", "Meta");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        foreach ($metricas_eficiencia as $m) {
+            $sheet->setCellValue("A{$fila}", $m[0] ?? '');
+            $sheet->setCellValue("B{$fila}", $m[1] ?? '');
+            $sheet->setCellValue("C{$fila}", $m[2] ?? '');
+            $fila++;
+        }
+
+        // ========== MÉTRICAS DE PACIENTES ==========
+        $fila += 2;
+        self::agregarSeccion($sheet, 'MÉTRICAS DE PACIENTES', $fila);
+
+        $metricas_pacientes = [
+            ['Pacientes Nuevos', $kpis['pacientes_nuevos'] ?? 0, '-'],
+            ['Pacientes Recurrentes', $kpis['pacientes_recurrentes'] ?? 0, '-'],
+            ['Total de Pacientes Atendidos', $kpis['total_pacientes_atendidos'] ?? 0, '-'],
+            ['Tasa de Retención', ($kpis['tasa_retencion_pacientes'] ?? 0) . '%', '≥ 60%'],
+        ];
+
+        $sheet->setCellValue("A{$fila}", "Métrica");
+        $sheet->setCellValue("B{$fila}", "Valor");
+        $sheet->setCellValue("C{$fila}", "Meta");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        foreach ($metricas_pacientes as $m) {
+            $sheet->setCellValue("A{$fila}", $m[0] ?? '');
+            $sheet->setCellValue("B{$fila}", $m[1] ?? '');
+            $sheet->setCellValue("C{$fila}", $m[2] ?? '');
+            $fila++;
+        }
+
+        // ========== ANÁLISIS Y CONCLUSIONES ==========
+        $fila += 2;
+        self::agregarSeccion($sheet, 'EVALUACIÓN Y RECOMENDACIONES', $fila);
+
+        $tasa_comp = $kpis['tasa_completacion'] ?? 0;
+        $eficiencia_prom = $kpis['eficiencia_promedio_doctores'] ?? 0;
+        $retencion = $kpis['tasa_retencion_pacientes'] ?? 0;
+
+        $evaluaciones = [];
+
+        if ($tasa_comp >= 85) {
+            $evaluaciones[] = ['✅ Tasa de Completación', 'Óptima (≥85%)', 'Mantener el desempeño actual'];
+        } elseif ($tasa_comp >= 75) {
+            $evaluaciones[] = ['⚠️  Tasa de Completación', 'Adecuada (75-84%)', 'Revisar causas de cancelaciones'];
+        } else {
+            $evaluaciones[] = ['❌ Tasa de Completación', 'Por mejorar (<75%)', 'Implementar plan de mejora'];
+        }
+
+        if ($eficiencia_prom >= 75) {
+            $evaluaciones[] = ['✅ Eficiencia Promedio', 'Óptima (≥75%)', 'Excelente desempeño del equipo'];
+        } else {
+            $evaluaciones[] = ['⚠️  Eficiencia Promedio', 'Por mejorar (<75%)', 'Capacitación y seguimiento recomendado'];
+        }
+
+        if ($retencion >= 60) {
+            $evaluaciones[] = ['✅ Tasa de Retención', 'Buena (≥60%)', 'Relaciones con pacientes consolidadas'];
+        } else {
+            $evaluaciones[] = ['⚠️  Tasa de Retención', 'Por mejorar (<60%)', 'Mejorar experiencia del paciente'];
+        }
+
+        $sheet->setCellValue("A{$fila}", "Aspecto");
+        $sheet->setCellValue("B{$fila}", "Estado");
+        $sheet->setCellValue("C{$fila}", "Recomendación");
+        self::estiloHeader($sheet->getStyle("A{$fila}:C{$fila}"));
+        $fila++;
+
+        foreach ($evaluaciones as $eval) {
+            $sheet->setCellValue("A{$fila}", $eval[0] ?? '');
+            $sheet->setCellValue("B{$fila}", $eval[1] ?? '');
+            $sheet->setCellValue("C{$fila}", $eval[2] ?? '');
+            $fila++;
+        }
+
+        foreach (['A' => 35, 'B' => 25, 'C' => 35] as $col => $ancho) {
+            $sheet->getColumnDimension($col)->setWidth($ancho);
+        }
+    }
+
+    // ==================== FUNCIONES AUXILIARES ====================
+    private static function agregarTitulo($sheet, $texto, &$fila) {
+        $sheet->mergeCells("A{$fila}:F{$fila}");
+        $sheet->setCellValue("A{$fila}", $texto);
+
+        $style = $sheet->getStyle("A{$fila}");
+        $style->getFont()->setSize(16)->setBold(true)->setColor(new Color(self::BLANCO));
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color(self::HEADER_PRINCIPAL));
+        $style->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
+
+        $sheet->getRowDimension($fila)->setRowHeight(25);
+        $fila += 2;
+    }
+
+    private static function agregarSeccion($sheet, $texto, &$fila) {
+        $sheet->setCellValue("A{$fila}", $texto);
+
+        $style = $sheet->getStyle("A{$fila}");
+        $style->getFont()->setSize(12)->setBold(true)->setColor(new Color(self::BLANCO));
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color(self::HEADER_SECUNDARIO));
+
+        $sheet->getRowDimension($fila)->setRowHeight(18);
+        $fila++;
+    }
+
+    private static function agregarKPIGrande($sheet, $celda, $titulo, $valor, $color) {
+        $sheet->setCellValue($celda, $valor);
+
+        $style = $sheet->getStyle($celda);
+        $style->getFont()->setSize(20)->setBold(true)->setColor(new Color(self::BLANCO));
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color($color));
+        $style->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
+
+        $sheet->getRowDimension(substr($celda, 1))->setRowHeight(45);
+
+        $colNum = ord(substr($celda, 0, 1));
+        $fila = substr($celda, 1) + 1;
+        $colLet = chr($colNum);
+        $sheet->setCellValue("{$colLet}{$fila}", $titulo);
+        $sheet->getStyle("{$colLet}{$fila}")->getFont()->setSize(10)->setBold(true);
+        $sheet->getStyle("{$colLet}{$fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+    }
+
+    private static function estiloHeader($style) {
+        $style->getFont()->setBold(true)->setSize(11)->setColor(new Color(self::BLANCO));
+        $style->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color(self::HEADER_SECUNDARIO));
+        $style->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
+        $style->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
     }
 }

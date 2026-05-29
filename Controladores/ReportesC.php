@@ -159,6 +159,15 @@ $datos['grafico_eficiencia_consultorios'] = [
 ];
 
 
+// ================= TRATAMIENTOS POR CONSULTORIO =================
+$tratamientosRaw = ReportesM::TratamientosPorConsultorio(
+    $fecha_desde,
+    $fecha_hasta,
+    $id_consultorio_final
+);
+
+$datos['tratamientos_por_consultorio'] = is_array($tratamientosRaw) ? $tratamientosRaw : [];
+
 // ================= PACIENTES =================
 $rankingPacientes = ReportesM::RankingPacientes(
     $fecha_desde,
@@ -171,7 +180,73 @@ $datos['ranking_pacientes'] = is_array($rankingPacientes)
     ? $rankingPacientes
     : [];
 
+// ================= KPIs PERSONALIZADOS =================
+$datos['kpis_personalizados'] = $this->generarKpisPersonalizados(
+    $datos,
+    $fecha_desde,
+    $fecha_hasta
+);
+
 return $datos;
+}
+
+/**
+ * Genera KPIs personalizados basados en los datos disponibles
+ */
+private function generarKpisPersonalizados($datos, $fecha_desde, $fecha_hasta) {
+    $w = $datos['widgets'] ?? [];
+    $eficiencia = $datos['eficiencia_doctores'] ?? [];
+    $flujo = $datos['grafico_flujo_pacientes'] ?? ['data' => []];
+    $pacientes = $datos['grafico_pie_pacientes'] ?? ['data' => [0, 0]];
+
+    $total_citas = $w['total_citas'] ?? 0;
+    $citas_completadas = $w['citas_completadas'] ?? 0;
+    $citas_canceladas = $w['citas_canceladas'] ?? 0;
+    $tasa_cancelacion = $w['tasa_cancelacion'] ?? 0;
+
+    // Calcular eficiencia promedio
+    $eficiencia_promedio = 0;
+    if (!empty($eficiencia)) {
+        $eficiencia_promedio = round(
+            array_sum(array_column($eficiencia, 'eficiencia')) / count($eficiencia),
+            2
+        );
+    }
+
+    // Calcular tasa de completación
+    $tasa_completacion = ($total_citas > 0) 
+        ? round(($citas_completadas / $total_citas) * 100, 2)
+        : 0;
+
+    // Calcular pacientes nuevos vs recurrentes
+    $nuevos = $pacientes['data'][0] ?? 0;
+    $recurrentes = $pacientes['data'][1] ?? 0;
+    $total_pacientes = $nuevos + $recurrentes;
+    $tasa_retencion = ($total_pacientes > 0)
+        ? round(($recurrentes / $total_pacientes) * 100, 2)
+        : 0;
+
+    // Total de pacientes únicos este mes
+    $total_flujo = array_sum($flujo['data'] ?? []);
+
+    // Doctor más eficiente
+    $doctor_top = !empty($eficiencia) ? $eficiencia[0] : null;
+
+    return [
+        'tasa_completacion' => $tasa_completacion,
+        'tasa_cancelacion' => $tasa_cancelacion,
+        'eficiencia_promedio_doctores' => $eficiencia_promedio,
+        'tasa_retencion_pacientes' => $tasa_retencion,
+        'total_pacientes_atendidos' => $total_pacientes,
+        'pacientes_nuevos' => $nuevos,
+        'pacientes_recurrentes' => $recurrentes,
+        'doctor_mas_eficiente' => $doctor_top ? $doctor_top['doctor'] : 'N/A',
+        'eficiencia_doctor_top' => $doctor_top ? $doctor_top['eficiencia'] : 0,
+        'ratio_completadas_canceladas' => ($citas_canceladas > 0)
+            ? round($citas_completadas / $citas_canceladas, 2)
+            : '-',
+        'minutos_totales_ocupados' => (int)array_sum(array_column($eficiencia, 'minutos_ocupados'))
+    ];
 }
 
 // ================= ESTRUCTURA VACÍA =================
@@ -187,7 +262,9 @@ private function estructuraVacia() {
         'eficiencia_doctores' => [],
         'ranking_doctores' => ['top' => [], 'bottom' => []],
         'grafico_flujo_pacientes' => ['labels' => [], 'data' => []],
-        'grafico_pie_pacientes' => ['labels' => [], 'data' => []]
+        'grafico_pie_pacientes' => ['labels' => [], 'data' => []],
+        'tratamientos_por_consultorio' => [],
+        'kpis_personalizados' => []
     ];
 }
 

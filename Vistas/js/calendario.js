@@ -11,9 +11,8 @@
         // =====================================================================
         // LECTURA DE CONTEXTO (Arquitectura Limpia, sin variables globales)
         // =====================================================================
-        var contextoApp = document.getElementById('app-context');
-        var ROL_USUARIO = contextoApp ? contextoApp.getAttribute('data-rol') : '';
-        var ID_CONSULTORIO_SESION = contextoApp ? contextoApp.getAttribute('data-consultorio') : '';
+        var ROL_USUARIO = typeof window.ROL_USUARIO !== 'undefined' ? window.ROL_USUARIO : '';
+        var ID_CONSULTORIO_SESION = typeof window.ID_CONSULTORIO_SESION !== 'undefined' ? window.ID_CONSULTORIO_SESION : '';
 
         /* Select2 Inicializacion Temprana */
         try {
@@ -185,8 +184,6 @@
                             action:         'obtenerCitasAdmin',
                             id_consultorio: $('#filtro-consultorio').val() || '',
                             id_doctor:      $('#filtro-doctor').val()      || '',
-                            paciente:       $('#filtro-paciente').val()    || '',
-                            estado:         $('#filtro-estado').val()      || '',
                             start:          moment(info.start).format('YYYY-MM-DD'),
                             end:            moment(info.end).format('YYYY-MM-DD')
                         },
@@ -194,15 +191,29 @@
                             var eventosDB = normalizar(r, 'citas');
                             var eventosSeguros = [];
                             
+                            // --- NUEVO: FILTROS EN TIEMPO REAL (Client-Side) ---
+                            var fPaciente = ($('#filtro-paciente').val() || '').toLowerCase().trim();
+                            var fEstado   = $('#filtro-estado').val();
+
                             $.each(eventosDB, function(i, ev) {
-                                if (!ev.end && ev.fin) ev.end = ev.fin;
+                                var p = ev.extendedProps || ev;
                                 
+                                // 1. Filtrar por Estado
+                                var estadoEv = p.estado || ev.estado || 'Pendiente';
+                                // Si hay filtro de estado y no coincide, saltamos esta cita
+                                if (fEstado && estadoEv !== fEstado) return; 
+
+                                // 2. Filtrar por Paciente (Nombre o DNI)
+                                var nombrePac = (p.paciente || ev.title || '').toLowerCase();
+                                var dniPac    = (p.dni || '').toLowerCase();
+                                // Si escribieron algo y no coincide ni en nombre ni en DNI, saltamos esta cita
+                                if (fPaciente && !nombrePac.includes(fPaciente) && !dniPac.includes(fPaciente)) return;
+
+                                // Si pasó los filtros, procesamos la fecha para mostrarla
+                                if (!ev.end && ev.fin) ev.end = ev.fin;
                                 if (ev.start && typeof ev.start === 'string') ev.start = ev.start.replace(' ', 'T');
                                 if (ev.end && typeof ev.end === 'string') ev.end = ev.end.replace(' ', 'T');
-                                
-                                if (ev.start && ev.start.length === 10) {
-                                    ev.start = ev.start + 'T' + hAp;
-                                }
+                                if (ev.start && ev.start.length === 10) ev.start = ev.start + 'T' + hAp;
                                 
                                 ev.allDay = false; 
                                 eventosSeguros.push(ev);
@@ -442,14 +453,23 @@
                     $btnCancelar.show(); 
                 }
 
+                // 1. Mostrar Semáforo y Edición según estado
                 if (estadoCita === 'Pendiente') {
                     $btnEspera.show();
+                    $btnCurso.show(); // Permitir pasar a "En Curso" (Atendiendo) directamente
                     if (typeof ROL_USUARIO !== 'undefined' && ROL_USUARIO !== 'Doctor') $btnEditar.show();
                 } else if (estadoCita === 'En Espera') {
                     $btnCurso.show();
                     if (typeof ROL_USUARIO !== 'undefined' && ROL_USUARIO !== 'Doctor') $btnEditar.show(); 
-                } else if (estadoCita === 'En Curso') {
-                    if (typeof ROL_USUARIO !== 'undefined' && ROL_USUARIO === 'Doctor') $btnFinalizar.show();
+                } 
+
+                // 2. FLEXIBILIDAD TOTAL PARA EL DOCTOR
+                // Siempre que la cita esté "viva" (no terminada ni cancelada), 
+                // el Doctor verá el botón para Atenderla y abrir el Formulario Médico.
+                if (estadoCita !== 'Finalizada' && estadoCita !== 'Completada' && estadoCita !== 'Cancelada' && estadoCita !== 'Ausente') {
+                    if (typeof ROL_USUARIO !== 'undefined' && ROL_USUARIO === 'Doctor') {
+                        $btnFinalizar.show();
+                    }
                 }
 
                 $('#modal-detalle-cita').modal('show');
@@ -574,6 +594,10 @@
         
         $('#generar_receta_check').on('change', function() {
             $('#contenedor_receta_pdf').toggle(this.checked);
+             });
+
+            $('#generar_orden_check').on('change', function() {
+            $('#contenedor_orden').toggle(this.checked);
         });
 
         var plantillaCertificadoBase = ''; 
@@ -628,24 +652,34 @@
             renderizarCertificado();
         });
 
-        $('#select_plantilla_receta').on('change', function() {
+    
+        $('#select_plantilla_orden').on('change', function() {
             var id = $(this).val();
+            
             if (!id) { 
-                $('#receta_texto_final').val(''); 
-                if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances['receta_texto_final']) {
-                    CKEDITOR.instances['receta_texto_final'].setData('');
+                $('#orden_texto_final').data('plantilla-raw', ''); // Limpiamos la memoria oculta
+                $('#orden_texto_final').val(''); 
+                if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances['orden_texto_final']) {
+                    CKEDITOR.instances['orden_texto_final'].setData('');
                 }
                 return; 
             }
+            
             $.post(BASE_URL + 'Ajax/plantillas-documentosA.php', { action: 'obtener', id_plantilla: id }, function(r) {
                 var res = normalizar(r);
-                var texto = res.contenido || r.contenido || '';
-                $('#receta_texto_final').val(texto);
-                if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances['receta_texto_final']) {
-                    CKEDITOR.instances['receta_texto_final'].setData(texto);
+                var contenidoBase = res.contenido || r.contenido || '';
+                
+                // 1. Guardamos la plantilla base real oculta en el DOM (¡Súper seguro!)
+                $('#orden_texto_final').data('plantilla-raw', contenidoBase);
+                
+                // 2. Dejamos el editor visual limpio para que el doctor solo escriba los estudios
+                $('#orden_texto_final').val('');
+                if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances['orden_texto_final']) {
+                    CKEDITOR.instances['orden_texto_final'].setData('');
                 }
             }, 'json');
         });
+    
 
         // =========================================================================
         // 6. APERTURA DE MODALES DE ACCION
@@ -666,7 +700,7 @@
             $('#input_inicio_reposo').val(moment().format('YYYY-MM-DD'));
             $('#input_fin_reposo').val(moment().format('YYYY-MM-DD'));
 
-            $('#contenedor_certificado, #contenedor_receta_pdf').hide();
+            $('#contenedor_certificado, #contenedor_receta_pdf, #contenedor_orden').hide();
             $('#id_cita_finalizar').val(id_cita);
 
             actualizarAfiliaciones($form, id_paciente);
@@ -734,6 +768,34 @@
         // =========================================================================
         // 7. ENVIOS DE FORMULARIOS AJAX
         // =========================================================================
+
+         $('#modal-nueva-cita form, #modal-editar-cita form').on('submit', function () {
+            var $form = $(this);
+            
+           
+            $form.find('input, select').removeAttr('disabled').prop('disabled', false);
+
+            
+            var horaValue = $form.find('.select-hora-inicio').val();
+            
+            var nameAttr = $form.closest('.modal').attr('id') === 'modal-editar-cita' ? 'hora_inicio_editar' : 'hora_inicio';
+            
+            if (horaValue) {
+             
+                $form.append('<input type="hidden" name="' + nameAttr + '" value="' + horaValue + '">');
+            }
+
+            
+            var $btn = $form.find('button[type="submit"]');
+            if ($btn.attr('name')) {
+                $form.append('<input type="hidden" name="' + $btn.attr('name') + '" value="1">');
+            }
+            
+           
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Procesando...');
+
+            return true; 
+        });
         $('#form-cancelar-cita').on('submit', function (e) {
             e.preventDefault();
             var $btn = $(this).find('button[type="submit"]');
@@ -767,7 +829,36 @@
             var originalText = $btn.html();
             $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Guardando...');
 
+            // Antes de mandar el formulario, obligamos a CKEditor a actualizar el textarea nativo
+            if (typeof CKEDITOR !== 'undefined') {
+                for (var instance in CKEDITOR.instances) {
+                    CKEDITOR.instances[instance].updateElement();
+                }
+            }
+
             var formData = new FormData(this);
+            
+            // --- LIMPIEZA Y CONSTRUCCIÓN DE DOCUMENTOS ---
+            if (!$('#generar_certificado_check').is(':checked')) formData.set('certificado_texto_final', '');
+            if (!$('#generar_receta_check').is(':checked')) formData.set('receta_texto_final', '');
+            
+            if (!$('#generar_orden_check').is(':checked')) {
+                formData.set('orden_texto_final', '');
+            } else {
+                var plantillaOrdenRaw = $('#orden_texto_final').data('plantilla-raw');
+                var estudios = formData.get('orden_texto_final') || '';
+                
+                if (plantillaOrdenRaw && plantillaOrdenRaw.trim() !== '') {
+                    var diagnostico = $('textarea[name="observaciones"]').val() || 'Sin especificar';
+                    var ordenFinalHTML = plantillaOrdenRaw
+                        .replace(/{DIAGNOSTICO}/g, diagnostico)
+                        .replace(/{LISTA_ESTUDIOS_SOLICITADOS}/g, estudios)
+                        .replace(/{DETALLE_ORDEN}/g, estudios);
+                        
+                    formData.set('orden_texto_final', ordenFinalHTML);
+                } 
+            }
+
             formData.append('action', 'finalizarCita');
 
             $.ajax({
@@ -781,20 +872,19 @@
                     if (r && r.success) {
                         $('#modal-finalizar-cita').modal('hide');
                         refrescarAgendaGlobal();
-                        alert('Atencion medica registrada y finalizada correctamente.');
+                        alert('Atención médica registrada y finalizada correctamente.');
                     } else {
                         alert('Error: ' + (r.error || 'No se pudo guardar la consulta.'));
                     }
                 },
                 error: function () {
-                    alert('Error de conexion al finalizar la cita.');
+                    alert('Error de conexión al finalizar la cita.');
                 },
                 complete: function () {
                     $btn.prop('disabled', false).html(originalText);
                 }
             });
         });
-
         // =========================================================================
         // 8-10. OTROS SELECTORES
         // =========================================================================
@@ -888,44 +978,47 @@
         function actualizarHorarios(form, horaSeleccionar, idDocForzado) {
             var idDoctor       = idDocForzado || form.find('.select-doctor').val() || form.find('.doctor-oculto').val();
             var fecha          = form.find('.input-fecha').val();
-            var $selectHorario = form.find('.select-hora-inicio');
+            var $inputHorario  = form.find('.select-hora-inicio');
+            var $infoBadge     = form.find('small[id^="info-horario-doctor"]');
 
             if (!horaSeleccionar) horaSeleccionar = form.data('hora-pre');
 
+            
+            $inputHorario.prop('disabled', false);
+            $inputHorario.removeAttr('disabled');
+
+            
+            if (horaSeleccionar) {
+                var hrFmt = horaSeleccionar.length > 5 ? horaSeleccionar.substring(0, 5) : horaSeleccionar;
+                $inputHorario.val(hrFmt);
+            } else if (!$inputHorario.val()) {
+                $inputHorario.val(moment().format('HH:mm'));
+            }
+
             if (!idDoctor || !fecha) {
-                $selectHorario.empty().append('<option value="">Seleccione doctor y fecha primero</option>').prop('disabled', true);
+                $infoBadge.html('');
                 return;
             }
 
-            $selectHorario.empty().append('<option value="">Cargando horarios...</option>').prop('disabled', true);
-
+            
+            $infoBadge.html('<i class="fa fa-spinner fa-spin"></i> Consultando...');
+            
             $.post(BASE_URL + 'Ajax/citasA.php', {
                 action:    'obtenerHorariosDisponibles',
                 id_doctor: idDoctor,
                 fecha:     fecha
             }, function (r) {
-                $selectHorario.empty().append('<option value="">Seleccione hora de inicio...</option>');
                 var horarios = (r && r.success && r.data) ? (r.data.horarios || []) : [];
-
+                
                 if (horarios.length > 0) {
-                    $.each(horarios, function (i, h) {
-                        $selectHorario.append('<option value="' + h + '">' + h + '</option>');
-                    });
-                    $selectHorario.prop('disabled', false);
-                    
-                    if (horaSeleccionar) {
-                        var hrFmt = horaSeleccionar.length > 5 ? horaSeleccionar.substring(0, 5) : horaSeleccionar;
-                        // Si la hora preseleccionada no está en la lista (porque ya figura ocupada), la agregamos
-                        if ($selectHorario.find('option[value="' + hrFmt + '"]').length === 0) {
-                            $selectHorario.append('<option value="' + hrFmt + '">' + hrFmt + ' (Actual)</option>');
-                        }
-                        $selectHorario.val(hrFmt);
-                    }
+                    var horaApertura = horarios[0];
+                    var horaCierre = horarios[horarios.length - 1];
+                    $infoBadge.html('<i class="fa fa-info-circle"></i> Turnos de <b>' + horaApertura + '</b> a <b>' + horaCierre + '</b>');
                 } else {
-                    $selectHorario.append('<option value="" disabled>Sin horarios disponibles</option>');
+                    $infoBadge.html('<i class="fa fa-warning text-danger"></i> Fuera de horario');
                 }
             }, 'json').fail(function () {
-                $selectHorario.empty().append('<option value="">Error al cargar horarios</option>').prop('disabled', false);
+                $infoBadge.html('');
             });
         }
 
@@ -1033,10 +1126,17 @@
             refrescarAgendaGlobal();
         });
 
-        $('#filtro-fecha').on('change', function () {
+       $('#filtro-fecha').on('change', function () {
             var fecha = $(this).val();
             if (fecha && calendarObj) {
+                // 1. Saltar a la fecha
                 calendarObj.gotoDate(fecha);
+                // 2. Cambiar automáticamente a la vista de "Día" para que el usuario vea el cambio de inmediato
+                calendarObj.changeView('timeGridDay');
+                
+                // 3. Actualizar los botones superiores para que el botón "Día" se marque como activo
+                $('#botones-vista-calendario .btn').removeClass('active');
+                $('#botones-vista-calendario .btn[data-vista="timeGridDay"]').addClass('active');
             }
         });
 

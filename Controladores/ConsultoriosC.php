@@ -114,7 +114,7 @@ class ConsultoriosC {
             
             $horarios = $_POST["horario"] ?? [];
 
-            $actualizado = ConsultoriosM::ActualizarConsultorioM("consultorios", $datos);
+            $actualizado = ConsultoriosM::ActualizarConsultorioM($datos);
             ConsultoriosM::ActualizarHorariosM($id, $horarios);
 
             if ($actualizado) {

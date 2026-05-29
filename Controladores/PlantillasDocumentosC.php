@@ -22,6 +22,13 @@ class PlantillasDocumentosC {
             "tipo" => "certificado", 
             "origen" => "sistema"
         ];
+        // ---> NUEVO: ORDEN MÉDICA <---
+        $listaFinal[] = [
+            "id" => "def_orden", 
+            "titulo" => "Plantilla Original", 
+            "tipo" => "orden", 
+            "origen" => "sistema"
+        ];
 
         // 2. Obtenemos las de la base de datos
         $plantillasDB = PlantillasDocumentosM::ListarPlantillasM();
@@ -68,12 +75,20 @@ class PlantillasDocumentosC {
             "receta" => [
                 '{URL_LOGO_CLINICA}', '{CLINICA_NOMBRE}','{CLINICA_CUIT}','{SEDE_DIRECCION}','{SEDE_TELEFONO}','{SEDE_EMAIL}',
                 '{DOCTOR_NOMBRE}','{MATRICULA_NACIONAL}','{MATRICULA_PROVINCIAL}','{URL_FIRMA_DOCTOR}',
-                '{PACIENTE_NOMBRE}','{PACIENTE_DNI}','{FECHA_EMISION}','{DIAGNOSTICO}','{LISTA_MEDICAMENTOS}','{INDICACIONES_ADICIONALES}'
+                '{PACIENTE_NOMBRE}','{PACIENTE_DNI}', '{OBRA_SOCIAL}', '{AFILIADO_NUMERO}', '{AFILIADO_PLAN}',
+                '{FECHA_EMISION}','{DIAGNOSTICO}','{LISTA_MEDICAMENTOS}','{INDICACIONES_ADICIONALES}'
             ],
             "certificado" => [
                 '{URL_LOGO_CLINICA}', '{CLINICA_NOMBRE}','{CLINICA_CUIT}','{SEDE_DIRECCION}','{SEDE_TELEFONO}','{SEDE_EMAIL}',
                 '{DOCTOR_NOMBRE}','{MATRICULA_NACIONAL}','{MATRICULA_PROVINCIAL}','{URL_FIRMA_DOCTOR}',
-                '{PACIENTE_NOMBRE}','{PACIENTE_DNI}','{FECHA_EMISION}','{DIAGNOSTICO}','{DIAS_REPOSO}','{FECHA_INICIO_REPOSO}','{FECHA_FIN_REPOSO}'
+                '{PACIENTE_NOMBRE}','{PACIENTE_DNI}', '{OBRA_SOCIAL}', '{AFILIADO_NUMERO}', '{AFILIADO_PLAN}',
+                '{FECHA_EMISION}','{DIAGNOSTICO}','{DIAS_REPOSO}','{FECHA_INICIO_REPOSO}','{FECHA_FIN_REPOSO}'
+            ],
+            "orden" => [
+                '{URL_LOGO_CLINICA}', '{CLINICA_NOMBRE}','{CLINICA_CUIT}','{SEDE_DIRECCION}','{SEDE_TELEFONO}','{SEDE_EMAIL}',
+                '{DOCTOR_NOMBRE}','{MATRICULA_NACIONAL}','{MATRICULA_PROVINCIAL}','{URL_FIRMA_DOCTOR}',
+                '{PACIENTE_NOMBRE}','{PACIENTE_DNI}', '{OBRA_SOCIAL}', '{AFILIADO_NUMERO}', '{AFILIADO_PLAN}',
+                '{FECHA_EMISION}','{DIAGNOSTICO}','{DETALLE_ORDEN}', '{LISTA_ESTUDIOS_SOLICITADOS}'
             ]
         ];
         return $placeholders[$tipo] ?? [];

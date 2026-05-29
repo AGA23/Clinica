@@ -20,6 +20,7 @@ $tratamientos_disponibles    = $datosVista['tratamientos_disponibles'];
 $presentaciones_agrupadas    = $datosVista['presentaciones_agrupadas'];
 $plantillas_certificados     = $datosVista['plantillas_certificados'];
 $plantillas_recetas          = $datosVista['plantillas_recetas'];
+$plantillas_ordenes          = $datosVista['plantillas_ordenes'];
 ?>
 
 <style>
@@ -147,13 +148,10 @@ $plantillas_recetas          = $datosVista['plantillas_recetas'];
                     <div class="form-group">
                         <label>Estado:</label>
                         <select id="filtro-estado" class="form-control">
-                            <option value="">Todos</option>
+                            <option value="">-- Todos Activos --</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="En Espera">En Espera (Sala)</option>
                             <option value="En Curso">En Curso (Atendiendo)</option>
-                            <option value="Finalizada">Finalizada / Completada</option>
-                            <option value="Cancelada">Cancelada</option>
-                            <option value="Ausente">Ausente</option>
                         </select>
                     </div>
                 </div>
@@ -246,30 +244,34 @@ $plantillas_recetas          = $datosVista['plantillas_recetas'];
                     </dd>
                 </dl>
             </div>
-            <div class="modal-footer" style="background:#f4f4f4;">
+           <div class="modal-footer" style="background:#f4f4f4;">
                 <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cerrar</button>
                 
-                <button type="button" class="btn btn-warning btn-flat btn-semaforo"
-                    id="btn-estado-espera" data-estado="En Espera" data-label="<i class='fa fa-clock-o'></i> En Sala">
-                    <i class="fa fa-clock-o"></i> En Sala
-                </button>
-                <button type="button" class="btn btn-success btn-flat btn-semaforo"
-                    id="btn-estado-curso" data-estado="En Curso" data-label="<i class='fa fa-stethoscope'></i> Iniciar Atención">
-                    <i class="fa fa-stethoscope"></i> Iniciar Atención
-                </button>
-                
-                <?php if ($rol_sesion === 'Doctor'): ?>
-                    <button type="button" class="btn btn-primary btn-flat" id="btn-abrir-modal-finalizar">
-                        <i class="fa fa-user-md"></i> Atender / Formulario Médico
+                <!-- SOLO SECRETARIOS Y ADMINS -->
+                <?php if ($rol_sesion === 'Secretario' || $rol_sesion === 'Administrador'): ?>
+                    <button type="button" class="btn btn-warning btn-flat btn-semaforo"
+                        id="btn-estado-espera" data-estado="En Espera" style="display:none;">
+                        <i class="fa fa-clock-o"></i> En Sala
                     </button>
-                <?php endif; ?>
-                
-                <?php if ($rol_sesion === 'Administrador' || $rol_sesion === 'Secretario'): ?>
+                    
                     <button type="button" class="btn btn-default btn-flat btn-editar-cita" style="display:none;">
                         Reprogramar
                     </button>
                 <?php endif; ?>
 
+                <!-- SOLO DOCTORES Y ADMINS -->
+                <?php if ($rol_sesion === 'Doctor' || $rol_sesion === 'Administrador'): ?>
+                    <button type="button" class="btn btn-success btn-flat btn-semaforo"
+                        id="btn-estado-curso" data-estado="En Curso" style="display:none;">
+                        <i class="fa fa-stethoscope"></i> Iniciar Atención
+                    </button>
+                    
+                    <button type="button" class="btn btn-primary btn-flat" id="btn-abrir-modal-finalizar" style="display:none;">
+                        <i class="fa fa-user-md"></i> Atender / Formulario Médico
+                    </button>
+                <?php endif; ?>
+
+                <!-- BOTÓN CANCELAR (Lo muestra el JS según el estado) -->
                 <button type="button" class="btn btn-danger btn-flat btn-cancelar-cita" id="btn-abrir-modal-cancelar" style="display:none;">
                     Cancelar Cita
                 </button>
@@ -357,8 +359,8 @@ $plantillas_recetas          = $datosVista['plantillas_recetas'];
                             <input type="date" name="fecha" class="form-control input-fecha" required min="<?= date('Y-m-d') ?>">
                         </div>
                         <div class="col-md-6">
-                            <label>Hora Inicio:</label>
-                            <select name="hora_inicio" class="form-control select-hora-inicio" required disabled></select>
+                            <label>Hora Inicio: <small id="info-horario-doctor-editar" class="text-primary pull-right"></small></label>
+                           <input type="time" name="hora_inicio_editar" id="hora_inicio_editar" class="form-control select-hora-inicio" required>
                         </div>
                     </div>
 
@@ -425,7 +427,7 @@ $plantillas_recetas          = $datosVista['plantillas_recetas'];
                         </div>
                         <div class="col-md-6">
                             <label>Hora Inicio:</label>
-                            <select name="hora_inicio_editar" id="hora_inicio_editar" class="form-control select-hora-inicio" required></select>
+                           <input type="time" name="hora_inicio_editar" id="hora_inicio_editar" class="form-control select-hora-inicio" required>
                         </div>
                     </div>
                 </div>
@@ -647,14 +649,15 @@ $plantillas_recetas          = $datosVista['plantillas_recetas'];
                         </div>
                     </div>
 
-                    <div class="box box-solid box-default">
+                   <div class="box box-solid box-default">
                         <div class="box-header with-border">
                             <h4 class="box-title text-green"><i class="fa fa-file-pdf-o"></i> 4. Generación de Documentos</h4>
                         </div>
                         <div class="box-body">
                             <div class="row">
-                                <div class="col-md-6"><label><input type="checkbox" id="generar_certificado_check"> Emitir Certificado Médico</label></div>
-                                <div class="col-md-6"><label><input type="checkbox" id="generar_receta_check"> Emitir Receta en PDF</label></div>
+                                <div class="col-md-4"><label><input type="checkbox" id="generar_certificado_check"> Emitir Certificado Médico</label></div>
+                                <div class="col-md-4"><label><input type="checkbox" id="generar_receta_check"> Emitir Receta Médica</label></div>
+                                <div class="col-md-4"><label><input type="checkbox" id="generar_orden_check"> Emitir Orden Médica</label></div>
                             </div>
 
                             <div id="contenedor_certificado" style="display:none; margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
@@ -697,6 +700,23 @@ $plantillas_recetas          = $datosVista['plantillas_recetas'];
                                     </select>
                                 </div>
                                 <textarea class="form-control" name="receta_texto_final" id="receta_texto_final" rows="4"></textarea>
+                            </div>
+
+                           
+                            <div id="contenedor_orden" style="display:none; margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
+                                <div class="form-group">
+                                    <label>Plantilla Orden Médica:</label>
+                                    <select class="form-control select2" id="select_plantilla_orden" style="width:100%">
+                                        <option value="">-- Manual --</option>
+                                        <?php foreach($plantillas_ordenes as $p): ?>
+                                            <option value="<?= htmlspecialchars($p['id']) ?>"><?= htmlspecialchars($p['titulo']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Detalle de la Orden Médica (Laboratorios, Imágenes, Estudios, etc.):</label>
+                                    <textarea class="form-control" name="orden_texto_final" id="orden_texto_final" rows="4" placeholder="Ej: Solicito Hemograma completo, Radiografía de Tórax..."></textarea>
+                                </div>
                             </div>
                         </div>
                     </div>

@@ -460,6 +460,8 @@ class CitasM {
                         certificado_uuid        = :certificado_uuid,
                         receta_texto_final      = :receta_texto_final,
                         receta_uuid             = :receta_uuid,
+                        orden_texto_final       = :orden_texto_final,
+                        orden_uuid              = :orden_uuid,
                         id_tipo_pago            = :id_tipo_pago,
                         id_cobertura_aplicada   = :id_cobertura_aplicada
                     WHERE id = :id";
@@ -477,9 +479,12 @@ class CitasM {
                 ':certificado_uuid'        => $datos['certificado_uuid']        ?? null,
                 ':receta_texto_final'      => $datos['receta_texto_final']      ?? null,
                 ':receta_uuid'             => $datos['receta_uuid']             ?? null,
+                ':orden_texto_final'       => $datos['orden_texto_final']       ?? null,
+                ':orden_uuid'              => $datos['orden_uuid']              ?? null,
                 ':id_tipo_pago'            => $this->nullify($datos['id_tipo_pago']          ?? null),
                 ':id_cobertura_aplicada'   => $this->nullify($datos['id_cobertura_aplicada'] ?? null),
             ]);
+            
             if (!$ok) throw new Exception("Fallo al actualizar la cita.");
 
             $this->AsociarMedicamentosFlexibleM((int)$datos['id'], $receta_items);
@@ -498,12 +503,6 @@ class CitasM {
     // =========================================================================
 
     public function ActualizarTiemposCitaM(int $id_cita, string $nuevo_estado, int $id_usuario, string $rol_usuario): array {
-        $transiciones = [
-            'Pendiente' => ['En Espera'],
-            'En Espera' => ['En Curso', 'Pendiente'],
-            'En Curso'  => ['Completada'],
-        ];
-
         try {
             $this->pdo->beginTransaction();
 
@@ -517,15 +516,21 @@ class CitasM {
             }
 
             $estado_anterior = $cita['estado'];
-            $permitidos = $transiciones[$estado_anterior] ?? [];
 
-            if (!in_array($nuevo_estado, $permitidos, true)) {
-                $this->pdo->rollBack();
-                return [
-                    'success' => false,
-                    'error'   => "Transición de estado inválida: '{$estado_anterior}' → '{$nuevo_estado}'.",
-                ];
+            // 🔒 REGLAS ESTRICTAS DE SEGURIDAD POR ROL
+            if ($rol_usuario === 'Secretario') {
+                if ($nuevo_estado !== 'En Espera') {
+                    $this->pdo->rollBack();
+                    return ['success' => false, 'error' => 'Seguridad: El secretario solo puede pasar pacientes a "En Sala".'];
+                }
+            } elseif ($rol_usuario === 'Doctor') {
+                if ($estado_anterior !== 'En Espera') {
+                    $this->pdo->rollBack();
+                    return ['success' => false, 'error' => 'Seguridad: El doctor solo puede iniciar la atención de pacientes que ya se encuentren "En Sala".'];
+                }
             }
+
+            // Administrador tiene pase libre
 
             $col_tiempo = match($nuevo_estado) {
                 'En Espera' => ', hora_llegada = NOW()',
@@ -536,7 +541,11 @@ class CitasM {
             $upd = $this->pdo->prepare("UPDATE " . self::TABLA . " SET estado = :estado {$col_tiempo} WHERE id = :id");
             $upd->execute([':estado' => $nuevo_estado, ':id' => $id_cita]);
 
-            $this->RegistrarCambiosCita($id_cita, 'Estado (Semáforo)', $estado_anterior, $nuevo_estado, 'Usuario', $id_usuario, $rol_usuario);
+            // Solo registramos si existe la función de Logs
+            if (method_exists($this, 'RegistrarCambiosCita')) {
+                $this->RegistrarCambiosCita($id_cita, 'Estado (Semáforo)', $estado_anterior, $nuevo_estado, 'Usuario', $id_usuario, $rol_usuario);
+            }
+            
             $this->pdo->commit();
 
             return ['success' => true];
@@ -833,24 +842,39 @@ class CitasM {
     // MÉTODOS ESTÁTICOS DE DOCUMENTOS
     // =========================================================================
 
-    // ARQUITECTURA: Se elimina $tabla
-    public static function mdlObtenerDocumentoPorUuid(string $tipo, string $uuid): array|false {
-        $colUuid  = ($tipo === 'certificado') ? 'certificado_uuid'        : 'receta_uuid';
-        $colTexto = ($tipo === 'certificado') ? 'certificado_texto_final' : 'receta_texto_final';
-        $stmt = ConexionBD::getInstancia()->prepare(
-            "SELECT {$colTexto} AS contenido FROM " . self::TABLA . " WHERE {$colUuid} = :uuid LIMIT 1"
-        );
-        $stmt->execute([':uuid' => $uuid]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+   public static function mdlObtenerDocumentoPorUuid(string $columna_busqueda, string $columna_texto, string $uuid, ?int $id_paciente = null): array|false {
+        try {
+            $conexion = ConexionBD::getInstancia();
+            
+            if ($id_paciente !== null) {
+                // Seguridad estricta para rol Paciente
+                $sql = "SELECT id, {$columna_texto} FROM " . self::TABLA . " WHERE id_paciente = :id_paciente AND {$columna_busqueda} = :uuid LIMIT 1";
+                $stmt = $conexion->prepare($sql);
+                $stmt->execute([':id_paciente' => $id_paciente, ':uuid' => $uuid]);
+            } else {
+                // Roles administrativos o medicos
+                $sql = "SELECT id, {$columna_texto} FROM " . self::TABLA . " WHERE {$columna_busqueda} = :uuid LIMIT 1";
+                $stmt = $conexion->prepare($sql);
+                $stmt->execute([':uuid' => $uuid]);
+            }
+            
+            return $stmt->fetch(PDO::FETCH_ASSOC);
+            
+        } catch (PDOException $e) {
+            error_log("Error SQL en mdlObtenerDocumentoPorUuid: " . $e->getMessage());
+            return false;
+        }
     }
 
-    public static function mdlVerificarDocumentoPorUuid(string $uuid): array|false {
+  public static function mdlVerificarDocumentoPorUuid(string $uuid): array|false {
         $stmt = ConexionBD::getInstancia()->prepare(
             "(SELECT certificado_texto_final AS contenido, 'Certificado Médico' AS tipo_doc FROM " . self::TABLA . " WHERE certificado_uuid = :u1)
              UNION
-             (SELECT receta_texto_final AS contenido, 'Receta Médica' AS tipo_doc FROM " . self::TABLA . " WHERE receta_uuid = :u2)"
+             (SELECT receta_texto_final AS contenido, 'Receta Médica' AS tipo_doc FROM " . self::TABLA . " WHERE receta_uuid = :u2)
+             UNION
+             (SELECT orden_texto_final AS contenido, 'Orden Médica' AS tipo_doc FROM " . self::TABLA . " WHERE orden_uuid = :u3)"
         );
-        $stmt->execute([':u1' => $uuid, ':u2' => $uuid]);
+        $stmt->execute([':u1' => $uuid, ':u2' => $uuid, ':u3' => $uuid]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
@@ -909,7 +933,7 @@ class CitasM {
     public function BuscarEnHistorialM(array $filtros, ?string $rol, ?int $id_usuario, ?int $id_consultorio): array {
         try {
             $sql = "SELECT c.id, c.inicio, c.fin, c.estado, c.motivo, c.observaciones, c.id_paciente,
-                           c.receta_json, c.receta_uuid, c.certificado_uuid,
+                           c.receta_json, c.receta_uuid, c.certificado_uuid,c.orden_uuid,
                            CONCAT(p.apellido, ', ', p.nombre) AS nyaP,
                            CONCAT(d.nombre, ' ', d.apellido) AS doctor_atendio,
                            co.nombre AS nombre_consultorio,

@@ -17,6 +17,8 @@ $datos = $reportesControlador->obtenerDatosCompletosReporte(
     $id_consultorio
 ) ?? [];
 
+$kpis = $datos['kpis_personalizados'] ?? [];
+
 $consultorios = ($_SESSION['rol'] === 'Administrador')
     ? $reportesControlador->ObtenerListaConsultoriosC()
     : [];
@@ -258,6 +260,82 @@ function generarCapsulaGrafico($tipo, $datos, $titulo) {
                     <p><i class="fa fa-warning"></i> Tasa Cancelación</p>
                 </div>
                 <div class="icon"><i class="fa fa-exclamation-triangle"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row" style="margin-top: 30px;">
+        <div class="col-md-12">
+            <h4 style="margin-bottom: 20px; color: #333; border-bottom: 2px solid #17a2b8; padding-bottom: 10px;">
+                <i class="fa fa-star"></i> Métricas Personalizadas
+            </h4>
+        </div>
+    </div>
+ 
+    <div class="row">
+        <div class="col-md-4 col-sm-6 col-xs-12">
+            <div class="small-box stat-box" style="background: linear-gradient(135deg, #4a90e2, #357abd); color: white;">
+                <div class="inner">
+                    <h3><?= number_format($kpis['eficiencia_promedio_doctores'] ?? 0, 1) ?>%</h3>
+                    <p><i class="fa fa-heartbeat"></i> Eficiencia Promedio</p>
+                </div>
+                <div class="icon"><i class="fa fa-star"></i></div>
+            </div>
+        </div>
+     
+        <div class="col-md-4 col-sm-6 col-xs-12">
+            <div class="small-box stat-box" style="background: linear-gradient(135deg, #1abc9c, #16a085); color: white;">
+                <div class="inner">
+                    <h3><?= number_format($kpis['tasa_retencion_pacientes'] ?? 0, 1) ?>%</h3>
+                    <p><i class="fa fa-repeat"></i> Retención Pacientes</p>
+                </div>
+                <div class="icon"><i class="fa fa-user-plus"></i></div>
+            </div>
+        </div>
+     
+        <div class="col-md-4 col-sm-12 col-xs-12">
+            <div class="small-box stat-box" style="background: linear-gradient(135deg, #c0392b, #a93226); color: white;">
+                <div class="inner">
+                    <h3 style="font-size: 20px; margin-top: 15px;"><?= htmlspecialchars(substr($kpis['doctor_mas_eficiente'] ?? 'N/A', 0, 20)) ?></h3>
+                    <p><i class="fa fa-user-md"></i> Doctor Top</p>
+                </div>
+                <div class="icon"><i class="fa fa-award"></i></div>
+                <span style="font-size: 11px; color: rgba(255,255,255,0.8); display: block; margin-top: 5px; padding: 0 10px;">
+                    Eficiencia: <?= number_format($kpis['eficiencia_doctor_top'] ?? 0, 1) ?>%
+                </span>
+            </div>
+        </div>
+    </div>
+ 
+    <!-- ==================== INFORMACIÓN ADICIONAL ==================== -->
+    <div class="row" style="margin-top: 30px;">
+        <div class="col-md-12">
+            <div class="box box-widget" style="border-top: 4px solid #17a2b8; background: #f9f9f9; padding: 20px;">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div style="text-align: center; padding: 15px;">
+                            <h4 style="color: #17a2b8; margin: 0 0 10px 0;">👥 Pacientes</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: #333;">
+                                <?= $kpis['total_pacientes_atendidos'] ?? 0 ?>
+                            </div>
+                            <small style="color: #999;">
+                                Nuevos: <?= $kpis['pacientes_nuevos'] ?? 0 ?> | 
+                                Recurrentes: <?= $kpis['pacientes_recurrentes'] ?? 0 ?>
+                            </small>
+                        </div>
+                    </div>
+                    <div class="col-md-6" style="border-left: 1px solid #ddd;">
+                        <div style="text-align: center; padding: 15px;">
+                            <h4 style="color: #17a2b8; margin: 0 0 10px 0;">📊 Tasa Completación</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: #333;">
+                                <?= number_format($kpis['tasa_completacion'] ?? 0, 1) ?>%
+                            </div>
+                            <small style="color: #999;">
+                                Objetivo: ≥ 85%
+                            </small>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

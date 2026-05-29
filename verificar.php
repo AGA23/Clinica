@@ -6,11 +6,14 @@ require_once 'loader.php';
 
 // Las clases (CitasM) y la conexión a la BD ya están disponibles gracias al loader.
 
-$uuid = isset($_GET['uuid']) ? trim($_GET['uuid']) : null;
+// Se estandariza la captura usando filtros de seguridad del sistema
+$uuid = filter_input(INPUT_GET, 'uuid', FILTER_SANITIZE_SPECIAL_CHARS);
+$uuid = $uuid ? trim($uuid) : null;
 $documento = null;
 
 if ($uuid) {
     // Usamos el método que creamos en CitasM para buscar el UUID en ambas columnas.
+    // Al haber actualizado el modelo con el tercer UNION, ahora detecta ordenes medicas automaticamente.
     $documento = CitasM::mdlVerificarDocumentoPorUuid($uuid);
 }
 ?>
@@ -22,7 +25,6 @@ if ($uuid) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verificación de Documento Médico</title>
     
-    <!-- Usamos un CDN de Bootstrap para un estilo rápido y limpio -->
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
     
     <style>
@@ -36,7 +38,6 @@ if ($uuid) {
 <body>
     <div class="container">
         <div class="text-center">
-            <!-- Asumo que tienes un logo en esta ruta. Si no, quita o cambia la línea -->
             <img src="Vistas/img/plantilla/logo.png" alt="Logo Clínica" style="max-height: 80px; margin-bottom: 20px;">
         </div>
 

@@ -26,46 +26,46 @@ if (!$tipo || !$uuid) {
     die("Error: Faltan parametros para generar el documento.");
 }
 
-// Determinar las columnas a buscar segun el tipo de documento
-$columna_busqueda = ($tipo === 'receta') ? 'receta_uuid' : 'certificado_uuid';
-$columna_texto    = ($tipo === 'receta') ? 'receta_texto_final' : 'certificado_texto_final';
-// 4. CONSULTA A LA BASE DE DATOS (Con separacion de permisos)
-try {
-    $conexion = ConexionBD::getInstancia();
+// 4. MAPEO DE COLUMNAS SEGUN TIPO DE DOCUMENTO (Integracion de orden medica)
+$columnas_por_tipo = [
+    'receta' => [
+        'busqueda' => 'receta_uuid',
+        'texto'    => 'receta_texto_final'
+    ],
+    'certificado' => [
+        'busqueda' => 'certificado_uuid',
+        'texto'    => 'certificado_texto_final'
+    ],
+    'orden' => [
+        'busqueda' => 'orden_uuid',
+        'texto'    => 'orden_texto_final'
+    ]
+];
 
-    if ($_SESSION['rol'] === 'Paciente') {
-        // Seguridad estricta: El paciente solo puede ver SUS documentos
-        $sql = "SELECT id, $columna_texto FROM citas WHERE id_paciente = :id_paciente AND $columna_busqueda = :uuid LIMIT 1";
-        $stmt = $conexion->prepare($sql);
-        $stmt->execute([':id_paciente' => $_SESSION['id'], ':uuid' => $uuid]);
-    } else {
-        // Staff (Admin, Doctor, Secretario): Pueden ver cualquier documento
-        $sql = "SELECT id, $columna_texto FROM citas WHERE $columna_busqueda = :uuid LIMIT 1";
-        $stmt = $conexion->prepare($sql);
-        $stmt->execute([':uuid' => $uuid]);
-    }
-
-    $documento = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$documento) {
-        if (ob_get_length()) ob_end_clean();
-        if ($_SESSION['rol'] === 'Paciente') {
-            die("Acceso denegado: El documento solicitado no pertenece a su historial clinico o no existe.");
-        } else {
-            die("Error: El documento solicitado no existe en la base de datos.");
-        }
-    }
-
-} catch (PDOException $e) {
+if (!array_key_exists($tipo, $columnas_por_tipo)) {
     if (ob_get_length()) ob_end_clean();
-    // Imprimir el error real de la base de datos para facilitar la depuracion
-    die("Error SQL critico al consultar el documento: " . $e->getMessage() . " | Verifique que las columnas $columna_texto y $columna_busqueda existan en la tabla citas.");
-} catch (Exception $e) {
-    if (ob_get_length()) ob_end_clean();
-    die("Error general: " . $e->getMessage());
+    die("Error: Tipo de documento no valido.");
 }
 
-// 5. VALIDACION DEL CONTENIDO HTML
+$columna_busqueda = $columnas_por_tipo[$tipo]['busqueda'];
+$columna_texto    = $columnas_por_tipo[$tipo]['texto'];
+
+// 5. CONSULTA A LA BASE DE DATOS (Delegada al Modelo CitasM)
+// Definir validacion estricta para pacientes
+$id_paciente_validacion = ($_SESSION['rol'] === 'Paciente') ? $_SESSION['id'] : null;
+
+$documento = CitasM::mdlObtenerDocumentoPorUuid($columna_busqueda, $columna_texto, $uuid, $id_paciente_validacion);
+
+if (!$documento) {
+    if (ob_get_length()) ob_end_clean();
+    if ($_SESSION['rol'] === 'Paciente') {
+        die("Acceso denegado: El documento solicitado no pertenece a su historial clinico o no existe.");
+    } else {
+        die("Error: El documento solicitado no existe en la base de datos.");
+    }
+}
+
+// 6. VALIDACION DEL CONTENIDO HTML
 $html_contenido = $documento[$columna_texto];
 
 if (empty($html_contenido)) {
@@ -73,18 +73,18 @@ if (empty($html_contenido)) {
     die("Error: El documento se encontro, pero su contenido esta vacio.");
 }
 
-// 6. LIMPIEZA FINAL DEL BUFFER ANTES DE RENDERIZAR EL PDF
+// 7. LIMPIEZA FINAL DEL BUFFER ANTES DE RENDERIZAR EL PDF
 if (ob_get_length()) {
     ob_end_clean();
 }
 
-// 7. GENERACION DEL PDF (Usando Dompdf)
+// 8. GENERACION DEL PDF (Usando Dompdf)
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
 try {
     $options = new Options();
-    $options->set('isRemoteEnabled', true); // Permite cargar imagenes externas o en base64 (Firma del doctor)
+    $options->set('isRemoteEnabled', true); // Permite cargar imagenes externas o en base64
     $options->set('isHtml5ParserEnabled', true);
     
     $dompdf = new Dompdf($options);
@@ -97,9 +97,11 @@ try {
     
     $nombre_archivo = ucfirst($tipo) . "_" . date("d-m-Y") . ".pdf";
     
-    // Descargar o mostrar en el navegador (Attachment => false lo abre en una pestaña nueva)
+    // Descargar o mostrar en el navegador
     $dompdf->stream($nombre_archivo, ["Attachment" => false]);
     
 } catch (Exception $e) {
-    die("Error al compilar el PDF con Dompdf: " . $e->getMessage());
+    // Se registra el error internamente y se muestra un mensaje generico al usuario
+    error_log("Error al compilar el PDF con Dompdf: " . $e->getMessage());
+    die("Error interno al compilar el documento PDF.");
 }

@@ -74,10 +74,11 @@ if (isset($_POST["tituloEditar"])) {
                     <div class="form-group">
                         <div class="input-group">
                             <span class="input-group-addon"><i class="fa fa-file-o"></i></span>
-                            <select class="form-control input-lg" name="tipoCrear" id="tipoCrear" required>
+                         <select class="form-control input-lg" name="tipoCrear" id="tipoCrear" required>
                                 <option value="">Seleccionar tipo</option>
                                 <option value="receta">Receta</option>
                                 <option value="certificado">Certificado</option>
+                                <option value="orden">Orden Médica</option>
                             </select>
                         </div>
                     </div>
@@ -132,6 +133,7 @@ if (isset($_POST["tituloEditar"])) {
                                 <option value="">Seleccionar tipo</option>
                                 <option value="receta">Receta</option>
                                 <option value="certificado">Certificado</option>
+                                <option value="orden">Orden Médica</option>
                             </select>
                         </div>
                     </div>
@@ -195,7 +197,12 @@ $(document).ready(function(){
                 }
                 return data;
             }},
-            { "data": "tipo", "render": data => data=="receta" ? '<span class="label label-success">Receta</span>' : '<span class="label label-info">Certificado</span>' },
+           { "data": "tipo", "render": function(data) {
+                if(data === "receta") return '<span class="label label-success">Receta</span>';
+                if(data === "certificado") return '<span class="label label-warning">Certificado</span>';
+                if(data === "orden") return '<span class="label label-info">Orden Médica</span>';
+                return '<span class="label label-default">' + data + '</span>';
+            }},
             { "data": "id", "render": (data,type,row)=> {
                 // Si es del sistema, solo mostramos botón de visualizar, sin opción a borrar
                 if(row.origen === 'sistema') {
