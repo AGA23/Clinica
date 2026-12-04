@@ -21,7 +21,7 @@ echo "--- Iniciando Tarea de Envío de Recordatorios (" . date('Y-m-d H:i:s') . 
 
 // --- 3. OBTENER LA CONFIGURACIÓN DEL RECORDATORIO ---
 // Llama al modelo de plantillas para saber cuántas horas antes enviar.
-$plantilla = plantillacorreoM::ObtenerPlantillaPorIdentificador('recordatorio_cita');
+$plantilla = PlantillasCorreoM::ObtenerPlantillaPorIdentificador('recordatorio_cita');
 if (!$plantilla || empty($plantilla['tiempo_envio_horas'])) {
     die("ERROR: No se encontró la plantilla 'recordatorio_cita'. Tarea abortada.\n");
 }

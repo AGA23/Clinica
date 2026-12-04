@@ -1,5 +1,7 @@
 <?php
 
+date_default_timezone_set('America/Argentina/Buenos_Aires');
+
 // --- PASO 1: AUTOLOADER DE COMPOSER ---
 $autoloaderPath = __DIR__ . '/vendor/autoload.php';
 if (file_exists($autoloaderPath)) {
@@ -9,7 +11,7 @@ if (file_exists($autoloaderPath)) {
     // Cargar las variables de entorno desde el archivo .env para TODA la aplicación
     try {
         $dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
-        $dotenv->load();
+        $dotenv->safeLoad();
     } catch (Exception $e) {
         // Si no hay archivo .env (ej. en producción), fallará silenciosamente
     }
@@ -25,7 +27,19 @@ require_once __DIR__ . '/config.php';
 // --- PASO 3: INICIALIZACION DE SESION ---
 // Previene el error de 'Headers already sent'
 if (!headers_sent() && session_status() === PHP_SESSION_NONE) {
-    session_start();
+    if (PHP_SAPI !== 'cli') {
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => '/',
+            'secure' => $https !== '' && $https !== 'off' && $https !== '0',
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        session_start();
+    }
 }
 
 // --- PASO 4: AUTOLOADER MVC Y HELPERS ---
@@ -50,7 +64,7 @@ spl_autoload_register(function ($nombreClase) {
 // Identifica si la petición actual es AJAX (XMLHttpRequest) o espera JSON
 $esPeticionAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') || 
                   (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) ||
-                  (strpos($_SERVER['REQUEST_URI'], 'Ajax/') !== false);
+                  (strpos($_SERVER['REQUEST_URI'] ?? '', 'Ajax/') !== false);
 
 // --- PASO 5: SEGURIDAD Y TAREAS PROGRAMADAS ---
 // ARQUITECTURA: Solo ejecutamos redirecciones y procesos pesados si NO es una peticion AJAX.
