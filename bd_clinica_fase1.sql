@@ -507,6 +507,7 @@ CREATE TRIGGER `trg_citas_audit_after_update` AFTER UPDATE ON `citas` FOR EACH R
         END IF;
 
         IF NEW.inicio != OLD.inicio OR NEW.fin != OLD.fin THEN
+            SET v_hash_prev = (SELECT hash_fila FROM historial_cambios_citas WHERE id_cita = NEW.id ORDER BY id DESC LIMIT 1);
             INSERT INTO `historial_cambios_citas`
                 (`id_cita`, `id_usuario`, `usuario_modifico`, `rol_usuario`,
                  `campo_modificado`, `motivo_cambio`, `origen`,
@@ -520,7 +521,7 @@ CREATE TRIGGER `trg_citas_audit_after_update` AFTER UPDATE ON `citas` FOR EACH R
         END IF;
     END IF;
 END
-$$
+$
 DELIMITER ;
 DELIMITER $$
 CREATE TRIGGER `trg_citas_prevent_hard_delete` BEFORE DELETE ON `citas` FOR EACH ROW BEGIN
@@ -886,6 +887,13 @@ CREATE TABLE `historial_cambios_citas` (
   `id_sesion` varchar(64) DEFAULT NULL COMMENT 'ID de sesión PHP (correlaciona con otros logs)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DELIMITER $$
+CREATE TRIGGER historial_calcular_hash BEFORE INSERT ON historial_cambios_citas FOR EACH ROW
+BEGIN
+    SET NEW.id_sesion = NULL;
+    SET NEW.hash_fila = SHA2(JSON_ARRAY(NEW.id_cita,NEW.id_usuario,NEW.usuario_modifico,NEW.rol_usuario,NEW.campo_modificado,NEW.motivo_cambio,NEW.origen,NEW.valor_anterior,NEW.valor_nuevo,NEW.fecha_cambio,NEW.ip_usuario,NEW.navegador,NEW.hash_anterior),256);
+END
+$
+
 CREATE TRIGGER `trg_historial_no_delete` BEFORE DELETE ON `historial_cambios_citas` FOR EACH ROW BEGIN
     SIGNAL SQLSTATE '45000' 
         SET MESSAGE_TEXT = 'AUDITORÍA CLÍNICA: registro inmutable (Ley 26.529). Prohibido eliminar.';
