@@ -1,6 +1,14 @@
+Options -Indexes
+
+# Evitar exposición de configuración, dependencias y diagnósticos.
+<FilesMatch "(?i)^(\..*|config\.php|composer\.(json|lock)|docker-compose\.yml|Dockerfile|debug_login\.php|test_db\.php)$">
+    Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /clinica/
+    RewriteRule ^(?:Modelos|Controladores|Helpers|vendor|cron|docs|tests)(?:/|$) - [F,L,NC]
 
     # Si la petición es un archivo real, no hacer nada
     RewriteCond %{REQUEST_FILENAME} -f [OR]
