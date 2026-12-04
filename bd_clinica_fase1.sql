@@ -17,7 +17,16 @@ CREATE TABLE `administradores` (
   `eliminado_en` timestamp NULL DEFAULT NULL,
   `eliminado_por` int(11) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-DELIMITER $$
+CREATE TABLE cita_ocupacion_minuto (
+ recurso ENUM('doctor','consultorio','paciente') NOT NULL,
+ id_recurso INT NOT NULL,
+ minuto DATETIME NOT NULL,
+ id_cita INT NOT NULL,
+ PRIMARY KEY (recurso,id_recurso,minuto),
+ KEY idx_ocupacion_cita (id_cita)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DELIMITER $
 CREATE TRIGGER `trg_rol_admin` BEFORE INSERT ON `administradores` FOR EACH ROW BEGIN
     DECLARE v_rol VARCHAR(50);
     SELECT COALESCE((SELECT rol FROM usuarios WHERE id = NEW.id_usuario), '') INTO v_rol;
@@ -76,7 +85,7 @@ CREATE TABLE `atenciones_medicas` (
   `talla` smallint(5) UNSIGNED DEFAULT NULL,
   `presion_arterial` varchar(15) DEFAULT NULL,
   `fecha_registro` timestamp NOT NULL DEFAULT current_timestamp()
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DELIMITER $$
 CREATE TRIGGER `validar_atencion_delete` BEFORE DELETE ON `atenciones_medicas` FOR EACH ROW BEGIN
     DECLARE v_estado_cita VARCHAR(20);
@@ -418,6 +427,41 @@ CREATE TABLE `citas` (
   `ruta_hoja_generada` varchar(255) DEFAULT NULL COMMENT 'Documento PDF original generado por el sistema sin firmas'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DELIMITER $$
+CREATE TRIGGER cita_ocupacion_insert AFTER INSERT ON citas FOR EACH ROW
+BEGIN
+    DECLARE v_minuto DATETIME;
+    IF NEW.eliminado_en IS NULL AND NEW.estado NOT IN ('Cancelada','Ausente') THEN
+        SET v_minuto = DATE_FORMAT(NEW.inicio, '%Y-%m-%d %H:%i:00');
+        WHILE v_minuto < NEW.fin DO
+            INSERT INTO cita_ocupacion_minuto (recurso,id_recurso,minuto,id_cita) VALUES
+                ('doctor',NEW.id_doctor,v_minuto,NEW.id),
+                ('consultorio',NEW.id_consultorio,v_minuto,NEW.id),
+                ('paciente',NEW.id_paciente,v_minuto,NEW.id);
+            SET v_minuto = DATE_ADD(v_minuto, INTERVAL 1 MINUTE);
+        END WHILE;
+    END IF;
+END
+$$
+
+CREATE TRIGGER cita_ocupacion_update AFTER UPDATE ON citas FOR EACH ROW
+BEGIN
+    DECLARE v_minuto DATETIME;
+    IF NOT (NEW.inicio <=> OLD.inicio AND NEW.fin <=> OLD.fin AND NEW.id_doctor <=> OLD.id_doctor AND NEW.id_consultorio <=> OLD.id_consultorio AND NEW.id_paciente <=> OLD.id_paciente AND NEW.eliminado_en <=> OLD.eliminado_en AND (NEW.estado IN ('Cancelada','Ausente')) = (OLD.estado IN ('Cancelada','Ausente'))) THEN
+        DELETE FROM cita_ocupacion_minuto WHERE id_cita = OLD.id;
+    IF NEW.eliminado_en IS NULL AND NEW.estado NOT IN ('Cancelada','Ausente') THEN
+        SET v_minuto = DATE_FORMAT(NEW.inicio, '%Y-%m-%d %H:%i:00');
+        WHILE v_minuto < NEW.fin DO
+            INSERT INTO cita_ocupacion_minuto (recurso,id_recurso,minuto,id_cita) VALUES
+                ('doctor',NEW.id_doctor,v_minuto,NEW.id),
+                ('consultorio',NEW.id_consultorio,v_minuto,NEW.id),
+                ('paciente',NEW.id_paciente,v_minuto,NEW.id);
+            SET v_minuto = DATE_ADD(v_minuto, INTERVAL 1 MINUTE);
+        END WHILE;
+    END IF;
+    END IF;
+END
+$$
+
 CREATE TRIGGER `trg_citas_audit_after_update` AFTER UPDATE ON `citas` FOR EACH ROW BEGIN
     DECLARE v_nombre     VARCHAR(150);
     DECLARE v_rol        VARCHAR(50);
@@ -861,7 +905,7 @@ CREATE TABLE `horarios_consultorios` (
   `dia_semana` tinyint(3) UNSIGNED NOT NULL,
   `hora_apertura` time NOT NULL,
   `hora_cierre` time NOT NULL
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DELIMITER $$
 CREATE TRIGGER `validar_horario_consultorio_insert` BEFORE INSERT ON `horarios_consultorios` FOR EACH ROW BEGIN
     DECLARE v_overlaps INT;
@@ -913,7 +957,7 @@ CREATE TABLE `horarios_doctores` (
   `dia_semana` tinyint(3) UNSIGNED NOT NULL,
   `hora_inicio` time NOT NULL,
   `hora_fin` time NOT NULL
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DELIMITER $$
 CREATE TRIGGER `validar_horario_doctor_before_insert` BEFORE INSERT ON `horarios_doctores` FOR EACH ROW BEGIN
     DECLARE v_count INT; DECLARE v_overlaps INT;
@@ -1630,12 +1674,12 @@ ALTER TABLE `pacientes`
   ADD CONSTRAINT `pacientes_ibfk_1` FOREIGN KEY (`id_usuario`) REFERENCES `usuarios` (`id`);
 
 ALTER TABLE `paciente_cobertura`
-  ADD CONSTRAINT `paciente_cobertura_ibfk_1` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `paciente_cobertura_ibfk_1` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`) ON DELETE RESTRICT,
   ADD CONSTRAINT `paciente_cobertura_ibfk_2` FOREIGN KEY (`id_obra_social`) REFERENCES `obras_sociales` (`id`),
   ADD CONSTRAINT `paciente_cobertura_ibfk_3` FOREIGN KEY (`id_plan`) REFERENCES `planes_obras` (`id`);
 
 ALTER TABLE `paciente_condicion`
-  ADD CONSTRAINT `paciente_condicion_ibfk_1` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `paciente_condicion_ibfk_1` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`) ON DELETE RESTRICT,
   ADD CONSTRAINT `paciente_condicion_ibfk_2` FOREIGN KEY (`id_condicion`) REFERENCES `condiciones_clinicas` (`id`),
   ADD CONSTRAINT `paciente_condicion_ibfk_3` FOREIGN KEY (`verificado_por`) REFERENCES `doctores` (`id`) ON DELETE SET NULL;
 
@@ -1653,7 +1697,7 @@ ALTER TABLE `secretarios`
   ADD CONSTRAINT `secretarios_ibfk_2` FOREIGN KEY (`id_consultorio`) REFERENCES `consultorios` (`id`) ON DELETE SET NULL;
 
 ALTER TABLE `sugerencias_cambios_paciente`
-  ADD CONSTRAINT `sugerencias_cambios_paciente_ibfk_1` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `sugerencias_cambios_paciente_ibfk_1` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`) ON DELETE RESTRICT,
   ADD CONSTRAINT `sugerencias_cambios_paciente_ibfk_2` FOREIGN KEY (`revisado_por`) REFERENCES `doctores` (`id`) ON DELETE SET NULL;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
