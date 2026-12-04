@@ -1,6 +1,11 @@
+Options -Indexes
+<FilesMatch "(?i)(^\.|\.sql$|\.mwb$|\.log$|^config\.php$|^composer\.(json|lock)$|^docker-compose\.ya?ml$|^Dockerfile$|^debug_login\.php$|^test_db\.php$)">
+    Require all denied
+</FilesMatch>
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /clinica/
+    RewriteRule ^(?:database|docs|tests|vendor|Modelos|Controladores|Helpers|cron)(?:/|$) - [F,L,NC]
 
     # Si la petición es un archivo real, no hacer nada
     RewriteCond %{REQUEST_FILENAME} -f [OR]
