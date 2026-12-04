@@ -37,12 +37,12 @@
                 </div>
 
                 <?php
+           
                 if (isset($_POST["usuario-Ing"]) && isset($_POST["clave-Ing"])) {
-                    // Aquí asumimos que tienes un controlador general para el ingreso
-                    // Si tu clase se llama diferente, ajusta el nombre aquí.
-                    $ingreso = new AdminC(); 
-                    $ingreso->IngresarC();
+                    $ingreso = new LoginC(); 
+                    $ingreso->procesarLogin();
                 }
+               
                 ?>
             </form>
 

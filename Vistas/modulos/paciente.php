@@ -1,485 +1,255 @@
 <?php
-
-if (!isset($_SESSION["rol"])) {
-    header("Location:index.php?url=login");
+// 1. SEGURIDAD
+if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Secretario", "Doctor", "Administrador"])) {
+    header("Location: " . BASE_URL . "inicio");
     exit();
 }
 
-if (!isset($_GET["id"])) {
-    echo "<div class='alert alert-danger'>Paciente no encontrado</div>";
-    return;
+$pacientesControlador = new PacientesC();
+
+// 2. PROCESAR FORMULARIOS
+if (isset($_POST["crear_paciente"])) { 
+    $pacientesControlador->CrearPacienteC(); 
+}
+if (isset($_POST["editar_paciente"])) { 
+    $pacientesControlador->ActualizarPacienteC(); 
 }
 
-$idPaciente = intval($_GET["id"]);
+$pacientes = $pacientesControlador->ListarPacientesC();
 
-$pacientes = new PacientesC();
-$paciente = $pacientes->VerPacientePorIdC($idPaciente);
-
-if (!$paciente) {
-    echo "<div class='alert alert-danger'>Paciente no encontrado</div>";
-    return;
+$obrasSociales = [];
+if (class_exists('ObrasSocialesC')) {
+    $obrasSociales = (new ObrasSocialesC())->ObtenerTodasC();
 }
-
-$alergias = PacientesM::ObtenerCondicionesClinicasM($idPaciente,"alergia");
-$enfermedades = PacientesM::ObtenerCondicionesClinicasM($idPaciente,"enfermedad");
-
-$rol = $_SESSION["rol"];
-
-$esDoctor = $rol === "Doctor";
-$puedeEditar = in_array($rol,["Administrador","Secretario"]);
-
 ?>
 
-<style>
-
-.paciente-card{
-border-radius:10px;
-box-shadow:0 2px 10px rgba(0,0,0,0.08);
-}
-
-.card-header{
-font-weight:600;
-}
-
-.estado-verificado{
-background:#28a745;
-color:#fff;
-padding:4px 8px;
-border-radius:5px;
-font-size:12px;
-}
-
-.estado-pendiente{
-background:#ffc107;
-color:#000;
-padding:4px 8px;
-border-radius:5px;
-font-size:12px;
-}
-
-.btn-accion{
-padding:4px 10px;
-font-size:12px;
-}
-
-.alert-alergia{
-background:#ffe6e6;
-border-left:4px solid #dc3545;
-padding:10px;
-margin-bottom:15px;
-}
-
-</style>
-
-
-<div class="content-wrapper">
-
 <section class="content-header">
-<div class="container-fluid">
-
-<div class="row mb-2">
-<div class="col-sm-6">
-
-<h1>
-Ficha Clínica
-</h1>
-
-</div>
-</div>
-
-</div>
+    <h1>Gestor de Pacientes</h1>
 </section>
-
 
 <section class="content">
-
-<div class="container-fluid">
-
-<div class="row">
-
-
-<!-- PERFIL PACIENTE -->
-
-<div class="col-md-4">
-
-<div class="card paciente-card">
-
-<div class="card-body text-center">
-
-<img class="img-circle"
-style="width:120px;height:120px;object-fit:cover;margin-bottom:10px"
-src="<?php echo !empty($paciente["foto"]) ? $paciente["foto"] : "Vistas/img/pacientes/default.png"; ?>">
-
-<h3 style="margin-bottom:2px">
-
-<?php echo $paciente["nombre"]." ".$paciente["apellido"]; ?>
-
-</h3>
-
-<p style="color:#777">Paciente</p>
-
-
-<ul class="list-group list-group-unbordered">
-
-<li class="list-group-item">
-<strong>DNI</strong>
-<span class="float-right">
-<?php echo $paciente["numero_documento"]; ?>
-</span>
-</li>
-
-<?php if($puedeEditar): ?>
-
-<li class="list-group-item">
-<strong>Usuario</strong>
-<span class="float-right">
-<?php echo $paciente["usuario"]; ?>
-</span>
-</li>
-
-<li class="list-group-item">
-<strong>Email</strong>
-<span class="float-right">
-<?php echo $paciente["correo"]; ?>
-</span>
-</li>
-
-<li class="list-group-item">
-<strong>Teléfono</strong>
-<span class="float-right">
-<?php echo $paciente["telefono"]; ?>
-</span>
-</li>
-
-<?php endif; ?>
-
-</ul>
-
-</div>
-
-</div>
-
-</div>
-
-
-
-<!-- PANEL MEDICO -->
-
-<div class="col-md-8">
-
-
-<?php if(!empty($alergias)): ?>
-
-<div class="alert-alergia">
-
-<strong>⚠ Atención médica:</strong>  
-El paciente tiene alergias registradas.
-
-</div>
-
-<?php endif; ?>
-
-
-<!-- ALERGIAS -->
-
-<div class="card paciente-card">
-
-<div class="card-header bg-danger text-white">
-
-Alergias
-
-</div>
-
-<div class="card-body p-0">
-
-<table class="table table-hover">
-
-<thead>
-
-<tr>
-<th>Alergia</th>
-<th>Estado</th>
-<th width="160">Acciones</th>
-</tr>
-
-</thead>
-
-<tbody>
-
-<?php if(!empty($alergias)): ?>
-
-<?php foreach($alergias as $a): ?>
-
-<tr>
-
-<td>
-
-<strong><?php echo $a["nombre"]; ?></strong>
-
-</td>
-
-<td>
-
-<?php if(!empty($a["fecha_verificacion"])): ?>
-
-<span class="estado-verificado">
-Verificada
-</span>
-
-<?php else: ?>
-
-<span class="estado-pendiente">
-Pendiente
-</span>
-
-<?php endif; ?>
-
-</td>
-
-<td>
-
-<?php if($esDoctor && empty($a["fecha_verificacion"])): ?>
-
-<button class="btn btn-success btn-accion validar"
-data-id="<?php echo $a["id_condicion"]; ?>">
-
-Validar
-
-</button>
-
-<?php endif; ?>
-
-
-<?php if($esDoctor || $rol=="Administrador"): ?>
-
-<button class="btn btn-danger btn-accion eliminar"
-data-id="<?php echo $a["id_condicion"]; ?>">
-
-Eliminar
-
-</button>
-
-<?php endif; ?>
-
-</td>
-
-</tr>
-
-<?php endforeach; ?>
-
-<?php else: ?>
-
-<tr>
-
-<td colspan="3" class="text-center text-muted">
-
-No hay alergias registradas
-
-</td>
-
-</tr>
-
-<?php endif; ?>
-
-</tbody>
-
-</table>
-
-</div>
-
-</div>
-
-
-
-<!-- ENFERMEDADES -->
-
-<div class="card paciente-card">
-
-<div class="card-header bg-warning">
-
-Enfermedades Preexistentes
-
-</div>
-
-<div class="card-body p-0">
-
-<table class="table table-hover">
-
-<thead>
-
-<tr>
-<th>Enfermedad</th>
-<th>Estado</th>
-<th width="160">Acciones</th>
-</tr>
-
-</thead>
-
-<tbody>
-
-<?php if(!empty($enfermedades)): ?>
-
-<?php foreach($enfermedades as $e): ?>
-
-<tr>
-
-<td>
-
-<strong><?php echo $e["nombre"]; ?></strong>
-
-</td>
-
-<td>
-
-<?php if(!empty($e["fecha_verificacion"])): ?>
-
-<span class="estado-verificado">
-Verificada
-</span>
-
-<?php else: ?>
-
-<span class="estado-pendiente">
-Pendiente
-</span>
-
-<?php endif; ?>
-
-</td>
-
-<td>
-
-<?php if($esDoctor && empty($e["fecha_verificacion"])): ?>
-
-<button class="btn btn-success btn-accion validar"
-data-id="<?php echo $e["id_condicion"]; ?>">
-
-Validar
-
-</button>
-
-<?php endif; ?>
-
-
-<?php if($esDoctor || $rol=="Administrador"): ?>
-
-<button class="btn btn-danger btn-accion eliminar"
-data-id="<?php echo $e["id_condicion"]; ?>">
-
-Eliminar
-
-</button>
-
-<?php endif; ?>
-
-</td>
-
-</tr>
-
-<?php endforeach; ?>
-
-<?php else: ?>
-
-<tr>
-
-<td colspan="3" class="text-center text-muted">
-
-No hay enfermedades registradas
-
-</td>
-
-</tr>
-
-<?php endif; ?>
-
-</tbody>
-
-</table>
-
-</div>
-
-</div>
-
-
-</div>
-
-</div>
-
-</div>
-
+    <?php if (isset($_SESSION['mensaje_pacientes'])): ?>
+        <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_pacientes'] ?? 'info') ?> alert-dismissible shadow-sm">
+            <button type="button" class="close" data-dismiss="alert">×</button>
+            <?= htmlspecialchars($_SESSION['mensaje_pacientes']) ?>
+        </div>
+        <?php unset($_SESSION['mensaje_pacientes'], $_SESSION['tipo_mensaje_pacientes']); ?>
+    <?php endif; ?>
+    
+    <div class="box box-primary shadow-sm">
+        <div class="box-header with-border">
+            <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nuevo-paciente">
+                <i class="fa fa-plus"></i> Nuevo Paciente
+            </button>
+        </div>
+        <div class="box-body">
+            <div class="table-responsive">
+                <table id="tabla-pacientes" class="table table-bordered table-hover table-striped dt-responsive" width="100%">
+                    <thead class="bg-primary text-white">
+                        <tr>
+                            <th style="width: 10px;">#</th>
+                            <th>Apellido</th>
+                            <th>Nombre</th>
+                            <th>Documento</th>
+                            <th>Obra Social</th> 
+                            <th>Usuario</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($pacientes as $key => $value): ?>
+                        <tr>
+                            <td><?= ($key + 1) ?></td>
+                            <td><?= htmlspecialchars($value["apellido"]) ?></td>
+                            <td><?= htmlspecialchars($value["nombre"]) ?></td>
+                            <td><?= htmlspecialchars(($value["tipo_documento"] ?? '') . ' ' . ($value["numero_documento"] ?? 'N/A')) ?></td>
+                            <td>
+                                <?= !empty($value["nombre_obra_social"]) ? '<span class="label label-success">'.htmlspecialchars($value["nombre_obra_social"]).'</span>' : '<span class="text-muted">N/A</span>' ?>
+                            </td> 
+                            <td><?= htmlspecialchars($value["usuario"]) ?></td>
+                            <td>
+                                <div class="btn-group">
+                                    <button class="btn btn-info btn-sm btn-editar-paciente" data-id="<?= (int) $value["id"] ?>" data-toggle="modal" data-target="#modal-editar-paciente"><i class="fa fa-pencil"></i></button>
+                                    <button class="btn btn-danger btn-sm btn-eliminar-paciente" data-id="<?= (int) $value["id"] ?>" data-nombre="<?= htmlspecialchars($value['nombre'].' '.$value['apellido']) ?>"><i class="fa fa-trash"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </section>
 
+<div class="modal fade" id="modal-nuevo-paciente">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post">
+                <!-- CSRF TOKEN -->
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                
+                <div class="modal-header bg-primary text-white">
+                    <h4 class="modal-title">Registrar Nuevo Paciente</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6"><div class="form-group"><label>Nombre:</label><input type="text" name="nombre" class="form-control" required></div></div>
+                        <div class="col-md-6"><div class="form-group"><label>Apellido:</label><input type="text" name="apellido" class="form-control" required></div></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-5">
+                            <div class="form-group">
+                                <label>Tipo Documento:</label>
+                                <select name="tipo_documento" class="form-control" required>
+                                    <option value="DNI">DNI</option><option value="Pasaporte">Pasaporte</option><option value="Cédula">Cédula</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-7"><div class="form-group"><label>Número Documento:</label><input type="text" name="numero_documento" class="form-control" required></div></div>
+                    </div>
+                    <hr>
+                    <div class="form-group">
+                        <label>Obra Social:</label>
+                        <select name="id_obra_social" class="form-control select-obra-social" required>
+                            <option value="">Seleccionar...</option>
+                            <?php foreach ($obrasSociales as $os): ?>
+                                <option value="<?= (int) $os['id'] ?>"><?= htmlspecialchars($os['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group"><label>Plan:</label><select name="plan" class="form-control select-plan" disabled><option value="">Seleccione OS</option></select></div>
+                        </div>
+                        <div class="col-md-6"><div class="form-group"><label>Nro. Afiliado:</label><input type="text" name="numero_afiliado" class="form-control"></div></div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-md-6"><div class="form-group"><label>Usuario:</label><input type="text" name="usuario" id="usuario_crear" class="form-control" required></div></div>
+                        <div class="col-md-6"><div class="form-group"><label>Contraseña:</label><input type="password" name="clave" class="form-control" required></div></div>
+                    </div>
+                    <div class="form-group"><label>Correo Electrónico:</label><input type="email" name="correo" class="form-control"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" name="crear_paciente">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
+<div class="modal fade" id="modal-editar-paciente">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post">
+                <!-- CSRF TOKEN -->
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                
+                <div class="modal-header bg-warning text-white">
+                    <h4 class="modal-title">Editar Paciente</h4>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="id_editar">
+                    <div class="row">
+                        <div class="col-md-6"><div class="form-group"><label>Nombre:</label><input type="text" name="nombre" id="nombre_editar" class="form-control" required></div></div>
+                        <div class="col-md-6"><div class="form-group"><label>Apellido:</label><input type="text" name="apellido" id="apellido_editar" class="form-control" required></div></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-5">
+                            <div class="form-group"><label>Tipo Documento:</label><select name="tipo_documento" id="tipo_doc_editar" class="form-control" required><option value="DNI">DNI</option><option value="Pasaporte">Pasaporte</option></select></div>
+                        </div>
+                        <div class="col-md-7"><div class="form-group"><label>Número Documento:</label><input type="text" name="numero_documento" id="num_doc_editar" class="form-control" required></div></div>
+                    </div>
+                    <hr>
+                    <div class="form-group">
+                        <label>Obra Social:</label>
+                        <select name="id_obra_social" id="os_editar" class="form-control select-obra-social" required>
+                            <option value="">Seleccionar...</option>
+                            <?php foreach ($obrasSociales as $os): ?>
+                                <option value="<?= (int) $os['id'] ?>"><?= htmlspecialchars($os['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6"><div class="form-group"><label>Plan:</label><select name="plan" id="plan_editar" class="form-control select-plan"><option value="">Seleccionar Plan</option></select></div></div>
+                        <div class="col-md-6"><div class="form-group"><label>Nro. Afiliado:</label><input type="text" name="numero_afiliado" id="afiliado_editar" class="form-control"></div></div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-md-6"><div class="form-group"><label>Usuario:</label><input type="text" name="usuario" id="usuario_editar" class="form-control" required></div></div>
+                        <div class="col-md-6"><div class="form-group"><label>Contraseña (Opcional):</label><input type="password" name="clave" class="form-control"></div></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning" name="editar_paciente">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
-
+<?php ob_start(); ?>
 <script>
+$(document).ready(function() {
+    $('#tabla-pacientes').DataTable({ "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" }});
 
-document.addEventListener("click",function(e){
+    function cargarPlanes(idOS, $selectDestino, planPreseleccionado = null) {
+        $selectDestino.html('<option value="">Cargando...</option>').prop('disabled', true);
+        if(idOS > 0) {
+            $.post(BASE_URL + 'Ajax/pacientesA.php', { action: 'obtenerPlanes', id_obra_social: idOS }, function(r) {
+                if(typeof r === 'string') r = JSON.parse(r);
+                $selectDestino.empty().prop('disabled', false);
+                if(r.success && r.planes.length > 0) {
+                    $selectDestino.append('<option value="">Seleccionar Plan</option>');
+                    r.planes.forEach(p => $selectDestino.append(`<option value="${p.nombre_plan}">${p.nombre_plan}</option>`));
+                    if(planPreseleccionado) $selectDestino.val(planPreseleccionado);
+                } else {
+                    $selectDestino.append('<option value="General">General</option>');
+                }
+            });
+        }
+    }
 
-/* VALIDAR */
+    $('.select-obra-social').on('change', function(){
+        cargarPlanes($(this).val(), $(this).closest('.modal-body').find('.select-plan'));
+    });
 
-if(e.target.closest(".validar")){
+    $('#tabla-pacientes').on('click', '.btn-editar-paciente', function() {
+        var id = $(this).data('id');
+        $.post(BASE_URL + 'Ajax/pacientesA.php', { action: 'obtener', id_paciente: id }, function(res) {
+            var d = (typeof res === 'string') ? JSON.parse(res).datos : res.datos;
+            $('#id_editar').val(d.id);
+            $('#nombre_editar').val(d.nombre);
+            $('#apellido_editar').val(d.apellido);
+            $('#tipo_doc_editar').val(d.tipo_documento);
+            $('#num_doc_editar').val(d.numero_documento);
+            $('#usuario_editar').val(d.usuario);
+            $('#os_editar').val(d.id_obra_social);
+            $('#afiliado_editar').val(d.numero_afiliado);
+            cargarPlanes(d.id_obra_social, $('#plan_editar'), d.plan);
+        });
+    });
 
-let id = e.target.closest(".validar").dataset.id
-
-fetch("Ajax/pacientesA.php",{
-
-method:"POST",
-
-headers:{
-"Content-Type":"application/x-www-form-urlencoded"
-},
-
-body:"action=validarCondicionDoctor&id_condicion="+id
-
-})
-.then(res=>res.json())
-.then(data=>{
-
-if(data.success){
-location.reload()
-}else{
-alert(data.error)
-}
-
-})
-
-}
-
-
-/* ELIMINAR */
-
-if(e.target.closest(".eliminar")){
-
-if(!confirm("Eliminar condición?")) return
-
-let id = e.target.closest(".eliminar").dataset.id
-
-fetch("Ajax/pacientesA.php",{
-
-method:"POST",
-
-headers:{
-"Content-Type":"application/x-www-form-urlencoded"
-},
-
-body:"action=eliminarCondicionClinica&id_condicion="+id
-
-})
-.then(res=>res.json())
-.then(data=>{
-
-if(data.success){
-location.reload()
-}else{
-alert(data.error)
-}
-
-})
-
-}
-
-})
-
+    $('#tabla-pacientes').on('click', '.btn-eliminar-paciente', function() {
+        var id = $(this).data('id');
+        Swal.fire({ title: '¿Eliminar?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí' }).then((r) => {
+            if (r.isConfirmed) {
+                $.post(BASE_URL + 'Ajax/pacientesA.php', { action: 'eliminar', id_paciente: id }, function(res) {
+                    if(res.success) {
+                        location.reload();
+                    } else {
+                        Swal.fire('Error', res.error || 'No se pudo eliminar.', 'error');
+                    }
+                });
+            }
+        });
+    });
+});
 </script>
+<?php 
+global $scriptDinamico; 
+$scriptDinamico .= ob_get_clean(); 
+?>

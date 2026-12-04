@@ -4,6 +4,17 @@
 $autoloaderPath = __DIR__ . '/vendor/autoload.php';
 if (file_exists($autoloaderPath)) {
     require_once $autoloaderPath;
+    
+    // --> INICIO DEL CÓDIGO AÑADIDO PARA LA BASE DE DATOS <--
+    // Cargar las variables de entorno desde el archivo .env para TODA la aplicación
+    try {
+        $dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
+        $dotenv->load();
+    } catch (Exception $e) {
+        // Si no hay archivo .env (ej. en producción), fallará silenciosamente
+    }
+    // --> FIN DEL CÓDIGO AÑADIDO <--
+
 } else {
     die("Error crítico: No se encontró vendor/autoload.php");
 }

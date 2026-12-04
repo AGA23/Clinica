@@ -6,10 +6,10 @@
 
 ob_start();
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+// CORRECCIÓN: Apagado para evitar que warnings de PHP rompan el JSON
+ini_set('display_errors', 0); 
 
-$autoloadPath = __DIR__ . '/../vendor/autoload.php';
-if (file_exists($autoloadPath)) require_once $autoloadPath;
+// Loader se encarga del autoload de Composer, clases y el .env
 require_once __DIR__ . '/../loader.php';
 
 if (session_status() === PHP_SESSION_NONE) session_start();
@@ -28,47 +28,55 @@ try {
     switch ($accion) {
         
         case 'obtener_presentaciones':
-            $id_farmaco = filter_input(INPUT_POST, 'id_farmaco', FILTER_VALIDATE_INT);
-            if ($id_farmaco && class_exists('MedicamentosM')) {
+            // CORRECCIÓN: Uso más seguro de captura de POST
+            $id_farmaco = (int)($_POST['id_farmaco'] ?? 0);
+            
+            if ($id_farmaco > 0) {
                 $presentaciones = MedicamentosM::ObtenerPresentacionesPorFarmacoM($id_farmaco);
                 $respuesta = ['success' => true, 'presentaciones' => $presentaciones];
             } else {
-                $respuesta = ['success' => false, 'error' => 'ID de fármaco no válido o modelo faltante.'];
+                $respuesta = ['success' => false, 'error' => 'ID de fármaco no válido.'];
             }
             break;
 
         case 'crear_presentacion':
             $datos = [
-                'id_farmaco'    => filter_input(INPUT_POST, 'id_farmaco', FILTER_VALIDATE_INT),
-                'presentacion'  => trim($_POST['presentacion'] ?? ''),
-                'observaciones' => trim($_POST['observaciones'] ?? ''),
-                'es_cronico'    => filter_input(INPUT_POST, 'es_cronico', FILTER_VALIDATE_INT) ? 1 : 0
+                'id_farmaco'    => (int)($_POST['id_farmaco'] ?? 0),
+                'presentacion'  => htmlspecialchars(trim($_POST['presentacion'] ?? '')),
+                'observaciones' => htmlspecialchars(trim($_POST['observaciones'] ?? '')),
+                'es_cronico'    => !empty($_POST['es_cronico']) ? 1 : 0
             ];
             
-            if ($datos['id_farmaco'] && !empty($datos['presentacion']) && class_exists('MedicamentosM')) {
+            if ($datos['id_farmaco'] > 0 && !empty($datos['presentacion'])) {
                 $resultado = MedicamentosM::CrearPresentacionM($datos);
                 $respuesta = ['success' => $resultado, 'error' => $resultado ? '' : 'No se pudo crear.'];
             } else {
-                $respuesta = ['success' => false, 'error' => 'Faltan datos para crear la presentación.'];
+                $respuesta = ['success' => false, 'error' => 'Faltan datos obligatorios para crear la presentación.'];
             }
             break;
 
         case 'eliminar_presentacion':
-            $id_presentacion = filter_input(INPUT_POST, 'id_presentacion', FILTER_VALIDATE_INT);
-            if ($id_presentacion && class_exists('MedicamentosM')) {
+            $id_presentacion = (int)($_POST['id_presentacion'] ?? 0);
+            
+            if ($id_presentacion > 0) {
                 $resultado = MedicamentosM::EliminarPresentacionM($id_presentacion);
-                $respuesta = ['success' => $resultado, 'error' => $resultado ? '' : 'No se pudo eliminar.'];
+                // Si retorna false, el modelo ya aplicó el Soft-Delete si había llave foránea
+                $respuesta = [
+                    'success' => $resultado, 
+                    'error' => $resultado ? '' : 'No se pudo eliminar. Si está en uso, ha sido desactivada lógicamente.'
+                ];
             } else {
                 $respuesta = ['success' => false, 'error' => 'ID de presentación no válido.'];
             }
             break;
 
         case 'eliminar_farmaco':
-            $id_farmaco = filter_input(INPUT_POST, 'id_farmaco', FILTER_VALIDATE_INT);
-            if ($id_farmaco && class_exists('MedicamentosC')) {
+            $id_farmaco = (int)($_POST['id_farmaco'] ?? 0);
+            
+            if ($id_farmaco > 0) {
                 $respuesta = (new MedicamentosC())->EliminarFarmacoC($id_farmaco);
             } else {
-                $respuesta = ['success' => false, 'error' => 'ID inválido o Controlador no encontrado.'];
+                $respuesta = ['success' => false, 'error' => 'ID inválido.'];
             }
             break;
 
@@ -84,11 +92,9 @@ try {
 } catch (Throwable $e) {
     if (ob_get_length()) ob_clean();
     http_response_code(500);
+    error_log("Error en medicamentosA.php: " . $e->getMessage());
     echo json_encode([
         'success' => false,
-        'error'   => 'Error interno en el servidor al procesar medicamentos.',
-        'message' => $e->getMessage(),
-        'file'    => basename($e->getFile()),
-        'line'    => $e->getLine()
+        'error'   => 'Error interno en el servidor.'
     ]);
 }

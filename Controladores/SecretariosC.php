@@ -1,164 +1,276 @@
 <?php
+declare(strict_types=1);
 
-class SecretariosC {
+require_once __DIR__ . '/../Modelos/SecretariosM.php';
 
+class SecretariosC
+{
     // =========================================================================
-    //  GESTIÓN DEL PROPIO PERFIL (Para el Secretario)
+    //  GESTIÓN DEL PROPIO PERFIL (Secretario)
     // =========================================================================
-    public function ObtenerPerfilSecretarioC() {
-        if (isset($_SESSION['id']) && $_SESSION['rol'] === 'Secretario') {
-            return SecretariosM::ObtenerPerfilSecretarioM($_SESSION['id']);
+
+    /** Perfil del secretario logueado, o null si no hay sesión válida. */
+    public function ObtenerPerfilSecretarioC(): ?array
+    {
+        if (!isset($_SESSION['id'], $_SESSION['rol']) || $_SESSION['rol'] !== 'Secretario') {
+            return null;
         }
-        return null;
-    }
-
-    public function ActualizarPerfilSecretarioC() {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['idSecretario'])) {
-            $id_secretario = filter_input(INPUT_POST, 'idSecretario', FILTER_VALIDATE_INT);
-
-            if ($_SESSION['id'] != $id_secretario || $_SESSION['rol'] !== 'Secretario') {
-                AlertasHelper::redirigir("inicio", "Acción no permitida.", "danger", "mensaje_perfil");
-                return;
-            }
-            
-            try {
-                $rutaFoto = ArchivosHelper::procesarImagen(
-                    $_FILES["fotoE"] ?? [], 
-                    "Vistas/img/secretarios/", 
-                    $id_secretario . "-" . time(), 
-                    $_POST["fotoActual"], 
-                    ArchivosHelper::MAX_FOTO_MB 
-                );
-
-                $clave = !empty(trim($_POST['claveE'])) 
-                         ? password_hash(trim($_POST['claveE']), PASSWORD_DEFAULT) 
-                         : $_POST['claveActual'];
-
-                $datos = [
-                    "id"       => $id_secretario,
-                    "nombre"   => trim($_POST['nombreE']),
-                    "apellido" => trim($_POST['apellidoE']),
-                    "usuario"  => trim($_POST['usuarioE']),
-                    "clave"    => $clave,
-                    "foto"     => $rutaFoto
-                ];
-
-                if (SecretariosM::ActualizarPerfilSecretarioM($datos)) {
-                    $_SESSION['nombre'] = $datos['nombre'];
-                    $_SESSION['apellido'] = $datos['apellido'];
-                    $_SESSION['foto'] = $datos['foto'];
-                    
-                    AlertasHelper::redirigir("perfil-secretario", "Perfil actualizado correctamente.", "success", "mensaje_perfil");
-                } else {
-                    AlertasHelper::redirigir("perfil-secretario", "Error: No se pudo actualizar el perfil.", "danger", "mensaje_perfil");
-                }
-            } catch (Exception $e) {
-                AlertasHelper::redirigir("perfil-secretario", $e->getMessage(), "danger", "mensaje_perfil");
-            }
+        try {
+            return SecretariosM::obtenerPorId((int) $_SESSION['id']);
+        } catch (SecretarioException $e) {
+            error_log('[SecretariosC::ObtenerPerfilSecretarioC] ' . $e->getMessage());
+            return null;
         }
     }
 
-    // =========================================================================
-    //  GESTIÓN GENERAL (Solo para Administradores)
-    // =========================================================================
-    
-    public function VerSecretariosC() {
-        return SecretariosM::VerSecretariosM();
-    }
-
-    public function CrearSecretarioC() {
-        if (isset($_POST["crearSecretario"])) {
-            if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
-                AlertasHelper::redirigir("secretarios", "Acción no permitida.", "danger", "mensaje_secretarios");
-                return;
-            }
-
-            $datosC = [
-                "nombre"   => trim($_POST["nombre"]),
-                "apellido" => trim($_POST["apellido"]),
-                "usuario"  => trim($_POST["usuario"]),
-                "clave"    => password_hash($_POST["clave"], PASSWORD_DEFAULT),
-                "rol"      => "Secretario"
-            ];
-            
-            if (SecretariosM::CrearSecretarioM($datosC)) {
-                AlertasHelper::redirigir("secretarios", "Perfil de secretario creado correctamente.", "success", "mensaje_secretarios");
-            } else {
-                AlertasHelper::redirigir("secretarios", "Error al crear el perfil. (Verifique que el usuario no exista).", "danger", "mensaje_secretarios");
-            }
+    /** Actualización self-service. El modelo hashea la clave y valida ownership. */
+    public function ActualizarPerfilSecretarioC(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['idSecretario'])) {
+            return;
         }
-    }
 
-    public function ActualizarSecretarioC() {
-        if (isset($_POST["editarSecretario"])) {
-            if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
-                AlertasHelper::redirigir("secretarios", "Acción no permitida.", "danger", "mensaje_secretarios");
-                return;
-            }
+        $idSecretario = filter_input(INPUT_POST, 'idSecretario', FILTER_VALIDATE_INT);
+        if ($idSecretario === false || $idSecretario === null) {
+            AlertasHelper::redirigir("perfil-secretario", "ID inválido.", "danger", "mensaje_perfil");
+            return;
+        }
 
-            $datosC = [
-                "id"             => filter_input(INPUT_POST, 'idSecretario', FILTER_VALIDATE_INT),
-                "apellido"       => trim($_POST["apellidoE"]),
-                "nombre"         => trim($_POST["nombreE"]),
-                "usuario"        => trim($_POST["usuarioE"]),
-                "id_consultorio" => empty($_POST["consultorioE"]) ? null : filter_input(INPUT_POST, 'consultorioE', FILTER_VALIDATE_INT),
-                "clave"          => null 
+        // Guard de sesión: solo el dueño del perfil
+        if (!isset($_SESSION['id'], $_SESSION['rol'])
+            || $_SESSION['rol'] !== 'Secretario'
+            || (int) $_SESSION['id'] !== $idSecretario) {
+            AlertasHelper::redirigir("inicio", "Acción no permitida.", "danger", "mensaje_perfil");
+            return;
+        }
+
+        try {
+            // 1) Foto: sube nueva, mantiene la actual, o queda null (borrar)
+            $rutaFoto = ArchivosHelper::procesarImagen(
+                $_FILES["fotoE"] ?? [],
+                "Vistas/img/secretarios/",
+                $idSecretario . "-" . time(),
+                $_POST["fotoActual"] ?? null,
+                ArchivosHelper::MAX_FOTO_MB
+            );
+
+            $datos = [
+                "id"       => $idSecretario,
+                "nombre"   => trim((string) ($_POST['nombreE']   ?? '')),
+                "apellido" => trim((string) ($_POST['apellidoE'] ?? '')),
+                "usuario"  => trim((string) ($_POST['usuarioE']  ?? '')),
+                "foto"     => $rutaFoto,
             ];
 
-            if (!empty($_POST["claveE"])) {
-                $datosC["clave"] = password_hash($_POST["claveE"], PASSWORD_DEFAULT);
+            // 2) Clave: solo si el usuario escribió una nueva (el modelo la hashea)
+            $claveNueva = trim((string) ($_POST['claveE'] ?? ''));
+            if ($claveNueva !== '') {
+                $datos["clave"] = $claveNueva;
             }
 
-            if (SecretariosM::ActualizarSecretarioAdminM($datosC)) {
-                AlertasHelper::redirigir("secretarios", "Perfil actualizado correctamente.", "success", "mensaje_secretarios");
-            } else {
-                AlertasHelper::redirigir("secretarios", "Error al actualizar el perfil.", "danger", "mensaje_secretarios");
-            }
-        }
-    }
-    
-    public function BorrarSecretarioC() {
-        if (isset($_GET["borrar_id"])) {
-            if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
-                AlertasHelper::redirigir("secretarios", "Acción no permitida.", "danger", "mensaje_secretarios");
-                return;
-            }
+            // 3) Defensa en profundidad: pasar id_usuario si está en sesión
+            $idUsuarioSesion = isset($_SESSION['id_usuario']) ? (int) $_SESSION['id_usuario'] : null;
+            SecretariosM::actualizarPerfil($datos, $idUsuarioSesion);
 
-            $id = filter_input(INPUT_GET, 'borrar_id', FILTER_VALIDATE_INT);
-            
-            if (isset($_GET['foto']) && !empty($_GET['foto']) && $_GET['foto'] !== 'Vistas/img/defecto.png') {
-                // Validación para evitar Path Traversal
-                $foto_limpia = str_replace(['../', '..\\'], '', $_GET['foto']);
-                $rutaFoto = ROOT_PATH . $foto_limpia;
-                if (file_exists($rutaFoto)) {
-                    unlink($rutaFoto);
-                }
-            }
+            $_SESSION['nombre']   = $datos['nombre'];
+            $_SESSION['apellido'] = $datos['apellido'];
+            $_SESSION['foto']     = $datos['foto'];
 
-            if (SecretariosM::BorrarSecretarioM($id)) {
-                AlertasHelper::redirigir("secretarios", "Perfil eliminado correctamente.", "success", "mensaje_secretarios");
-            } else {
-                AlertasHelper::redirigir("secretarios", "Error al eliminar el perfil.", "danger", "mensaje_secretarios");
-            }
+            AlertasHelper::redirigir("perfil-secretario", "Perfil actualizado correctamente.", "success", "mensaje_perfil");
+        } catch (SecretarioDatosInvalidosException | SecretarioDuplicadoException $e) {
+            AlertasHelper::redirigir("perfil-secretario", $e->getMessage(), "warning", "mensaje_perfil");
+        } catch (SecretarioNoAutorizadoException | SecretarioNoEncontradoException $e) {
+            AlertasHelper::redirigir("perfil-secretario", $e->getMessage(), "danger", "mensaje_perfil");
+        } catch (SecretarioPersistenciaException $e) {
+            error_log('[SecretariosC::ActualizarPerfilSecretarioC] ' . $e->getMessage());
+            AlertasHelper::redirigir("perfil-secretario", "Error al actualizar el perfil.", "danger", "mensaje_perfil");
+        } catch (Throwable $e) {
+            error_log('[SecretariosC::ActualizarPerfilSecretarioC] ' . $e->getMessage());
+            AlertasHelper::redirigir("perfil-secretario", "Error inesperado.", "danger", "mensaje_perfil");
         }
     }
 
     // =========================================================================
-    //  MÉTODOS PARA PETICIONES AJAX
+    //  GESTIÓN GENERAL (Administrador)
     // =========================================================================
-    
-    public function ObtenerSecretarioAjaxC($id) {
-        if (!$id || $id <= 0) {
+
+    public function VerSecretariosC(): array
+    {
+        try {
+            return SecretariosM::listar();
+        } catch (SecretarioPersistenciaException $e) {
+            error_log('[SecretariosC::VerSecretariosC] ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    public function CrearSecretarioC(): void
+    {
+        if (!isset($_POST["crearSecretario"])) {
+            return;
+        }
+        if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
+            AlertasHelper::redirigir("secretarios", "Acción no permitida.", "danger", "mensaje_secretarios");
+            return;
+        }
+
+        $datosC = [
+            "nombre"         => trim((string) ($_POST["nombre"]   ?? '')),
+            "apellido"       => trim((string) ($_POST["apellido"] ?? '')),
+            "usuario"        => trim((string) ($_POST["usuario"]  ?? '')),
+            "clave"          => (string) ($_POST["clave"] ?? ''),
+            "email"          => !empty($_POST["email"])       ? trim((string) $_POST["email"]) : null,
+            "id_consultorio" => !empty($_POST["consultorio"]) ? (int) $_POST["consultorio"]    : null,
+        ];
+
+        try {
+            SecretariosM::crear($datosC);
+            AlertasHelper::redirigir("secretarios", "Perfil de secretario creado correctamente.", "success", "mensaje_secretarios");
+        } catch (SecretarioDatosInvalidosException $e) {
+            AlertasHelper::redirigir("secretarios", $e->getMessage(), "warning", "mensaje_secretarios");
+        } catch (SecretarioDuplicadoException $e) {
+            AlertasHelper::redirigir("secretarios", $e->getMessage(), "danger", "mensaje_secretarios");
+        } catch (SecretarioPersistenciaException $e) {
+            error_log('[SecretariosC::CrearSecretarioC] ' . $e->getMessage());
+            AlertasHelper::redirigir("secretarios", "Error al crear el perfil.", "danger", "mensaje_secretarios");
+        }
+    }
+
+    public function ActualizarSecretarioC(): void
+    {
+        if (!isset($_POST["editarSecretario"])) {
+            return;
+        }
+        if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
+            AlertasHelper::redirigir("secretarios", "Acción no permitida.", "danger", "mensaje_secretarios");
+            return;
+        }
+
+        $idSecretario = filter_input(INPUT_POST, 'idSecretario', FILTER_VALIDATE_INT);
+        if ($idSecretario === false || $idSecretario === null) {
+            AlertasHelper::redirigir("secretarios", "ID inválido.", "danger", "mensaje_secretarios");
+            return;
+        }
+
+        $datosC = [
+            "nombre"         => trim((string) ($_POST["nombreE"]   ?? '')),
+            "apellido"       => trim((string) ($_POST["apellidoE"] ?? '')),
+            "usuario"        => trim((string) ($_POST["usuarioE"]  ?? '')),
+            "id_consultorio" => empty($_POST["consultorioE"]) ? null : (int) $_POST["consultorioE"],
+        ];
+
+        // Solo enviar clave si el admin escribió una nueva
+        $claveNueva = trim((string) ($_POST["claveE"] ?? ''));
+        if ($claveNueva !== '') {
+            $datosC["clave"] = $claveNueva; // el modelo la hashea
+        }
+
+        try {
+            SecretariosM::actualizarDesdeAdmin($idSecretario, $datosC);
+            AlertasHelper::redirigir("secretarios", "Perfil actualizado correctamente.", "success", "mensaje_secretarios");
+        } catch (SecretarioDatosInvalidosException | SecretarioDuplicadoException $e) {
+            AlertasHelper::redirigir("secretarios", $e->getMessage(), "warning", "mensaje_secretarios");
+        } catch (SecretarioNoEncontradoException $e) {
+            AlertasHelper::redirigir("secretarios", $e->getMessage(), "danger", "mensaje_secretarios");
+        } catch (SecretarioPersistenciaException $e) {
+            error_log('[SecretariosC::ActualizarSecretarioC] ' . $e->getMessage());
+            AlertasHelper::redirigir("secretarios", "Error al actualizar el perfil.", "danger", "mensaje_secretarios");
+        }
+    }
+
+    public function BorrarSecretarioC(): void
+    {
+        if (!isset($_GET["borrar_id"])) {
+            return;
+        }
+        if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
+            AlertasHelper::redirigir("secretarios", "Acción no permitida.", "danger", "mensaje_secretarios");
+            return;
+        }
+
+        $id = filter_input(INPUT_GET, 'borrar_id', FILTER_VALIDATE_INT);
+        if ($id === false || $id === null || $id <= 0) {
+            AlertasHelper::redirigir("secretarios", "ID inválido.", "danger", "mensaje_secretarios");
+            return;
+        }
+
+        try {
+            // Soft-delete. El modelo es idempotente si ya estaba eliminado.
+            $idUsuarioSesion = isset($_SESSION['id_usuario']) ? (int) $_SESSION['id_usuario'] : null;
+            SecretariosM::eliminar($id, $idUsuarioSesion);
+
+            // Borrar foto del disco sólo si el borrado lógico tuvo éxito
+            $foto = isset($_GET['foto']) ? (string) $_GET['foto'] : '';
+            if ($foto !== '' && $foto !== 'Vistas/img/defecto.png') {
+                self::eliminarFotoSeguro($foto);
+            }
+
+            AlertasHelper::redirigir("secretarios", "Perfil eliminado correctamente.", "success", "mensaje_secretarios");
+        } catch (SecretarioNoEncontradoException $e) {
+            AlertasHelper::redirigir("secretarios", $e->getMessage(), "warning", "mensaje_secretarios");
+        } catch (SecretarioPersistenciaException $e) {
+            error_log('[SecretariosC::BorrarSecretarioC] ' . $e->getMessage());
+            AlertasHelper::redirigir("secretarios", "Error al eliminar el perfil.", "danger", "mensaje_secretarios");
+        }
+    }
+
+    // =========================================================================
+    //  AJAX
+    // =========================================================================
+
+    /** Devuelve el secretario sin la clave (el modelo ya no la incluye). */
+    public function ObtenerSecretarioAjaxC($id): array
+    {
+        if (!is_numeric($id) || (int) $id <= 0) {
             return ['success' => false, 'error' => 'ID inválido.'];
         }
 
-        $secretario = SecretariosM::VerUnSecretarioM($id);
-        
-        if ($secretario) {
-            unset($secretario['clave']); // Por seguridad, nunca enviar la contraseña al frontend
-            return ['success' => true, 'datos' => $secretario];
-        } else {
+        try {
+            $secretario = SecretariosM::obtenerPorId((int) $id);
+        } catch (SecretarioPersistenciaException $e) {
+            error_log('[SecretariosC::ObtenerSecretarioAjaxC] ' . $e->getMessage());
+            return ['success' => false, 'error' => 'Error interno.'];
+        }
+
+        if ($secretario === null) {
             return ['success' => false, 'error' => 'Secretario no encontrado.'];
+        }
+
+        return ['success' => true, 'datos' => $secretario];
+    }
+
+    // =========================================================================
+    //  HELPERS PRIVADOS
+    // =========================================================================
+
+    /**
+     * Borra una foto del disco validando que esté dentro de
+     * Vistas/img/secretarios/ (mitiga path traversal).
+     */
+    private static function eliminarFotoSeguro(string $rutaRelativa): void
+    {
+        $rutaRelativa = str_replace('\\', '/', $rutaRelativa);
+
+        // Sólo rutas relativas dentro del directorio esperado
+        if (strpos($rutaRelativa, 'Vistas/img/secretarios/') !== 0) {
+            return;
+        }
+        if (strpos($rutaRelativa, '..') !== false) {
+            return;
+        }
+
+        $baseDir = realpath(ROOT_PATH . 'Vistas/img/secretarios/');
+        $ruta    = realpath(ROOT_PATH . $rutaRelativa);
+
+        if ($baseDir === false || $ruta === false) {
+            return;
+        }
+        // Verificar que el archivo esté realmente dentro del directorio
+        if (strpos($ruta, $baseDir . DIRECTORY_SEPARATOR) !== 0) {
+            return;
+        }
+        if (is_file($ruta)) {
+            @unlink($ruta);
         }
     }
 }

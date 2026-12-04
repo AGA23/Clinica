@@ -77,6 +77,11 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
     <title>Clinica - <?= htmlspecialchars($rol) ?></title>
     <base href="<?= BASE_URL ?>">
 
+    <!-- ETIQUETA CSRF AGREGADA AQUÍ -->
+    <?php if (!empty($_SESSION['csrf_token'])): ?>
+        <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+    <?php endif; ?>
+
     <script>
         var BASE_URL = "<?= BASE_URL ?>";
     </script>
@@ -127,6 +132,7 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 <script src="Vistas/js/historiaClinica.js"></script>
 <script src="Vistas/js/medicamentos.js"></script>
 <script src="Vistas/js/doctores.js"></script>
+<script src="Vistas/js/logCitas.js"></script>
 <?php
 global $scriptDinamico;
 if (isset($scriptDinamico)) echo $scriptDinamico;

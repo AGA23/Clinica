@@ -22,11 +22,17 @@ class PlantillasDocumentosC {
             "tipo" => "certificado", 
             "origen" => "sistema"
         ];
-        // ---> NUEVO: ORDEN MÉDICA <---
         $listaFinal[] = [
             "id" => "def_orden", 
             "titulo" => "Plantilla Original", 
             "tipo" => "orden", 
+            "origen" => "sistema"
+        ];
+        // ADAPTACIÓN: Nueva plantilla base para la Hoja de Servicio
+        $listaFinal[] = [
+            "id" => "def_hoja_servicio", 
+            "titulo" => "Plantilla Original", 
+            "tipo" => "hoja_servicio", 
             "origen" => "sistema"
         ];
 
@@ -67,10 +73,11 @@ class PlantillasDocumentosC {
             return file_get_contents($rutaArchivo);
         }
         
-        return '<div class="alert alert-warning">Plantilla predeterminada no encontrada.</div>';
+        return '<div class="alert alert-warning">Plantilla predeterminada no encontrada. Se creará un documento en blanco.</div>';
     }
 
     public function ObtenerPlaceholdersC($tipo) {
+        // Estas son las variables mágicas que el usuario puede usar en el editor
         $placeholders = [
             "receta" => [
                 '{URL_LOGO_CLINICA}', '{CLINICA_NOMBRE}','{CLINICA_CUIT}','{SEDE_DIRECCION}','{SEDE_TELEFONO}','{SEDE_EMAIL}',
@@ -89,6 +96,14 @@ class PlantillasDocumentosC {
                 '{DOCTOR_NOMBRE}','{MATRICULA_NACIONAL}','{MATRICULA_PROVINCIAL}','{URL_FIRMA_DOCTOR}',
                 '{PACIENTE_NOMBRE}','{PACIENTE_DNI}', '{OBRA_SOCIAL}', '{AFILIADO_NUMERO}', '{AFILIADO_PLAN}',
                 '{FECHA_EMISION}','{DIAGNOSTICO}','{DETALLE_ORDEN}', '{LISTA_ESTUDIOS_SOLICITADOS}'
+            ],
+            // CORRECCIÓN: Actualizado con las variables exactas de tu diseño HTML
+            "hoja_servicio" => [
+                '{LOGO_CLINICA}', '{CLINICA_NOMBRE}', '{CLINICA_CUIT}', '{SEDE_DIRECCION}', '{SEDE_TELEFONO}', '{SEDE_EMAIL}',
+                '{NUMERO_SERVICIO}', '{FECHA_SERVICIO}', 
+                '{PACIENTE_NOMBRE}', '{PACIENTE_DNI}', '{OBRA_SOCIAL}', '{AFILIADO_NUMERO}', '{AFILIADO_PLAN}',
+                '{TIPO_ATENCION}', '{LISTA_TRATAMIENTOS}', '{DETALLE_ATENCION}', '{OBSERVACIONES}',
+                '{DOCTOR_NOMBRE}', '{MATRICULA_NACIONAL}', '{MATRICULA_PROVINCIAL}', '{URL_FIRMA_DOCTOR}'
             ]
         ];
         return $placeholders[$tipo] ?? [];
@@ -100,7 +115,7 @@ class PlantillasDocumentosC {
     
     public function CrearPlantillaC() {
         if (isset($_POST["tituloCrear"])) {
-            if (preg_match('/^[a-zA-Z0-9ñÑáéíóúÁÉÍÓÚ ]+$/', $_POST["tituloCrear"])) {
+            if (preg_match('/^[a-zA-Z0-9ñÑáéíóúÁÉÍÓÚ \-_]+$/', $_POST["tituloCrear"])) { // Permitir guiones medios y bajos
                 $datos = [
                     "titulo"    => trim($_POST["tituloCrear"]),
                     "tipo"      => $_POST["tipoCrear"],
@@ -113,7 +128,7 @@ class PlantillasDocumentosC {
                     AlertasHelper::redirigir("plantillas-documentos", "Error al crear la plantilla.", "danger", "mensaje_documentos");
                 }
             } else {
-                AlertasHelper::redirigir("plantillas-documentos", "¡El título no admite caracteres especiales!", "warning", "mensaje_documentos");
+                AlertasHelper::redirigir("plantillas-documentos", "¡El título no admite ciertos caracteres especiales!", "warning", "mensaje_documentos");
             }
         }
     }
@@ -127,7 +142,7 @@ class PlantillasDocumentosC {
                 return;
             }
 
-            if (preg_match('/^[a-zA-Z0-9ñÑáéíóúÁÉÍÓÚ ]+$/', $_POST["tituloEditar"])) {
+            if (preg_match('/^[a-zA-Z0-9ñÑáéíóúÁÉÍÓÚ \-_]+$/', $_POST["tituloEditar"])) { // Permitir guiones
                 $datos = [
                     "id"        => filter_input(INPUT_POST, "idPlantillaEditar", FILTER_VALIDATE_INT),
                     "titulo"    => trim($_POST["tituloEditar"]),
@@ -141,20 +156,23 @@ class PlantillasDocumentosC {
                     AlertasHelper::redirigir("plantillas-documentos", "Error al guardar los cambios.", "danger", "mensaje_documentos");
                 }
             } else {
-                AlertasHelper::redirigir("plantillas-documentos", "¡El título no admite caracteres especiales!", "warning", "mensaje_documentos");
+                AlertasHelper::redirigir("plantillas-documentos", "¡El título no admite ciertos caracteres especiales!", "warning", "mensaje_documentos");
             }
         }
     }
 
     // =========================================================================
-    // BORRAR
+    // BORRAR (Llamado vía AJAX)
     // =========================================================================
     public function BorrarPlantillaC($id) {
         $id = filter_var($id, FILTER_VALIDATE_INT);
         if ($id && $id > 0) {
             $respuesta = PlantillasDocumentosM::BorrarPlantillaM($id);
-            return ["status" => ($respuesta) ? "success" : "error"];
+            // ADAPTACIÓN: Devolvemos el formato ['success' => true/false] que espera el archivo AJAX.
+            if ($respuesta) {
+                return ['success' => true];
+            }
         }
-        return ["status" => "error", "message" => "ID no válido"];
+        return ['success' => false, 'error' => 'No se pudo eliminar la plantilla.'];
     }
 }

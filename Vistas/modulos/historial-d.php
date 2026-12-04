@@ -11,10 +11,15 @@ $rol_sesion = $_SESSION['rol'];
 $id_consultorio_sesion = $_SESSION['id_consultorio'] ?? null;
 
 // =========================================================================
-// 2. INSTANCIAS DE CONTROLADORES
+// 2. INSTANCIAS DE CONTROLADORES Y POST
 // =========================================================================
 $doctoresControlador = new DoctoresC();
 $citasControlador    = new CitasC();
+
+// Procesar subida de hoja escaneada
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btn_subir_hoja'])) {
+    $citasControlador->SubirHojaServicioEscaneadaC();
+}
 
 // =========================================================================
 // 3. CAPTURA Y BLINDAJE DE FILTROS
@@ -22,7 +27,8 @@ $citasControlador    = new CitasC();
 $filtros = [
     'id_tratamiento' => !empty($_POST['id_tratamiento']) ? (int)$_POST['id_tratamiento'] : null,
     'fecha_desde'    => $_POST['fecha_desde'] ?? '',
-    'palabra_clave'  => trim($_POST['palabra_clave'] ?? '')
+    'palabra_clave'  => trim($_POST['palabra_clave'] ?? ''),
+    'filtro_hoja'    => $_POST['filtro_hoja'] ?? '' // NUEVO CAMPO CAPTURADO
 ];
 
 // Restriccion de rol y sede
@@ -46,13 +52,12 @@ if ($rol_sesion === 'Secretario') {
 }
 
 // =========================================================================
-// 5. PROCESAMIENTO DE BUSQUEDA
+// 5. PROCESAMIENTO DE BÚSQUEDA
 // =========================================================================
 $buscar = isset($_POST['btnBuscarHistorial']) || isset($_GET['id_paciente']);
 $paciente_seleccionado = null;
 $historial_citas = [];
 
-// Autocompletado si se ingresa desde otra vista con parametro GET
 if (isset($_GET['id_paciente']) && empty($_POST['palabra_clave'])) {
     $datosPac = PacientesM::ObtenerPacienteM($_GET['id_paciente']);
     if ($datosPac) {
@@ -92,17 +97,19 @@ if ($buscar) {
 
 <section class="content container-fluid">
 
-    <?php if (isset($_SESSION['mensaje_pacientes'])): ?>
-        <div class="alert alert-<?= $_SESSION['tipo_mensaje_pacientes'] ?> alert-dismissible shadow-sm">
-            <button type="button" class="close" data-dismiss="alert">×</button>
-            <i class="icon fa fa-info"></i> <?= $_SESSION['mensaje_pacientes'] ?>
-        </div>
-        <?php unset($_SESSION['mensaje_pacientes'], $_SESSION['tipo_mensaje_pacientes']); ?>
-    <?php endif; ?>
+    <div id="alertas-historial">
+        <?php if (isset($_SESSION['mensaje_historial'])): ?>
+            <div class="alert alert-<?= $_SESSION['tipo_mensaje_historial'] ?> alert-dismissible shadow-sm">
+                <button type="button" class="close" data-dismiss="alert">×</button>
+                <i class="icon fa fa-info"></i> <?= $_SESSION['mensaje_historial'] ?>
+            </div>
+            <?php unset($_SESSION['mensaje_historial'], $_SESSION['tipo_mensaje_historial']); ?>
+        <?php endif; ?>
+    </div>
 
     <div class="box box-primary shadow-sm">
         <div class="box-header with-border">
-            <h3 class="box-title"><i class="fa fa-filter text-blue"></i> Filtros de Búsqueda</h3>
+            <h3 class="box-title"><i class="fa fa-filter text-blue"></i> Filtros de Búsqueda y Auditoría</h3>
         </div>
         <div class="box-body bg-gray-light">
             <form method="post">
@@ -118,10 +125,10 @@ if ($buscar) {
                     </div>
 
                     <?php if ($rol_sesion !== 'Doctor'): ?>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label>Médico:</label>
                             <select name="id_doctor" class="form-control select2">
-                                <option value="">Todos los profesionales</option>
+                                <option value="">Todos</option>
                                 <?php foreach ($doctores_disponibles as $d): ?>
                                     <option value="<?= $d['id'] ?>" <?= ($filtros['id_doctor'] == $d['id']) ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($d['apellido'] . ', ' . $d['nombre']) ?>
@@ -132,10 +139,10 @@ if ($buscar) {
                     <?php endif; ?>
 
                     <?php if ($rol_sesion === 'Administrador'): ?>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label>Sede:</label>
                             <select name="id_consultorio" class="form-control select2">
-                                <option value="">Todas las Sedes</option>
+                                <option value="">Todas</option>
                                 <?php foreach ($consultorios_disponibles as $c): ?>
                                     <option value="<?= $c['id'] ?>" <?= ($filtros['id_consultorio'] == $c['id']) ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($c['nombre']) ?>
@@ -146,7 +153,7 @@ if ($buscar) {
                     <?php endif; ?>
 
                     <div class="col-md-3">
-                        <label>Tratamiento / Motivo:</label>
+                        <label>Motivo:</label>
                         <select name="id_tratamiento" class="form-control select2">
                             <option value="">Cualquier tipo</option>
                             <?php foreach ($tratamientos_disponibles as $t): ?>
@@ -157,7 +164,17 @@ if ($buscar) {
                         </select>
                     </div>
 
+                    <!-- NUEVO FILTRO DE AUDITORÍA -->
                     <div class="col-md-3">
+                        <label>Auditoría Hoja Servicio:</label>
+                        <select name="filtro_hoja" class="form-control">
+                            <option value="">-- Sin Filtro --</option>
+                            <option value="falta_hoja" <?= ($filtros['filtro_hoja'] == 'falta_hoja') ? 'selected' : '' ?>>Falta Escaneo (Pendiente)</option>
+                            <option value="hoja_subida" <?= ($filtros['filtro_hoja'] == 'hoja_subida') ? 'selected' : '' ?>>Escaneo Subido (OK)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
                         <label>Desde Fecha:</label>
                         <input type="date" name="fecha_desde" class="form-control" value="<?= htmlspecialchars($filtros['fecha_desde']) ?>">
                     </div>
@@ -173,7 +190,9 @@ if ($buscar) {
     <?php else: ?>
 
         <?php if ($paciente_seleccionado): ?>
+            <!-- Perfil del Paciente Mantenido -->
             <div class="box box-widget widget-user-2 shadow-sm">
+                <!-- ... Tu código de widget user ... -->
                 <div class="widget-user-header bg-green-active">
                     <div class="widget-user-image">
                         <?php 
@@ -287,33 +306,57 @@ if ($buscar) {
                                                 </table>
                                             <?php endif; ?>
                                         </div>
+                                       
                                        <div class="col-md-4 col-md-offset-1" style="border-left: 1px solid #eee;">
-    <strong>Atendido por:</strong> <?= htmlspecialchars($cita['doctor_atendio']) ?><br>
-    <strong>Sede:</strong> <?= htmlspecialchars($cita['nombre_consultorio'] ?? 'N/A') ?>
-    
-    <?php 
-    // Validación estricta: Que no esté vacío y que tenga al menos 10 caracteres (un UUID real tiene 36)
-    $tieneReceta = !empty($cita['receta_uuid']) && strlen(trim($cita['receta_uuid'])) > 10;
-    $tieneCertificado = !empty($cita['certificado_uuid']) && strlen(trim($cita['certificado_uuid'])) > 10;
-    $tieneOrden = !empty($cita['orden_uuid']) && strlen(trim($cita['orden_uuid'])) > 10;
-    
-    if($tieneReceta || $tieneCertificado || $tieneOrden): 
-    ?>
-    <div class="btn-group-vertical btn-block" style="margin-top:15px;">
-        <?php if($tieneReceta): ?>
-            <a href="<?= BASE_URL ?>generar_documento.php?tipo=receta&uuid=<?= trim($cita['receta_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-red"></i> Ver Receta PDF</a>
-        <?php endif; ?>
-        
-        <?php if($tieneCertificado): ?>
-            <a href="<?= BASE_URL ?>generar_documento.php?tipo=certificado&uuid=<?= trim($cita['certificado_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-orange"></i> Ver Certificado PDF</a>
-        <?php endif; ?>
-        
-        <?php if($tieneOrden): ?>
-            <a href="<?= BASE_URL ?>generar_documento.php?tipo=orden&uuid=<?= trim($cita['orden_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-blue"></i> Ver Orden Médica PDF</a>
-        <?php endif; ?>
-    </div>
-    <?php endif; ?>
-</div>
+                                            <strong>Atendido por:</strong> <?= htmlspecialchars($cita['doctor_atendio']) ?><br>
+                                            <strong>Sede:</strong> <?= htmlspecialchars($cita['nombre_consultorio'] ?? 'N/A') ?>
+                                            
+                                            <hr style="margin-top:10px; margin-bottom:10px;">
+                                            
+                                            <!-- SECCIÓN AUDITORÍA (HOJA DE SERVICIO) -->
+                                            <strong>Auditoría (Hoja de Servicio):</strong><br>
+                                            
+                                            <?php if (!empty($cita['ruta_hoja_firmada'])): ?>
+                                                <span class="text-green"><i class="fa fa-check-circle"></i> Documento Firmado y Archivado</span><br>
+                                                <a href="<?= BASE_URL . $cita['ruta_hoja_firmada'] ?>" target="_blank" class="btn btn-default btn-xs btn-flat" style="margin-top:5px;"><i class="fa fa-eye text-green"></i> Ver Escaneo</a>
+                                            <?php else: ?>
+                                                <?php if ($cita['estado'] === 'Completada'): ?>
+                                                    <span class="text-red"><i class="fa fa-times-circle"></i> Falta Documento Físico</span><br>
+                                                    <?php if ($rol_sesion === 'Secretario' || $rol_sesion === 'Administrador'): ?>
+                                                        <!-- Botón para abrir el modal -->
+                                                        <button type="button" class="btn btn-default btn-xs btn-flat btn-abrir-modal-hoja" data-id="<?= $cita['id'] ?>" style="margin-top:5px;">
+                                                            <i class="fa fa-upload text-purple"></i> Subir Escaneo
+                                                        </button>
+                                                    <?php endif; ?>
+                                                <?php else: ?>
+                                                    <span class="text-muted"><i class="fa fa-info-circle"></i> No aplica (Cita no completada)</span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                            
+                                            <hr style="margin-top:10px; margin-bottom:10px;">
+
+                                            <?php 
+                                            // Documentos clínicos
+                                            $tieneReceta = !empty($cita['receta_uuid']) && strlen(trim($cita['receta_uuid'])) > 10;
+                                            $tieneCertificado = !empty($cita['certificado_uuid']) && strlen(trim($cita['certificado_uuid'])) > 10;
+                                            $tieneOrden = !empty($cita['orden_uuid']) && strlen(trim($cita['orden_uuid'])) > 10;
+                                            
+                                            if($tieneReceta || $tieneCertificado || $tieneOrden): 
+                                            ?>
+                                            <div class="btn-group-vertical btn-block" style="margin-top:5px;">
+                                                <?php if($tieneReceta): ?>
+                                                    <a href="<?= BASE_URL ?>Vistas/modulos/generar_documento.php?tipo=receta&uuid=<?= trim($cita['receta_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-red"></i> Ver Receta PDF</a>
+                                                <?php endif; ?>
+                                                
+                                                <?php if($tieneCertificado): ?>
+                                                    <a href="<?= BASE_URL ?>Vistas/modulos/generar_documento.php?tipo=certificado&uuid=<?= trim($cita['certificado_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-orange"></i> Ver Certificado PDF</a>
+                                                <?php endif; ?>
+                                                
+                                                <?php if($tieneOrden): ?>
+                                                    <a href="<?= BASE_URL ?>Vistas/modulos/generar_documento.php?tipo=orden&uuid=<?= trim($cita['orden_uuid']) ?>" target="_blank" class="btn btn-default btn-xs btn-flat"><i class="fa fa-file-pdf-o text-blue"></i> Ver Orden Médica PDF</a>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>
@@ -328,12 +371,41 @@ if ($buscar) {
 
 </section>
 
-<?php 
-// Inclusion limpia del archivo JS propio
-ob_start(); 
-?>
+<!-- MODAL: SUBIR HOJA DE SERVICIO ESCANEADA -->
+<div class="modal fade" id="modal-subir-hoja">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" enctype="multipart/form-data">
+                <div class="modal-header bg-purple text-white">
+                    <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title"><i class="fa fa-upload"></i> Archivar Hoja de Servicio</h4>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id_cita_hoja" id="id_cita_subir_hoja">
+                    <p>Suba el archivo escaneado (o fotografía legible) con la firma del paciente y el médico.</p>
+                    <div class="form-group">
+                        <label>Archivo (PDF, JPG, PNG - Max 5MB):</label>
+                        <input type="file" name="archivo_hoja" class="form-control" accept=".pdf,.jpg,.jpeg,.png" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" name="btn_subir_hoja" class="btn bg-purple"><i class="fa fa-save"></i> Subir Documento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php ob_start(); ?>
 <script src="<?= BASE_URL ?>Vistas/js/historial-d.js?v=<?= time() ?>"></script>
-<?php 
-global $scriptDinamico; 
-$scriptDinamico .= ob_get_clean(); 
-?>
+<script>
+    $(document).ready(function() {
+        $('.btn-abrir-modal-hoja').on('click', function() {
+            var idCita = $(this).data('id');
+            $('#id_cita_subir_hoja').val(idCita);
+            $('#modal-subir-hoja').modal('show');
+        });
+    });
+</script>
+<?php global $scriptDinamico; $scriptDinamico .= ob_get_clean(); ?>

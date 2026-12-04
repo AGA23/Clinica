@@ -1,6 +1,5 @@
 <?php
 
-
 class ObrasSocialesC {
 
     // =========================================================================
@@ -8,19 +7,17 @@ class ObrasSocialesC {
     // =========================================================================
     
     static public function ObtenerTodasC() {
-        return ObrasSocialesM::ObtenerTodasM("obras_sociales");
+        // Llama al modelo directamente sin pasar el nombre de la tabla
+        return ObrasSocialesM::ObtenerTodasM();
     }
     
-    static public function ObtenerNombrePorCitaC($idCita) {
-        return ObrasSocialesM::ObtenerNombrePorCitaM("citas", "obras_sociales", $idCita);
-    }
+    // NOTA: ObtenerNombrePorCitaC se ha eliminado.
+    // La tabla 'citas' ahora guarda el 'obra_social_snapshot' directamente.
 
-   static public function ObtenerPlanesPorOSC($id_os) {
-    // Validamos que el ID sea numérico antes de ir al modelo
-    if (!is_numeric($id_os) || $id_os <= 0) return [];
-    
-    return ObrasSocialesM::VerPlanesM($id_os);
-}
+    static public function ObtenerPlanesPorOSC($id_os) {
+        if (!is_numeric($id_os) || $id_os <= 0) return [];
+        return ObrasSocialesM::VerPlanesM($id_os);
+    }
 
     // =========================================================================
     // GESTIÓN DE OBRAS SOCIALES
@@ -39,10 +36,10 @@ class ObrasSocialesC {
                     "cuit"   => trim($_POST["cuit_nuevo"])
                 );
 
-                if (ObrasSocialesM::CrearObraSocialM("obras_sociales", $datos)) {
+                if (ObrasSocialesM::CrearObraSocialM($datos)) {
                     AlertasHelper::redirigir("obras-sociales", "Obra social guardada correctamente.", "success", "mensaje_obras");
                 } else {
-                    AlertasHelper::redirigir("obras-sociales", "Error al guardar en la base de datos.", "danger", "mensaje_obras");
+                    AlertasHelper::redirigir("obras-sociales", "Error al guardar. Puede que el nombre ya exista.", "danger", "mensaje_obras");
                 }
             } else {
                 AlertasHelper::redirigir("obras-sociales", "El nombre no puede llevar caracteres especiales.", "warning", "mensaje_obras");
@@ -63,7 +60,7 @@ class ObrasSocialesC {
                     "cuit"   => trim($_POST["cuit_editar"])
                 );
 
-                if (ObrasSocialesM::EditarObraSocialM("obras_sociales", $datos)) {
+                if (ObrasSocialesM::EditarObraSocialM($datos)) {
                     AlertasHelper::redirigir("obras-sociales", "Obra social actualizada correctamente.", "success", "mensaje_obras");
                 } else {
                     AlertasHelper::redirigir("obras-sociales", "Error al actualizar en la base de datos.", "danger", "mensaje_obras");
@@ -78,15 +75,17 @@ class ObrasSocialesC {
         if (isset($_GET["idObraSocial"])) {
             $id = filter_var($_GET["idObraSocial"], FILTER_VALIDATE_INT);
 
-            // Proteger ID 1 ("Particular")
+            // Proteger ID 1 ("Particular") asumiendo que es vital para el sistema
             if ($id == 1) { 
                 AlertasHelper::redirigir("obras-sociales", "No se puede eliminar la opción Particular.", "danger", "mensaje_obras");
+                return;
             }
 
-            if (ObrasSocialesM::BorrarObraSocialM("obras_sociales", $id)) {
-                AlertasHelper::redirigir("obras-sociales", "Obra social borrada correctamente.", "success", "mensaje_obras");
+            if (ObrasSocialesM::BorrarObraSocialM($id)) {
+                AlertasHelper::redirigir("obras-sociales", "Acción realizada con éxito.", "success", "mensaje_obras");
             } else {
-                AlertasHelper::redirigir("obras-sociales", "Error al borrar. Puede que tenga planes o pacientes asociados.", "danger", "mensaje_obras");
+                // Mensaje ajustado por el Soft-Delete
+                AlertasHelper::redirigir("obras-sociales", "No se pudo eliminar. Si está en uso, ha sido desactivada.", "warning", "mensaje_obras");
             }
         }
     }
@@ -121,9 +120,9 @@ class ObrasSocialesC {
             $id_plan = filter_var($_GET["idPlan"], FILTER_VALIDATE_INT);
 
             if (ObrasSocialesM::BorrarPlanM($id_plan)) {
-                AlertasHelper::redirigir("obras-sociales", "Plan borrado correctamente.", "success", "mensaje_obras");
+                AlertasHelper::redirigir("obras-sociales", "Plan borrado/desactivado correctamente.", "success", "mensaje_obras");
             } else {
-                AlertasHelper::redirigir("obras-sociales", "Error al borrar el plan.", "danger", "mensaje_obras");
+                AlertasHelper::redirigir("obras-sociales", "Error al procesar la acción.", "danger", "mensaje_obras");
             }
         }
     }

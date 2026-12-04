@@ -1,0 +1,143 @@
+<div style="font-family: Helvetica, Arial, sans-serif; color: #333; line-height: 1.6; font-size: 15px; padding: 20px; max-width: 800px; margin: 0 auto;">
+    
+    <!-- CABECERA: LOGO Y DATOS DE LA CLÍNICA -->
+    <table style="width: 100%; border-bottom: 3px solid #2c3e50; padding-bottom: 15px; margin-bottom: 30px;">
+        <tr>
+            <td style="width: 25%; text-align: left; vertical-align: middle;">
+                <img alt="Logo Clínica" src="{LOGO_CLINICA}" style="max-height: 90px; width: auto;" />
+            </td>
+            <td style="width: 75%; text-align: right; vertical-align: middle;">
+                <h1 style="margin: 0; color: #2c3e50; font-size: 24px; text-transform: uppercase;">
+                    {CLINICA_NOMBRE}
+                </h1>
+                <p style="margin: 4px 0; font-size: 13px; color: #555;">
+                    CUIT: {CLINICA_CUIT}<br />
+                    {SEDE_DIRECCION}<br />
+                    Tel: {SEDE_TELEFONO} | Email: {SEDE_EMAIL}
+                </p>
+            </td>
+        </tr>
+    </table>
+
+    <!-- TÍTULO DEL DOCUMENTO -->
+    <div style="text-align: center; margin-bottom: 30px;">
+        <h2 style="margin: 0; padding: 10px 25px; border: 2px solid #2c3e50; display: inline-block; letter-spacing: 2px; color: #2c3e50;">
+            HOJA DE SERVICIO MÉDICO
+        </h2>
+    </div>
+
+    <!-- DATOS DEL PACIENTE Y CITA -->
+    <div style="margin-bottom: 30px; font-size: 15px; background-color: #f8f9fa; padding: 15px; border-left: 4px solid #2c3e50;">
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+                <td style="padding: 4px 0; width:50%;">
+                    <strong>N° Servicio (Cita):</strong> {NUMERO_SERVICIO}
+                </td>
+                <td style="padding:4px 0;">
+                    <strong>Fecha:</strong> {FECHA_SERVICIO}
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:4px 0;">
+                    <strong>Paciente:</strong> {PACIENTE_NOMBRE}
+                </td>
+                <td style="padding:4px 0;">
+                    <strong>DNI:</strong> {PACIENTE_DNI}
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:4px 0;">
+                    <strong>Cobertura / Prepaga:</strong> {OBRA_SOCIAL}
+                </td>
+                <td style="padding:4px 0;">
+                    <strong>N° Afiliado:</strong> {AFILIADO_NUMERO}
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:4px 0;">
+                    <strong>Plan:</strong> {AFILIADO_PLAN}
+                </td>
+                <td style="padding:4px 0;">
+                    <strong>Motivo de Consulta:</strong> {TIPO_ATENCION}
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- LISTA DE TRATAMIENTOS (OPTIMIZADA) -->
+    <div style="margin-bottom:35px;">
+        <h3 style="color:#2c3e50; font-size:18px; border-bottom:1px solid #ccc; padding-bottom:8px;">
+            Tratamientos y Procedimientos Realizados
+        </h3>
+        <table style="width:100%; border-collapse:collapse; margin-top:15px; font-size:14px;">
+            <tr style="background-color:#f1f2f6;">
+                <th style="padding:10px; text-align:center; border:1px solid #ddd; width: 15%;">Código</th>
+                <th style="padding:10px; text-align:left; border:1px solid #ddd; width: 65%;">Descripción del Procedimiento</th>
+                <th style="padding:10px; text-align:center; border:1px solid #ddd; width: 20%;">Duración</th>
+            </tr>
+            <!-- Las filas se inyectarán aquí automáticamente -->
+            {LISTA_TRATAMIENTOS}
+        </table>
+    </div>
+
+    <!-- OBSERVACIONES / DETALLES -->
+    <div style="margin-bottom:35px;">
+        <h4 style="color:#2c3e50; text-transform:uppercase; font-size:14px;">
+            Observaciones Adicionales
+        </h4>
+        <div style="border:1px solid #ddd; min-height:70px; padding:10px; background-color: #fff;">
+            {OBSERVACIONES}
+        </div>
+    </div>
+
+    <!-- INFORMACIÓN DEL MÉDICO -->
+    <div style="margin-bottom:30px; background-color:#fff8f2; padding:15px; border:1px dashed #d35400;">
+        <table style="width:100%;">
+            <tr>
+                <td style="width:50%;">
+                    <strong>Profesional actuante:</strong><br>
+                    Dr./Dra. {DOCTOR_NOMBRE}
+                </td>
+                <td style="width:50%;">
+                    <strong>Matrícula Nacional:</strong><br>
+                    {MATRICULA_NACIONAL}
+                </td>
+            </tr>
+            <tr>
+                <td style="padding-top:10px;">
+                    <strong>Matrícula Provincial:</strong><br>
+                    {MATRICULA_PROVINCIAL}
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- SECCIÓN DE FIRMAS -->
+    <table style="width:100%; margin-top:50px; page-break-inside:avoid;">
+        <tr>
+            <td style="width:50%; vertical-align:bottom; padding-right: 20px;">
+                <hr style="border:0; border-top:1px solid #333; width:80%; margin:0 auto 5px 0;" />
+                <strong style="font-size:15px;">Firma del Paciente</strong><br>
+                <span style="font-size:12px; color:#666;">
+                    Presto conformidad por la atención recibida.
+                </span>
+            </td>
+            
+            <td style="width:50%; text-align:center; vertical-align:bottom;">
+                <img alt="Firma Doctor" src="{URL_FIRMA_DOCTOR}" style="max-height:100px; width:auto; margin-bottom:5px;" />
+                <hr style="border:0; border-top:1px solid #333; width:80%; margin:0 auto 5px auto;" />
+                <strong style="font-size:15px;">
+                    Dr./Dra. {DOCTOR_NOMBRE}
+                </strong><br>
+                <span style="font-size:12px; color:#666;">Firma y Sello del Profesional</span>
+            </td>
+        </tr>
+    </table>
+    
+    <div style="margin-top: 30px; text-align: center; border-top: 1px solid #eee; padding-top: 10px;">
+         <p style="font-size:11px; color:#7f8c8d; margin: 0;">
+            Documento interno de constancia de prestación médica. Generado el {FECHA_EMISION}.
+        </p>
+    </div>
+
+</div>

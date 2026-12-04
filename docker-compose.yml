@@ -18,7 +18,7 @@ services:
     image: mariadb:10.4
     environment:
       - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_DATABASE=clinica_db
+      - MYSQL_DATABASE=bd_clinica
       # Sincroniza el motor de MariaDB con Argentina
       - TZ=America/Argentina/Buenos_Aires
     ports:

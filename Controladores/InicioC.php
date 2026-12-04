@@ -4,7 +4,6 @@ class InicioC
 {
 
     public function EditarInicioC() {
-        // 1. Validar sesion y permisos en el Controlador
         if (!isset($_SESSION["rol"]) || $_SESSION["rol"] != "Administrador") {
             echo '<script>window.location = "inicio";</script>';
             exit(); 
@@ -13,9 +12,6 @@ class InicioC
         include "Vistas/modulos/dashboards/editar_inicioD.php"; 
     }
 
-    // =========================================================================
-    // PUNTO DE ENTRADA PRINCIPAL
-    // =========================================================================
     public function MostrarInicioC()
     {
         if (isset($_POST["accion"]) && $_POST["accion"] === "bloquear_horario") {
@@ -34,34 +30,40 @@ class InicioC
         }
     }
 
-    // =========================================================================
-    // 1. LOGICA: ADMIN
-    // =========================================================================
     private function MostrarDashboardAdmin() {
-        // Adaptacion a arquitectura no estatica
         $stats = (new InicioM())->ObtenerEstadisticasAdminM();
         include "Vistas/modulos/dashboards/adminD.php";
     }
 
-    // =========================================================================
-    // 2. LOGICA: SECRETARIO
-    // =========================================================================
     private function MostrarDashboardSecretario() {
         $datos = (new InicioM())->ObtenerDatosDashboardSecretario();
         $clasesEstado = ["Completada" => "success", "Cancelada" => "danger", "Pendiente" => "warning"];
         include "Vistas/modulos/dashboards/secretarioD.php";
     }
 
-    // =========================================================================
-    // 3. LOGICA: DOCTOR
-    // =========================================================================
     private function MostrarDashboardDoctor() {
-        $id_doctor = $_SESSION['id'];
+        // --- INICIO DE LA ADAPTACIÓN ---
+        // $_SESSION['id'] es el ID del USUARIO. Necesitamos el ID del perfil del DOCTOR.
+        $id_usuario = $_SESSION['id'];
+
+        // Instanciamos el modelo de Doctores para obtener su perfil
+        $doctoresM = new DoctoresM();
+        $perfilDoctor = $doctoresM->ObtenerPerfilDoctorPorUsuarioIdM($id_usuario);
+
+        // Si por alguna razón no se encuentra el perfil, evitamos errores.
+        if (!$perfilDoctor) {
+            echo "Error: No se pudo encontrar el perfil del doctor.";
+            return;
+        }
+
+        // Ahora usamos el ID del perfil del doctor (doctores.id) para las consultas.
+        $id_doctor = $perfilDoctor['id'];
+        // --- FIN DE LA ADAPTACIÓN ---
         
-        // Instanciacion de modelos necesarios
+        // El resto del código usa el $id_doctor correcto
         $inicioM = new InicioM();
         $medicamentosM = new MedicamentosM();
-        $doctoresM = new DoctoresM();
+        // $doctoresM ya está instanciado arriba
 
         $datos = $inicioM->ObtenerDatosDashboardDoctor($id_doctor);
         
@@ -75,7 +77,7 @@ class InicioC
         
         $hoy = new DateTime(); 
         $dias_mostrados = 0; 
-        $dias_semana_es = ["", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo"];
+        $dias_semana_es = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
         $opciones_fecha = [];
         
         while ($dias_mostrados < 7) {
@@ -92,28 +94,24 @@ class InicioC
         include "Vistas/modulos/dashboards/doctorD.php";
     }
 
-    // =========================================================================
-    // 4. LOGICA: PACIENTE (Corregido para evitar el Fatal Error)
-    // =========================================================================
     private function MostrarDashboardPaciente() {
-        $id_paciente = $_SESSION['id'];
+        // Esta sección ya está preparada para el cambio.
+        // Asume que $_SESSION['id'] es el ID de usuario, y el modelo `CitasM` debe estar preparado
+        // para buscar el perfil del paciente a partir de este ID de usuario.
+        $id_usuario_paciente = $_SESSION['id'];
 
-        // 🟢 INSTANCIACION PARA RESPETAR ARQUITECTURA NO ESTATICA
         $clinicaM = new ClinicaM();
         $citasM = new CitasM();
         $consultoriosM = new ConsultoriosM();
 
-        // Llamadas a metodos de instancia
         $info_clinica = $clinicaM->ObtenerDatosGlobalesM();
-        $proximas_citas = $citasM->ObtenerProximasCitasPaciente($id_paciente, 3);
+        // La función ObtenerProximasCitasPaciente ahora debe usar el ID de usuario.
+        $proximas_citas = $citasM->ObtenerProximasCitasPacientePorUsuarioId($id_usuario_paciente, 3);
         $sedes = $consultoriosM->ListarTodosLosConsultoriosM();
 
         include "Vistas/modulos/dashboards/pacienteD.php";
     }
 
-    // =========================================================================
-    // 5. LOGICA: BIENVENIDA GENERICA
-    // =========================================================================
     private function MostrarBienvenidaGenerica() {
         $resultado = (new InicioM())->MostrarInicioM("inicio", "1");
         include "Vistas/modulos/dashboards/bienvenidaD.php";

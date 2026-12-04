@@ -25,10 +25,10 @@ if (isset($_POST["tituloEditar"])) {
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_documentos'])): ?>
-        <div class="alert alert-<?= $_SESSION['tipo_mensaje_documentos'] ?> alert-dismissible shadow-sm">
+        <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_documentos'] ?? 'info') ?> alert-dismissible shadow-sm">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
-            <h4><i class="icon fa fa-<?= $_SESSION['tipo_mensaje_documentos'] == 'success' ? 'check' : 'ban' ?>"></i> Notificación</h4>
-            <?= $_SESSION['mensaje_documentos'] ?>
+            <h4><i class="icon fa fa-<?= ($_SESSION['tipo_mensaje_documentos'] ?? '') == 'success' ? 'check' : 'ban' ?>"></i> Notificación</h4>
+            <?= htmlspecialchars($_SESSION['mensaje_documentos']) ?>
         </div>
         <?php unset($_SESSION['mensaje_documentos'], $_SESSION['tipo_mensaje_documentos']); ?>
     <?php endif; ?>
@@ -55,10 +55,16 @@ if (isset($_POST["tituloEditar"])) {
     </div>
 </section>
 
+<!-- ======================================================= -->
+<!-- MODAL CREAR -->
+<!-- ======================================================= -->
 <div id="modalCrearPlantilla" class="modal fade" role="dialog">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post" action="">
+                <!-- CSRF TOKEN -->
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                
                 <div class="modal-header bg-primary" style="color:white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Crear Nueva Plantilla</h4>
@@ -67,18 +73,19 @@ if (isset($_POST["tituloEditar"])) {
                     <div class="form-group">
                         <div class="input-group">
                             <span class="input-group-addon"><i class="fa fa-header"></i></span>
-                            <input type="text" class="form-control input-lg" name="tituloCrear" placeholder="Título descriptivo" required>
+                            <input type="text" class="form-control input-lg" name="tituloCrear" placeholder="Título descriptivo (ej: Receta Standard)" required>
                         </div>
                     </div>
 
                     <div class="form-group">
                         <div class="input-group">
                             <span class="input-group-addon"><i class="fa fa-file-o"></i></span>
-                         <select class="form-control input-lg" name="tipoCrear" id="tipoCrear" required>
+                            <select class="form-control input-lg" name="tipoCrear" id="tipoCrear" required>
                                 <option value="">Seleccionar tipo</option>
-                                <option value="receta">Receta</option>
+                                <option value="receta">Receta Médica</option>
                                 <option value="certificado">Certificado</option>
                                 <option value="orden">Orden Médica</option>
+                                <option value="hoja_servicio">Hoja de Servicio</option>
                             </select>
                         </div>
                     </div>
@@ -96,7 +103,7 @@ if (isset($_POST["tituloEditar"])) {
 
                     <div class="callout callout-info" style="margin-bottom: 0;">
                         <h4><i class="fa fa-tags"></i> Placeholders Disponibles</h4>
-                        <p id="placeholdersCrear" style="line-height: 1.8;">Selecciona un tipo para ver los placeholders.</p>
+                        <p id="placeholdersCrear" style="line-height: 1.8;">Selecciona un tipo para ver los placeholders (Variables Mágicas).</p>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -108,10 +115,16 @@ if (isset($_POST["tituloEditar"])) {
     </div>
 </div>
 
+<!-- ======================================================= -->
+<!-- MODAL EDITAR / VER -->
+<!-- ======================================================= -->
 <div id="modalEditarPlantilla" class="modal fade" role="dialog">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post" action="">
+                <!-- CSRF TOKEN -->
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                
                 <div class="modal-header bg-yellow" style="color:white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Editar Plantilla</h4>
@@ -134,13 +147,14 @@ if (isset($_POST["tituloEditar"])) {
                                 <option value="receta">Receta</option>
                                 <option value="certificado">Certificado</option>
                                 <option value="orden">Orden Médica</option>
+                                <option value="hoja_servicio">Hoja de Servicio</option>
                             </select>
                         </div>
                     </div>
 
                     <div class="form-group">
                         <button type="button" class="btn btn-sm btn-info btn-flat" id="btnEjemploEditar" style="display:none;">
-                            <i class="fa fa-magic"></i> Cargar Diseño por Defecto
+                            <i class="fa fa-magic"></i> Restaurar Diseño por Defecto
                         </button>
                     </div>
 
@@ -156,7 +170,7 @@ if (isset($_POST["tituloEditar"])) {
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Salir</button>
-                    <button type="submit" class="btn btn-warning btn-flat"><i class="fa fa-save"></i> Guardar Cambios</button>
+                    <button type="submit" class="btn btn-warning btn-flat" id="btnGuardarEdicion"><i class="fa fa-save"></i> Guardar Cambios</button>
                 </div>
             </form>
         </div>
@@ -167,6 +181,22 @@ if (isset($_POST["tituloEditar"])) {
 <script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
 <script>
 $(document).ready(function(){
+
+    const PATH = (typeof BASE_URL !== 'undefined') ? BASE_URL : "";
+
+    // FUNCIÓN DE ESCAPE PARA PREVENIR XSS EN EL DATATABLE
+    const escapeHTML = (str) => {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/[&<>'"]/g, 
+            tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag)
+        );
+    };
 
     if (typeof CKEDITOR !== 'undefined') {
         let ckConfig = { 
@@ -184,34 +214,36 @@ $(document).ready(function(){
 
     var tablaPlantillas = $('.tablaPlantillas').DataTable({
         "ajax":{
-            "url":"<?= BASE_URL ?>Ajax/plantillas-documentosA.php",
-            "type":"POST",
-            "data":{action:"listar"}
+            "url": PATH + "Ajax/plantillas-documentosA.php",
+            "type": "POST",
+            "data": {action: "listar"}
         },
         "columns":[
             { "data": null, "render": (data,type,row,meta)=> meta.row+1 },
             { "data": "titulo", "render": function(data, type, row) {
-                // Decoración especial si es del sistema
+                const tituloSeguro = escapeHTML(data); // FIX XSS
                 if(row.origen === 'sistema') {
-                    return `<i class="fa fa-lock text-muted"></i> <strong>${data}</strong> <span class="label label-default pull-right">Fija</span>`;
+                    return `<i class="fa fa-lock text-muted"></i> <strong>${tituloSeguro}</strong> <span class="label label-default pull-right">Base del Sistema</span>`;
                 }
-                return data;
+                return `<strong>${tituloSeguro}</strong>`;
             }},
            { "data": "tipo", "render": function(data) {
                 if(data === "receta") return '<span class="label label-success">Receta</span>';
                 if(data === "certificado") return '<span class="label label-warning">Certificado</span>';
                 if(data === "orden") return '<span class="label label-info">Orden Médica</span>';
-                return '<span class="label label-default">' + data + '</span>';
+                if(data === "hoja_servicio") return '<span class="label bg-purple">Hoja de Servicio</span>';
+                return '<span class="label label-default">' + escapeHTML(data) + '</span>'; // FIX XSS
             }},
             { "data": "id", "render": (data,type,row)=> {
-                // Si es del sistema, solo mostramos botón de visualizar, sin opción a borrar
+                // FIX XSS en el atributo data-nombre
+                const tituloSeguro = escapeHTML(row.titulo);
                 if(row.origen === 'sistema') {
                     return `<button class='btn btn-info btn-sm btnVerPlantilla' data-id='${data}' data-toggle='modal' data-target='#modalEditarPlantilla' title='Ver Código Base'><i class='fa fa-eye'></i> Ver Base</button>`;
                 } else {
                     return `
                     <div class='btn-group'>
                         <button class='btn btn-warning btn-sm btnEditarPlantilla' data-id='${data}' data-toggle='modal' data-target='#modalEditarPlantilla' title='Editar'><i class='fa fa-pencil'></i></button>
-                        <button class='btn btn-danger btn-sm btnEliminarPlantilla' data-id='${data}' data-nombre='${row.titulo}' title='Eliminar'><i class='fa fa-times'></i></button>
+                        <button class='btn btn-danger btn-sm btnEliminarPlantilla' data-id='${data}' data-nombre='${tituloSeguro}' title='Eliminar'><i class='fa fa-times'></i></button>
                     </div>`;
                 }
             }, "orderable":false, "searchable":false}
@@ -219,16 +251,22 @@ $(document).ready(function(){
     });
 
     function formatearPlaceholders(arrayPlaceholders) {
-        return arrayPlaceholders.map(p => `<code class="bg-warning text-dark" style="padding: 3px 6px; border-radius: 4px; margin-right: 5px; display: inline-block;">${p}</code>`).join(' ');
+        // FIX XSS en los placeholders
+        return arrayPlaceholders.map(p => {
+            const placeholderSeguro = escapeHTML(p);
+            return `<code class="bg-warning text-dark" style="padding: 3px 6px; border-radius: 4px; margin-right: 5px; display: inline-block; cursor: pointer;" title="Haz clic para copiar" onclick="navigator.clipboard.writeText('${placeholderSeguro}'); Swal.fire({toast:true, position:'top-end', showConfirmButton:false, timer:1500, icon:'success', title:'Copiado: ${placeholderSeguro}'});">${placeholderSeguro}</code>`;
+        }).join(' ');
     }
 
-    // Funciones del modal de Crear (Se mantienen igual)
+    // --- LÓGICA MODAL CREAR ---
     $('#tipoCrear').on('change', function(){
         var tipo = $(this).val();
         if(tipo){
             $('#btnEjemploCrear').show().data('tipo',tipo);
-            $.post('<?= BASE_URL ?>Ajax/plantillas-documentosA.php',{action:'obtenerEjemplo',tipo:tipo},function(res){
-                if(res.placeholders) $('#placeholdersCrear').html(formatearPlaceholders(res.placeholders));
+            $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtenerEjemplo', tipo:tipo}, function(res){
+                if(res.success && res.placeholders) {
+                    $('#placeholdersCrear').html(formatearPlaceholders(res.placeholders));
+                }
             },'json');
         } else {
             $('#btnEjemploCrear').hide();
@@ -238,53 +276,85 @@ $(document).ready(function(){
 
     $('#btnEjemploCrear').on('click', function(){
         var tipo = $(this).data('tipo');
-        $.post('<?= BASE_URL ?>Ajax/plantillas-documentosA.php',{action:'obtenerEjemplo',tipo:tipo},function(res){
-            if(res.ejemplo && typeof CKEDITOR !== 'undefined') CKEDITOR.instances.contenidoCrear.setData(res.ejemplo);
-        },'json');
-    });
-
-    // Cargar datos en modal para EDITAR
-    $('.tablaPlantillas tbody').on('click','.btnEditarPlantilla', function(){
-        var id = $(this).data('id');
-        
-        // Configuración visual para modo Edición Normal
-        $('#modalEditarPlantilla .modal-title').html('Editar Plantilla');
-        $('#modalEditarPlantilla button[type="submit"]').show();
-        $('#tituloEditar').prop('readonly', false);
-        $('#tipoEditar').prop('disabled', false);
-
-        $.post('<?= BASE_URL ?>Ajax/plantillas-documentosA.php',{action:'obtener',id_plantilla:id}, function(res){
-            $('#idPlantillaEditar').val(res.id);
-            $('#tituloEditar').val(res.titulo);
-            $('#tipoEditar').val(res.tipo).trigger('change');
-            if(typeof CKEDITOR !== 'undefined') CKEDITOR.instances.contenidoEditar.setData(res.contenido);
-        },'json');
-    });
-
-    // Cargar datos en modal para VER (Sistema)
-    $('.tablaPlantillas tbody').on('click','.btnVerPlantilla', function(){
-        var id = $(this).data('id');
-        
-        // Configuración visual para modo Solo Lectura
-        $('#modalEditarPlantilla .modal-title').html('<i class="fa fa-lock"></i> Visualizar Plantilla del Sistema (Solo lectura)');
-        $('#modalEditarPlantilla button[type="submit"]').hide(); // Ocultamos el botón de guardar
-        $('#tituloEditar').prop('readonly', true);               // Bloqueamos el input
-        $('#tipoEditar').prop('disabled', true);                 // Bloqueamos el select
-
-        $.post('<?= BASE_URL ?>Ajax/plantillas-documentosA.php',{action:'obtener',id_plantilla:id}, function(res){
-            $('#idPlantillaEditar').val(res.id);
-            $('#tituloEditar').val(res.titulo);
-            
-            // Truco para habilitar temporalmente el select, asignarle el valor, y volverlo a bloquear
-            $('#tipoEditar').prop('disabled', false).val(res.tipo).trigger('change').prop('disabled', true);
-            
-            if(typeof CKEDITOR !== 'undefined') {
-                CKEDITOR.instances.contenidoEditar.setData(res.contenido);
+        $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtenerEjemplo', tipo:tipo}, function(res){
+            if(res.success && typeof CKEDITOR !== 'undefined') {
+                CKEDITOR.instances.contenidoCrear.setData(res.ejemplo);
             }
         },'json');
     });
 
-    // Eliminar plantilla (Se mantiene igual)
+    // --- LÓGICA MODAL EDITAR ---
+    $('#tipoEditar').on('change', function(){
+        var tipo = $(this).val();
+        if(tipo){
+            $('#btnEjemploEditar').show().data('tipo',tipo);
+            $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtenerEjemplo', tipo:tipo}, function(res){
+                if(res.success && res.placeholders) {
+                    $('#placeholdersEditar').html(formatearPlaceholders(res.placeholders));
+                }
+            },'json');
+        }
+    });
+
+    $('#btnEjemploEditar').on('click', function(){
+        var tipo = $(this).data('tipo');
+        Swal.fire({
+            title: '¿Restaurar diseño por defecto?',
+            text: "Esto sobreescribirá todo lo que tengas en el editor actualmente. Asegúrate de guardar si tienes cambios importantes.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, restaurar',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtenerEjemplo', tipo:tipo}, function(res){
+                    if(res.success && typeof CKEDITOR !== 'undefined') {
+                        CKEDITOR.instances.contenidoEditar.setData(res.ejemplo);
+                    }
+                },'json');
+            }
+        });
+    });
+
+    // Cargar datos para EDITAR
+    $('.tablaPlantillas tbody').on('click','.btnEditarPlantilla', function(){
+        var id = $(this).data('id');
+        
+        $('#modalEditarPlantilla .modal-title').html('<i class="fa fa-pencil"></i> Editar Plantilla');
+        $('#btnGuardarEdicion').show();
+        $('#tituloEditar').prop('readonly', false);
+        $('#tipoEditar').prop('disabled', false);
+
+        $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtener', id_plantilla:id}, function(res){
+            if(res.id) {
+                $('#idPlantillaEditar').val(res.id);
+                $('#tituloEditar').val(res.titulo);
+                $('#tipoEditar').val(res.tipo).trigger('change');
+                if(typeof CKEDITOR !== 'undefined') CKEDITOR.instances.contenidoEditar.setData(res.contenido);
+            }
+        },'json');
+    });
+
+    // Cargar datos para VER (Sistema)
+    $('.tablaPlantillas tbody').on('click','.btnVerPlantilla', function(){
+        var id = $(this).data('id');
+        
+        $('#modalEditarPlantilla .modal-title').html('<i class="fa fa-lock"></i> Visualizar Plantilla del Sistema (Solo lectura)');
+        $('#btnGuardarEdicion').hide(); 
+        $('#tituloEditar').prop('readonly', true);               
+        $('#tipoEditar').prop('disabled', true);                 
+
+        $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtener', id_plantilla:id}, function(res){
+            if(res.id) {
+                $('#idPlantillaEditar').val(res.id);
+                $('#tituloEditar').val(res.titulo);
+                $('#tipoEditar').prop('disabled', false).val(res.tipo).trigger('change').prop('disabled', true);
+                if(typeof CKEDITOR !== 'undefined') CKEDITOR.instances.contenidoEditar.setData(res.contenido);
+            }
+        },'json');
+    });
+
+    // Eliminar plantilla
     $('.tablaPlantillas tbody').on('click','.btnEliminarPlantilla', function(){
         var id = $(this).data('id');
         var titulo = $(this).data('nombre');
@@ -300,12 +370,12 @@ $(document).ready(function(){
             cancelButtonText: 'Cancelar'
         }).then((result)=>{
             if(result.isConfirmed){
-                $.post('<?= BASE_URL ?>Ajax/plantillas-documentosA.php',{action:'eliminar',id_plantilla:id},function(res){
-                    if(res.status == 'success'){ 
-                        tablaPlantillas.Ajax.reload(null,false); 
+                $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'eliminar', id_plantilla:id}, function(res){
+                    if(res.success){ 
+                        tablaPlantillas.ajax.reload(null,false); 
                         Swal.fire('Eliminada','Plantilla eliminada correctamente.','success'); 
                     } else {
-                        Swal.fire('Error','No se pudo eliminar la plantilla.','error');
+                        Swal.fire('Error', res.error || 'No se pudo eliminar la plantilla.','error');
                     }
                 },'json');
             }

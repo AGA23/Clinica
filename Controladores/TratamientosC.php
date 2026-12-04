@@ -1,137 +1,219 @@
 <?php
+declare(strict_types=1);
 
-class TratamientosC {
-
+class TratamientosC
+{
     // =========================================================================
-    //  LECTURA DE DATOS (VISTAS)
+    //  LECTURA
     // =========================================================================
 
-    public function ListarTratamientosC() {
+    public function ListarTratamientosC(): array
+    {
         $id_consultorio_secretario = null;
-        if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'Secretario') {
-            $id_consultorio_secretario = $_SESSION['id_consultorio'] ?? null;
+        if (($_SESSION['rol'] ?? '') === 'Secretario') {
+            $id_consultorio_secretario = isset($_SESSION['id_consultorio'])
+                ? (int) $_SESSION['id_consultorio']
+                : null;
         }
-        
-        return (new TratamientosM())->ListarTratamientosM($id_consultorio_secretario);
-    }
 
-    
-    public function ObtenerPorConsultorioC($id_consultorio) {
-        if (!$id_consultorio) return [];
-        return (new TratamientosM())->ObtenerTratamientosPorConsultorioM($id_consultorio);
-    }
-
-    public function ListarTratamientosPorDoctorC($id_doctor) {
-        if (empty($id_doctor)) {
+        try {
+            return TratamientosM::ListarTratamientosM($id_consultorio_secretario);
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::ListarTratamientosC] ' . $e->getMessage());
             return [];
         }
-        return TratamientosM::ListarTratamientosPorDoctorM($id_doctor);
     }
-    // =========================================================================
-    //  ESCRITURA (CREAR/EDITAR)
-    // =========================================================================
 
-    public function CrearTratamientoC() {
-        if (isset($_POST["crear_tratamiento"])) {
-            $nombre = trim(filter_input(INPUT_POST, 'nombre', FILTER_SANITIZE_SPECIAL_CHARS));
-            
-            if (!empty($nombre)) {
-                $id_consultorio_secretario = null;
-                if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'Secretario') {
-                    $id_consultorio_secretario = $_SESSION['id_consultorio'] ?? null;
-                }
-
-                $respuesta = (new TratamientosM())->CrearTratamientoM($nombre, $id_consultorio_secretario);
-                
-                if ($respuesta) {
-                    AlertasHelper::redirigir("tratamientos", "¡Tratamiento creado correctamente!", "success", "mensaje_tratamientos");
-                } else {
-                    AlertasHelper::redirigir("tratamientos", "Error al crear. Es posible que el tratamiento ya exista.", "danger", "mensaje_tratamientos");
-                }
-            } else {
-                AlertasHelper::redirigir("tratamientos", "El nombre no puede estar vacío.", "warning", "mensaje_tratamientos");
-            }
+    public function ObtenerPorConsultorioC($id_consultorio): array
+    {
+        $id = filter_var($id_consultorio, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            return [];
+        }
+        try {
+            return TratamientosM::ObtenerTratamientosPorConsultorioM((int) $id);
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::ObtenerPorConsultorioC] ' . $e->getMessage());
+            return [];
         }
     }
 
-    public function ActualizarTratamientoC() {
-        if (isset($_POST["editar_tratamiento"])) {
-            $id = filter_input(INPUT_POST, 'id_tratamiento_editar', FILTER_VALIDATE_INT);
-            $nombre = trim(filter_input(INPUT_POST, 'nombre_editar', FILTER_SANITIZE_SPECIAL_CHARS));
+    public function ListarTratamientosPorDoctorC($id_doctor): array
+    {
+        $id = filter_var($id_doctor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            return [];
+        }
+        try {
+            return TratamientosM::ListarTratamientosPorDoctorM((int) $id);
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::ListarTratamientosPorDoctorC] ' . $e->getMessage());
+            return [];
+        }
+    }
 
-            if (!$id) {
-                AlertasHelper::redirigir("tratamientos", "ID de tratamiento no válido.", "danger", "mensaje_tratamientos");
+    // =========================================================================
+    //  ESCRITURA (POST tradicionales desde vista)
+    // =========================================================================
+
+    public function CrearTratamientoC(): void
+    {
+        if (!isset($_POST['crear_tratamiento'])) {
+            return;
+        }
+
+        // --- CSRF ---
+        if (!empty($_SESSION['csrf_token'])) {
+            $tokenEnviado = $_POST['csrf_token'] ?? '';
+            if (!hash_equals($_SESSION['csrf_token'], $tokenEnviado)) {
+                AlertasHelper::redirigir("tratamientos", "Token CSRF inválido. Recargue la página.", "danger", "mensaje_tratamientos");
+                return;
+            }
+        }
+
+        // FIX: sin FILTER_SANITIZE_SPECIAL_CHARS (corrompía el nombre)
+        $nombre = trim((string) ($_POST['nombre'] ?? ''));
+        $duracion = filter_var(
+            $_POST['duracion_minutos'] ?? 30,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 5, 'max_range' => 480]]
+        ) ?: 30;
+
+        if ($nombre === '') {
+            AlertasHelper::redirigir("tratamientos", "El nombre no puede estar vacío.", "warning", "mensaje_tratamientos");
+            return;
+        }
+
+        $id_consultorio_secretario = null;
+        if (($_SESSION['rol'] ?? '') === 'Secretario') {
+            $id_consultorio_secretario = isset($_SESSION['id_consultorio'])
+                ? (int) $_SESSION['id_consultorio']
+                : null;
+        }
+
+        try {
+            TratamientosM::CrearTratamientoM($nombre, $id_consultorio_secretario, (int) $duracion);
+            AlertasHelper::redirigir("tratamientos", "¡Tratamiento creado correctamente!", "success", "mensaje_tratamientos");
+        } catch (TratamientoDuplicadoException $e) {
+            AlertasHelper::redirigir("tratamientos", "Ya existe un tratamiento con ese nombre.", "warning", "mensaje_tratamientos");
+        } catch (TratamientoDatosInvalidosException $e) {
+            AlertasHelper::redirigir("tratamientos", $e->getMessage(), "warning", "mensaje_tratamientos");
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::CrearTratamientoC] ' . $e->getMessage());
+            AlertasHelper::redirigir("tratamientos", "Error al crear el tratamiento.", "danger", "mensaje_tratamientos");
+        }
+    }
+
+    public function ActualizarTratamientoC(): void
+    {
+        if (!isset($_POST['editar_tratamiento'])) {
+            return;
+        }
+
+        // --- CSRF ---
+        if (!empty($_SESSION['csrf_token'])) {
+            $tokenEnviado = $_POST['csrf_token'] ?? '';
+            if (!hash_equals($_SESSION['csrf_token'], $tokenEnviado)) {
+                AlertasHelper::redirigir("tratamientos", "Token CSRF inválido. Recargue la página.", "danger", "mensaje_tratamientos");
+                return;
+            }
+        }
+
+        $id = filter_var(
+            $_POST['id_tratamiento_editar'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+        // FIX: sin FILTER_SANITIZE_SPECIAL_CHARS
+        $nombre = trim((string) ($_POST['nombre_editar'] ?? ''));
+        $duracion = filter_var(
+            $_POST['duracion_minutos_editar'] ?? 30,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 5, 'max_range' => 480]]
+        ) ?: 30;
+        $activo = isset($_POST['activo_editar']) ? (int) $_POST['activo_editar'] : 1;
+
+        if ($id === false) {
+            AlertasHelper::redirigir("tratamientos", "ID de tratamiento no válido.", "danger", "mensaje_tratamientos");
+            return;
+        }
+        if ($nombre === '') {
+            AlertasHelper::redirigir("tratamientos", "El nombre no puede estar vacío.", "warning", "mensaje_tratamientos");
+            return;
+        }
+
+        $rol = $_SESSION['rol'] ?? '';
+        $id_consultorio = isset($_SESSION['id_consultorio']) ? (int) $_SESSION['id_consultorio'] : null;
+
+        try {
+            if (!TratamientosM::VerificarPertenenciaTratamientoM((int) $id, $rol, $id_consultorio)) {
+                AlertasHelper::redirigir("tratamientos", "Permiso denegado para editar este tratamiento.", "danger", "mensaje_tratamientos");
                 return;
             }
 
-            $rol = $_SESSION['rol'] ?? '';
-            $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-            $tratamientosM = new TratamientosM();
+            TratamientosM::ActualizarTratamientoM((int) $id, $nombre, (int) $duracion, (int) $activo);
+            AlertasHelper::redirigir("tratamientos", "¡Tratamiento actualizado exitosamente!", "success", "mensaje_tratamientos");
 
-            if (!$tratamientosM->VerificarPertenenciaTratamientoM($id, $rol, $id_consultorio)) {
-                 AlertasHelper::redirigir("tratamientos", "Error: Permiso denegado para editar este tratamiento.", "danger", "mensaje_tratamientos");
-                 return;
-            }
-
-            if (!empty($nombre)) {
-                $respuesta = $tratamientosM->ActualizarTratamientoM($id, $nombre);
-                
-                if ($respuesta) {
-                    AlertasHelper::redirigir("tratamientos", "¡Tratamiento actualizado exitosamente!", "success", "mensaje_tratamientos");
-                } else {
-                    AlertasHelper::redirigir("tratamientos", "Error al guardar los cambios en la base de datos.", "danger", "mensaje_tratamientos");
-                }
-            } else {
-                AlertasHelper::redirigir("tratamientos", "El nombre no puede estar vacío.", "warning", "mensaje_tratamientos");
-            }
+        } catch (TratamientoDuplicadoException $e) {
+            AlertasHelper::redirigir("tratamientos", "Ya existe otro tratamiento con ese nombre.", "warning", "mensaje_tratamientos");
+        } catch (TratamientoDatosInvalidosException | TratamientoNoEncontradoException $e) {
+            AlertasHelper::redirigir("tratamientos", $e->getMessage(), "danger", "mensaje_tratamientos");
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::ActualizarTratamientoC] ' . $e->getMessage());
+            AlertasHelper::redirigir("tratamientos", "Error al actualizar el tratamiento.", "danger", "mensaje_tratamientos");
         }
     }
 
     // =========================================================================
-    //  MÉTODOS PARA PETICIONES AJAX
+    //  AJAX
     // =========================================================================
-    
-    public function ObtenerTratamientoAjaxC($id) {
-        if (!$id) {
+
+    public function ObtenerTratamientoAjaxC($id): array
+    {
+        $idTrat = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($idTrat === false) {
             return ['success' => false, 'error' => 'ID de tratamiento inválido.'];
         }
-        
+
         $rol = $_SESSION['rol'] ?? '';
-        $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        $tratamientosM = new TratamientosM();
+        $idConsultorio = isset($_SESSION['id_consultorio']) ? (int) $_SESSION['id_consultorio'] : null;
 
-        if (!$tratamientosM->VerificarPertenenciaTratamientoM($id, $rol, $id_consultorio)) {
-            return ['success' => false, 'error' => 'Permiso denegado sobre este tratamiento.'];
-        }
+        try {
+            if (!TratamientosM::VerificarPertenenciaTratamientoM((int) $idTrat, $rol, $idConsultorio)) {
+                return ['success' => false, 'error' => 'Permiso denegado sobre este tratamiento.'];
+            }
+            return ['success' => true, 'datos' => TratamientosM::ObtenerTratamientoM((int) $idTrat)];
 
-        $tratamiento = $tratamientosM->ObtenerTratamientoM($id);
-        
-        if ($tratamiento) {
-            return ['success' => true, 'datos' => $tratamiento];
-        } else {
-            return ['success' => false, 'error' => 'El tratamiento no existe en la base de datos.'];
+        } catch (TratamientoNoEncontradoException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::ObtenerTratamientoAjaxC] ' . $e->getMessage());
+            return ['success' => false, 'error' => 'Error interno al obtener el tratamiento.'];
         }
     }
 
-    public function BorrarTratamientoAjaxC($id) {
-        if (!$id) {
+    public function BorrarTratamientoAjaxC($id): array
+    {
+        $idTrat = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($idTrat === false) {
             return ['success' => false, 'error' => 'ID de tratamiento inválido.'];
         }
 
         $rol = $_SESSION['rol'] ?? '';
-        $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        $tratamientosM = new TratamientosM();
+        $idConsultorio = isset($_SESSION['id_consultorio']) ? (int) $_SESSION['id_consultorio'] : null;
 
-        if (!$tratamientosM->VerificarPertenenciaTratamientoM($id, $rol, $id_consultorio)) {
-            return ['success' => false, 'error' => 'Permiso denegado para eliminar este tratamiento.'];
-        }
-
-        $resultado = $tratamientosM->BorrarTratamientoM($id);
-        
-        if ($resultado) {
+        try {
+            if (!TratamientosM::VerificarPertenenciaTratamientoM((int) $idTrat, $rol, $idConsultorio)) {
+                return ['success' => false, 'error' => 'Permiso denegado para eliminar este tratamiento.'];
+            }
+            TratamientosM::BorrarTratamientoM((int) $idTrat);
             return ['success' => true];
-        } else {
-            return ['success' => false, 'error' => 'No se pudo eliminar. Es posible que ya esté asignado a una cita o consultorio.'];
+
+        } catch (TratamientoNoEncontradoException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        } catch (TratamientoException $e) {
+            error_log('[TratamientosC::BorrarTratamientoAjaxC] ' . $e->getMessage());
+            return ['success' => false, 'error' => 'Error interno al eliminar el tratamiento.'];
         }
     }
 }

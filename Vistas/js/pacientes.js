@@ -18,8 +18,9 @@ $(".DT").on("click", ".EliminarPaciente", function(){
         if (result.isConfirmed) {
             
             var datos = new FormData();
-            datos.append("idEliminar", Pid);
-            datos.append("rutaFotoEliminar", imgP);
+            datos.append("action", "eliminar"); // FIX: action explícita
+            datos.append("id_paciente", Pid);   // FIX: nombre correcto
+            datos.append("ruta_foto", imgP);    // FIX: nombre correcto
 
             $.ajax({
                 url: typeof BASE_URL !== 'undefined' ? BASE_URL + "Ajax/pacientesA.php" : "Ajax/pacientesA.php",
@@ -32,9 +33,8 @@ $(".DT").on("click", ".EliminarPaciente", function(){
                 success: function(respuesta){
                     if(respuesta.success) {
                         Swal.fire('¡Eliminado!', 'El paciente ha sido borrado.', 'success');
-                        // Asumiendo que usas DataTables, si no, usa location.reload()
                         if ($.fn.DataTable.isDataTable('.DT')) {
-                            $('.DT').DataTable().Ajax.reload();
+                            $('.DT').DataTable().ajax.reload();
                         } else {
                             window.location.reload();
                         }
@@ -54,7 +54,8 @@ $(".DT").on("click", ".EliminarPaciente", function(){
 $(".DT").on("click", ".EditarPaciente", function(){
     var Pid = $(this).attr("Pid");
     var datos = new FormData();
-    datos.append("Pid", Pid);
+    datos.append("action", "obtener");   // FIX: action explícita
+    datos.append("id_paciente", Pid);    // FIX: nombre correcto
 
     $.ajax({
         url: typeof BASE_URL !== 'undefined' ? BASE_URL + "Ajax/pacientesA.php" : "Ajax/pacientesA.php",
@@ -65,12 +66,14 @@ $(".DT").on("click", ".EditarPaciente", function(){
         contentType: false,
         processData: false,
         success: function(resultado){
-            if(resultado) {
-                $("#Pid").val(resultado["id"]);
-                $("#apellidoE").val(resultado["apellido"]);
-                $("#nombreE").val(resultado["nombre"]);
-                $("#usuarioE").val(resultado["usuario"]);
-                $("#claveE").val(resultado["clave"]);
+            // El endpoint devuelve {success:true, datos: {...}}
+            if(resultado && resultado.success && resultado.datos) {
+                var d = resultado.datos;
+                $("#Pid").val(d.id);
+                $("#apellidoE").val(d.apellido);
+                $("#nombreE").val(d.nombre);
+                $("#usuarioE").val(d.usuario);
+                $("#claveE").val(d.clave);
             }
         },
         error: function() {
@@ -84,12 +87,13 @@ $("#usuario, #usuarioE").change(function(){
     var inputActual = $(this);
     var usuario = inputActual.val();
     
-    $(".alert-usuario-duplicado").remove(); // Limpieza especifica de alertas
+    $(".alert-usuario-duplicado").remove();
 
     if(usuario === "") return;
 
     var datos = new FormData();
-    datos.append("Norepetir", usuario);
+    datos.append("action", "verificarUsuario"); // FIX: action explícita
+    datos.append("usuario", usuario);           // FIX: nombre correcto
 
     $.ajax({
         url: typeof BASE_URL !== 'undefined' ? BASE_URL + "Ajax/pacientesA.php" : "Ajax/pacientesA.php",
@@ -100,7 +104,8 @@ $("#usuario, #usuarioE").change(function(){
         contentType: false,
         processData: false,
         success: function(resultado){
-            if(resultado){
+            // El nuevo endpoint devuelve {existe: true/false}
+            if(resultado && resultado.existe) {
                 inputActual.parent().after('<div class="alert alert-danger alert-usuario-duplicado">El Usuario ya existe.</div>');
                 inputActual.val("");
             }
@@ -117,10 +122,10 @@ $(".SP").change(function(){
     }
 
     var datos = new FormData();
-    datos.append("Pid", Pid);
+    datos.append("action", "obtener"); // FIX: action explícita
+    datos.append("id_paciente", Pid);  // FIX: nombre correcto
 
     $.ajax({
-        // Correccion de ruta estatica a ruta dinamica
         url: typeof BASE_URL !== 'undefined' ? BASE_URL + "Ajax/pacientesA.php" : "Ajax/pacientesA.php",
         method: "POST",
         data: datos,
@@ -129,8 +134,8 @@ $(".SP").change(function(){
         contentType: false,
         processData: false,
         success: function(resultado){
-            if(resultado) {
-                $("#nombreP").val(resultado["nombre"] + " " + resultado["apellido"]);
+            if(resultado && resultado.success && resultado.datos) {
+                $("#nombreP").val(resultado.datos.nombre + " " + resultado.datos.apellido);
             }
         }
     });

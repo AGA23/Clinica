@@ -4,7 +4,6 @@ $(document).ready(function () {
 
     console.log("Script de Doctores Cargado correctamente.");
 
-    // Detectar si BASE_URL existe, sino usar ruta relativa
     const PATH = (typeof BASE_URL !== 'undefined') ? BASE_URL : "";
 
     // 1. Inicializar DataTable
@@ -14,6 +13,12 @@ $(document).ready(function () {
             "responsive": true,
             "autoWidth": false
         });
+    }
+
+    // ADAPTACIÓN: Inicializar Select2 para los campos de selección múltiple de sedes
+    if ($.fn.select2) {
+        $('select[name="consultorios[]"]').select2({ placeholder: "Seleccione una o varias sedes..." });
+        $('#consultorios_editar').select2({ placeholder: "Seleccione una o varias sedes..." });
     }
 
     // =========================================================================
@@ -26,11 +31,26 @@ $(document).ready(function () {
         $.post(PATH + 'Ajax/doctoresA.php?action=obtener', { id_doctor: id }, function(res) {
             if (res.success) {
                 const d = res.datos;
+                
+                // Llenar campos básicos
                 $('#id_doctor_editar').val(d.id);
                 $('#nombre_editar').val(d.nombre);
                 $('#apellido_editar').val(d.apellido);
                 $('#usuario_editar').val(d.usuario);
-                $('#id_consultorio_editar').val(d.id_consultorio);
+                
+                // ADAPTACIÓN: Llenar campos nuevos
+                $('#email_editar').val(d.email);
+                $('#sexo_editar').val(d.sexo);
+                $('#matricula_nacional_editar').val(d.matricula_nacional);
+                $('#matricula_provincial_editar').val(d.matricula_provincial);
+                
+                // ADAPTACIÓN: Llenar Select2 múltiple
+                if(d.consultorios && d.consultorios.length > 0) {
+                    $('#consultorios_editar').val(d.consultorios).trigger('change');
+                } else {
+                    $('#consultorios_editar').val(null).trigger('change');
+                }
+
                 $('#modal-editar-doctor').modal('show');
             } else {
                 Swal.fire("Error", res.error || "No se pudieron cargar los datos.", "error");
@@ -39,30 +59,22 @@ $(document).ready(function () {
     });
 
     // =========================================================================
-    // 3. GESTIÓN DE HORARIOS (Validación de límites por día)
+    // 3. GESTIÓN DE HORARIOS (Adaptado para múltiples sedes)
     // =========================================================================
-    $(document).on('click', '.btn-gestionar-horarios', function(e) {
-        e.preventDefault();
-        const id = $(this).data('id');
-        const idCon = $(this).data('consultorio');
-        const nombre = $(this).data('nombre');
-
-        if(!idCon || idCon == 0) {
-            Swal.fire("Sede Requerida", "Asigne una sede al doctor primero.", "warning");
-            return;
-        }
-
-        $('#id-doctor-horarios').val(id);
-        $('#id-consultorio-limite').val(idCon);
-        $('#nombre-doctor-horarios').text(nombre);
+    
+    function cargarHorariosSede(idDoctor, idConsultorio, nombreDoctor) {
+        $('#id-doctor-horarios').val(idDoctor);
+        $('#id-consultorio-limite').val(idConsultorio);
+        $('#nombre-doctor-horarios').text(nombreDoctor);
         $('#tabla-horarios-doctor').html('<tr><td colspan="4" class="text-center"><i class="fa fa-refresh fa-spin"></i> Cargando...</td></tr>');
         $('#info-limites-consultorio').hide();
 
-        $.post(PATH + 'Ajax/doctoresA.php?action=obtenerHorariosConLimites', { id_doctor: id, id_consultorio: idCon }, function(r) {
+        $.post(PATH + 'Ajax/doctoresA.php?action=obtenerHorariosConLimites', { id_doctor: idDoctor, id_consultorio: idConsultorio }, function(r) {
             if(r.success) {
-                // Convertimos los límites de la sede en un objeto indexado por día_semana para acceso rápido
                 const limitesSede = r.limites_sede.reduce((acc, l) => { acc[l.dia_semana] = l; return acc; }, {});
-                const horariosDoctor = r.horarios.reduce((acc, h) => { acc[h.dia_semana] = h; return acc; }, {});
+                
+                const horariosDoctorEnEstaSede = r.horarios.filter(h => h.id_consultorio == idConsultorio);
+                const horariosDoctor = horariosDoctorEnEstaSede.reduce((acc, h) => { acc[h.dia_semana] = h; return acc; }, {});
                 
                 let html = '';
                 const dias = {1:'Lunes', 2:'Martes', 3:'Miércoles', 4:'Jueves', 5:'Viernes', 6:'Sábado', 7:'Domingo'};
@@ -71,7 +83,6 @@ $(document).ready(function () {
                     const lim = limitesSede[i];
                     const hDoc = horariosDoctor[i];
                     
-                    // Si la sede no tiene horario configurado ese día, no se puede marcar
                     const sedeCerrada = !lim;
                     const apeSede = !sedeCerrada ? lim.hora_apertura.substring(0, 5) : "--:--";
                     const cieSede = !sedeCerrada ? lim.hora_cierre.substring(0, 5) : "--:--";
@@ -111,15 +122,51 @@ $(document).ready(function () {
                 Swal.fire("Error", r.error, "error");
             }
         }, 'json');
+    }
+
+    $(document).on('click', '.btn-gestionar-horarios', function(e) {
+        e.preventDefault();
+        const idDoctor = $(this).data('id');
+        const nombreDoctor = $(this).data('nombre');
+
+        $.post(PATH + 'Ajax/doctoresA.php?action=obtener', { id_doctor: idDoctor }, function(res) {
+            if (res.success && res.datos.consultorios && res.datos.consultorios.length > 0) {
+                
+                if (res.datos.consultorios.length === 1) {
+                    cargarHorariosSede(idDoctor, res.datos.consultorios[0], nombreDoctor);
+                } else {
+                    let opcionesSedes = {};
+                    res.datos.consultorios.forEach(idSede => {
+                        let nombreSede = $('#consultorios_editar option[value="'+idSede+'"]').text() || 'Sede ID: ' + idSede;
+                        opcionesSedes[idSede] = nombreSede;
+                    });
+
+                    Swal.fire({
+                        title: 'Seleccione la Sede',
+                        text: "Este doctor trabaja en varias sedes. ¿Para cuál desea configurar los horarios?",
+                        input: 'select',
+                        inputOptions: opcionesSedes,
+                        inputPlaceholder: 'Seleccione una sede',
+                        showCancelButton: true,
+                        confirmButtonText: 'Gestionar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed && result.value) {
+                            cargarHorariosSede(idDoctor, result.value, nombreDoctor);
+                        }
+                    });
+                }
+            } else {
+                Swal.fire("Sede Requerida", "Asigne al menos una sede al doctor primero.", "warning");
+            }
+        }, 'json');
     });
 
-    // Control de inputs al marcar checkbox
     $(document).on('change', '.check-trabaja', function() {
         const fila = $(this).closest('tr');
         const inputs = fila.find('input[type="time"]');
         if (this.checked) {
             inputs.prop('disabled', false);
-            // Autocompletar con los límites de la sede si el campo está vacío
             if(inputs.eq(0).val() === '') inputs.eq(0).val($(this).data('ape'));
             if(inputs.eq(1).val() === '') inputs.eq(1).val($(this).data('cie'));
         } else {
@@ -127,7 +174,6 @@ $(document).ready(function () {
         }
     });
 
-    // Guardar Horarios con Validación final
     $(document).on('click', '#btn-guardar-horarios-doctor', function() {
         const btn = $(this);
         const id = $('#id-doctor-horarios').val();
@@ -143,12 +189,10 @@ $(document).ready(function () {
                 const apeLim = check.data('ape');
                 const cieLim = check.data('cie');
 
-                // Validación de rango lógico
                 if (!ini || !fin || ini >= fin) {
                     errorMsg = "La hora de inicio debe ser menor a la de fin.";
                     return false;
                 }
-                // Validación contra límites de sede
                 if (ini < apeLim || fin > cieLim) {
                     errorMsg = "El horario debe estar dentro de los límites de la sede.";
                     return false;
@@ -172,15 +216,16 @@ $(document).ready(function () {
 
         $.post(PATH + 'Ajax/doctoresA.php?action=guardarHorarios', { 
             id_doctor: id, 
-            horarios: JSON.stringify(horarios) 
+            horarios: JSON.stringify(horarios),
+            id_consultorio: idCon
         }, function(r) {
             if(r.success) {
                 $('#modal-gestionar-horarios').modal('hide');
-                Swal.fire("Éxito", "Agenda del doctor actualizada.", "success");
+                Swal.fire("Éxito", "Agenda actualizada para esta sede.", "success");
             } else {
                 Swal.fire("Error", r.error, "error");
             }
-            btn.prop('disabled', false).html('Guardar Horarios');
+            btn.prop('disabled', false).html('Guardar');
         }, 'json');
     });
 
@@ -189,13 +234,21 @@ $(document).ready(function () {
     // =========================================================================
     $(document).on('click', '.btn-asignar-tratamientos', function() {
         const id = $(this).data('id');
+        const btnGuardar = $('#btn-guardar-asignacion-doctor');
+        
         $('#id-doctor-tratamientos').val(id);
         $('#nombre-doctor-tratamientos').text($(this).data('nombre'));
         $('#contenedor-checkboxes-tratamientos').html('<p class="text-center"><i class="fa fa-refresh fa-spin"></i> Cargando...</p>');
+        
+        // FIX: Deshabilitar preventivamente el botón de guardar
+        btnGuardar.prop('disabled', true); 
         $('#modal-asignar-tratamientos').modal('show');
 
         $.post(PATH + 'Ajax/doctoresA.php?action=obtenerTratamientosParaAsignar', { id_doctor: id }, function(res) {
             if (res.success) {
+                // FIX: Si carga bien, habilitamos el botón
+                btnGuardar.prop('disabled', false); 
+                
                 let html = '<div class="row" style="padding:10px">';
                 if (res.todos.length > 0) {
                     res.todos.forEach(t => {
@@ -208,11 +261,28 @@ $(document).ready(function () {
                         </div>`;
                     });
                 } else {
-                    html += '<p class="text-center text-muted">No hay tratamientos configurados para esta sede.</p>';
+                    html += '<p class="text-center text-muted">No hay tratamientos configurados activos.</p>';
                 }
                 $('#contenedor-checkboxes-tratamientos').html(html + '</div>');
+            } else {
+                // FIX: Manejo de error de carga (Deuda Técnica cerrada)
+                $('#contenedor-checkboxes-tratamientos').html(`
+                    <div class="alert alert-danger text-center">
+                        <i class="fa fa-exclamation-triangle"></i> ${res.error || 'Error al cargar los tratamientos.'}
+                        <br><small>Por seguridad, la acción de guardar está deshabilitada para evitar pérdida de datos.</small>
+                    </div>
+                `);
+                // btnGuardar sigue deshabilitado
             }
-        }, 'json');
+        }, 'json').fail(function() {
+            // FIX: Manejo de error de red
+            $('#contenedor-checkboxes-tratamientos').html(`
+                <div class="alert alert-danger text-center">
+                    <i class="fa fa-exclamation-triangle"></i> Error de conexión al cargar los tratamientos.
+                </div>
+            `);
+            // btnGuardar sigue deshabilitado
+        });
     });
 
     $(document).on('click', '#btn-guardar-asignacion-doctor', function() {
@@ -255,7 +325,7 @@ $(document).ready(function () {
             if (result.isConfirmed) {
                 $.post(PATH + 'Ajax/doctoresA.php?action=eliminar', { id_doctor: id }, function(res) {
                     if (res.success) {
-                        location.reload();
+                        Swal.fire('¡Eliminado!', '', 'success').then(() => { location.reload(); });
                     } else {
                         Swal.fire('Error', res.error, 'error');
                     }

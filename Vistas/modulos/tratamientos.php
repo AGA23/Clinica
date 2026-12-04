@@ -1,6 +1,5 @@
 <?php
 
-
 // 1. SEGURIDAD ESTRICTA
 if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Secretario", "Administrador"])) {
     header("Location: " . BASE_URL . "inicio");
@@ -33,10 +32,10 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_tratamientos'])): ?>
-        <div class="alert alert-<?= $_SESSION['tipo_mensaje_tratamientos'] ?> alert-dismissible shadow-sm">
+        <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_tratamientos'] ?? 'info') ?> alert-dismissible shadow-sm">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
             <h4><i class="icon fa fa-info"></i> Notificación</h4>
-            <?= $_SESSION['mensaje_tratamientos'] ?>
+            <?= htmlspecialchars($_SESSION['mensaje_tratamientos']) ?>
         </div>
         <?php unset($_SESSION['mensaje_tratamientos'], $_SESSION['tipo_mensaje_tratamientos']); ?>
     <?php endif; ?>
@@ -64,10 +63,10 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
                             <td><?= htmlspecialchars($value["nombre"]) ?></td>
                             <td>
                                 <div class="btn-group">
-                                    <button class="btn btn-warning btn-sm btn-editar-tratamiento" data-id="<?= $value["id"] ?>" data-toggle="modal" data-target="#modal-editar-tratamiento" title="Editar">
+                                    <button class="btn btn-warning btn-sm btn-editar-tratamiento" data-id="<?= (int) $value["id"] ?>" data-toggle="modal" data-target="#modal-editar-tratamiento" title="Editar">
                                         <i class="fa fa-pencil"></i>
                                     </button>
-                                    <button class="btn btn-danger btn-sm btn-eliminar-tratamiento" data-id="<?= $value["id"] ?>" data-nombre="<?= htmlspecialchars($value['nombre']) ?>" title="Eliminar">
+                                    <button class="btn btn-danger btn-sm btn-eliminar-tratamiento" data-id="<?= (int) $value["id"] ?>" data-nombre="<?= htmlspecialchars($value['nombre']) ?>" title="Eliminar">
                                         <i class="fa fa-times"></i>
                                     </button>
                                 </div>
@@ -86,6 +85,8 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action="">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                
                 <div class="modal-header bg-primary text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Crear Nuevo Tratamiento</h4>
@@ -109,12 +110,14 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action="">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                <input type="hidden" name="id_tratamiento_editar" id="id_tratamiento_editar">
+                
                 <div class="modal-header bg-yellow text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Editar Tratamiento</h4>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="id_tratamiento_editar" id="id_tratamiento_editar">
                     <div class="form-group">
                         <label>Nombre del Tratamiento:</label>
                         <input type="text" name="nombre_editar" id="nombre_tratamiento_editar" class="form-control input-lg" required>
@@ -141,20 +144,21 @@ $(document).ready(function() {
     // Cargar datos en Modal Editar
     $('#tabla-tratamientos tbody').on('click', '.btn-editar-tratamiento', function() {
         var id = $(this).data('id');
+        
         $.post(BASE_URL + 'Ajax/tratamientosA.php?action=obtener', { id_tratamiento: id })
         .done(function(r) { 
             if(r.success) { 
                 $('#id_tratamiento_editar').val(r.datos.id); 
                 $('#nombre_tratamiento_editar').val(r.datos.nombre); 
             } else {
-                Swal.fire('Error', 'No se pudo cargar la información del tratamiento.', 'error');
+                Swal.fire('Error', r.error || 'No se pudo cargar la información del tratamiento.', 'error');
             }
         }).fail(function() {
             Swal.fire('Error', 'Problema de comunicación con el servidor.', 'error');
         });
     });
 
-    // Eliminar Tratamiento (SweetAlert2)
+    // Eliminar Tratamiento
     $('#tabla-tratamientos tbody').on('click', '.btn-eliminar-tratamiento', function() {
         var id = $(this).data('id');
         var nombre = $(this).data('nombre');

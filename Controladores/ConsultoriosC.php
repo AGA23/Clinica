@@ -1,10 +1,14 @@
 <?php
+declare(strict_types=1);
 
 class ConsultoriosC {
 
-   public function ObtenerListaConsultoriosC() {
+    // =========================================================================
+    // VISTAS Y LISTADOS GENERALES
+    // =========================================================================
+
+    public function ObtenerListaConsultoriosC() {
         try {
-           
             return ConsultoriosM::VerConsultoriosM(null, null);
         } catch (Exception $e) {
             error_log("Error en ObtenerListaConsultoriosC: " . $e->getMessage());
@@ -14,7 +18,6 @@ class ConsultoriosC {
 
     public function VerConsultoriosC($columna, $valor) {
         try {
-            
             return ConsultoriosM::VerConsultoriosM($columna, $valor);
         } catch (Exception $e) {
             error_log("Error en VerConsultoriosC: " . $e->getMessage());
@@ -39,56 +42,52 @@ class ConsultoriosC {
     }
 
     public function VerDirectorioPublicoC() {
-        $datos_clinica = InicioM::ObtenerDatosParaDocumentosM(); 
-        $datos_sedes = ConsultoriosM::ObtenerDatosParaDirectorioPublico();
-        
+        $datos_clinica = InicioM::ObtenerDatosParaDocumentosM();
+        $datos_sedes   = ConsultoriosM::ObtenerDatosParaDirectorioPublico();
+
         return [
             'clinica' => $datos_clinica,
-            'sedes' => $datos_sedes
+            'sedes'   => $datos_sedes
         ];
     }
 
-   public function CrearConsultorioC() {
-    if (isset($_POST["crear_consultorio"])) {
-        
-        // Verificación de permisos
-        if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
-            AlertasHelper::redirigir("consultorios", "Acción no permitida.", "danger", "mensaje_consultorios");
-            return;
-        }
+    // =========================================================================
+    // OPERACIONES CRUD (POST)
+    // =========================================================================
 
-        // Preparación y limpieza de datos
-        $datos = [
-            "nombre"    => trim($_POST["nombre"]),
-            "direccion" => trim($_POST["direccion"]),
-            "telefono"  => trim($_POST["telefono"]),
-            "email"     => trim($_POST["email"])
-        ];
+    public function CrearConsultorioC() {
+        if (isset($_POST["crear_consultorio"])) {
 
-        // Validación de negocio básica
-        if (empty($datos['nombre'])) {
-            AlertasHelper::redirigir("consultorios", "El nombre de la sede es obligatorio.", "danger", "mensaje_consultorios");
-            return;
-        }
+            if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
+                AlertasHelper::redirigir("consultorios", "Acción no permitida.", "danger", "mensaje_consultorios");
+                return;
+            }
 
-        try {
-            // Se invoca al modelo sin pasar el nombre de la tabla
-            ConsultoriosM::CrearConsultorioM($datos);
-            
-            // Si no se lanzó ninguna excepción, la operación fue exitosa
-            AlertasHelper::redirigir("consultorios", "Nueva sede creada correctamente.", "success", "mensaje_consultorios");
+            $datos = [
+                "nombre"    => trim($_POST["nombre"] ?? ''),
+                "direccion" => trim($_POST["direccion"] ?? ''),
+                "telefono"  => trim($_POST["telefono"] ?? ''),
+                "email"     => trim($_POST["email"] ?? '')
+            ];
 
-        } catch (Exception $e) {
-            // Si el modelo falla, captura la excepción y muestra el mensaje de error correspondiente
-            error_log("Error en CrearConsultorioC: " . $e->getMessage());
-            AlertasHelper::redirigir("consultorios", "Error: " . $e->getMessage(), "danger", "mensaje_consultorios");
+            if (empty($datos['nombre'])) {
+                AlertasHelper::redirigir("consultorios", "El nombre de la sede es obligatorio.", "danger", "mensaje_consultorios");
+                return;
+            }
+
+            try {
+                ConsultoriosM::CrearConsultorioM($datos);
+                AlertasHelper::redirigir("consultorios", "Nueva sede creada correctamente.", "success", "mensaje_consultorios");
+            } catch (Exception $e) {
+                error_log("Error en CrearConsultorioC: " . $e->getMessage());
+                AlertasHelper::redirigir("consultorios", "Error: " . $e->getMessage(), "danger", "mensaje_consultorios");
+            }
         }
     }
-}
 
     public function ActualizarConsultorioC() {
         if (isset($_POST["editar_consultorio"])) {
-            $id = $_POST["id_consultorio_editar"];
+            $id = $_POST["id_consultorio_editar"] ?? null;
 
             if (empty($id)) {
                 AlertasHelper::redirigir("consultorios", "El ID no puede estar vacío.", "danger", "mensaje_consultorios");
@@ -102,28 +101,33 @@ class ConsultoriosC {
 
             $datos = [
                 "id"        => $id,
-                "nombre"    => trim($_POST["nombre_editar"]),
-                "direccion" => trim($_POST["direccion_editar"]),
-                "telefono"  => trim($_POST["telefono_editar"]),
-                "email"     => trim($_POST["email_editar"])
+                "nombre"    => trim($_POST["nombre_editar"] ?? ''),
+                "direccion" => trim($_POST["direccion_editar"] ?? ''),
+                "telefono"  => trim($_POST["telefono_editar"] ?? ''),
+                "email"     => trim($_POST["email_editar"] ?? '')
             ];
 
             if ($_SESSION['rol'] !== 'Administrador') {
-                unset($datos['nombre']); 
+                unset($datos['nombre']);
             }
-            
+
             $horarios = $_POST["horario"] ?? [];
 
-            $actualizado = ConsultoriosM::ActualizarConsultorioM($datos);
-            ConsultoriosM::ActualizarHorariosM($id, $horarios);
+            try {
+                ConsultoriosM::ActualizarConsultorioM($datos);
+                ConsultoriosM::ActualizarHorariosM($id, $horarios);
 
-            if ($actualizado) {
                 AlertasHelper::redirigir("consultorios", "Sede actualizada correctamente.", "success", "mensaje_consultorios");
-            } else {
-                AlertasHelper::redirigir("consultorios", "Error al actualizar la sede.", "danger", "mensaje_consultorios");
+            } catch (Exception $e) {
+                error_log("Error en ActualizarConsultorioC: " . $e->getMessage());
+                AlertasHelper::redirigir("consultorios", "Error al actualizar la sede: " . $e->getMessage(), "danger", "mensaje_consultorios");
             }
         }
     }
+
+    // =========================================================================
+    // MÉTODOS DE PROCESAMIENTO DE DATOS
+    // =========================================================================
 
     public function ObtenerDatosAgrupadosParaDirectorioC() {
         $directorio_completo = ConsultoriosM::ObtenerInformacionCompletaConsultorios();
@@ -133,15 +137,8 @@ class ConsultoriosC {
             foreach ($directorio_completo as $doctor) {
                 $nombre_consultorio = $doctor['nombre_consultorio'];
 
-                $estado_motivo_raw = $doctor['estado_motivo_manual_hoy'] ?? null;
-                $estado_manual = null;
-                $motivo_manual = null;
-                
-                if ($estado_motivo_raw) {
-                    $partes = explode('|', $estado_motivo_raw, 2);
-                    $estado_manual = trim($partes[0]);
-                    $motivo_manual = isset($partes[1]) ? trim($partes[1]) : null;
-                }
+                $estado_manual = $doctor['estado_consultorio'] ?? 'Disponible';
+                $motivo_manual = $doctor['motivo_estado'] ?? null;
 
                 if (!isset($consultorios_agrupados[$nombre_consultorio])) {
                     $consultorios_agrupados[$nombre_consultorio] = [
@@ -153,38 +150,40 @@ class ConsultoriosC {
                         'motivo_manual'  => $motivo_manual,
                         'doctores'       => []
                     ];
-                } else {
-                    if (empty($consultorios_agrupados[$nombre_consultorio]['estado_manual']) && $estado_manual) {
-                        $consultorios_agrupados[$nombre_consultorio]['estado_manual'] = $estado_manual;
-                        $consultorios_agrupados[$nombre_consultorio]['motivo_manual'] = $motivo_manual;
-                    }
                 }
 
-                $consultorios_agrupados[$nombre_consultorio]['doctores'][] = $doctor;
+                if (!empty($doctor['id_doctor'])) {
+                    $consultorios_agrupados[$nombre_consultorio]['doctores'][] = $doctor;
+                }
             }
         }
 
         $horarios_consultorios_raw = ConsultoriosM::ObtenerHorariosDeConsultorios();
         $horarios_por_consultorio = [];
-        
+
         if (is_array($horarios_consultorios_raw)) {
             foreach ($horarios_consultorios_raw as $horario) {
                 $nombre = $horario['nombre_consultorio'];
-                $dia = $horario['dia_semana'];
+                $dia    = $horario['dia_semana'];
                 $hora_formateada = date("g:i A", strtotime($horario['hora_apertura'])) . ' - ' . date("g:i A", strtotime($horario['hora_cierre']));
                 $horarios_por_consultorio[$nombre][$dia] = $hora_formateada;
             }
         }
 
         return [
-            'directorio' => $consultorios_agrupados,
+            'directorio'    => $consultorios_agrupados,
             'horarios_grid' => $horarios_por_consultorio
         ];
     }
 
     public function ObtenerConsultorioPorIdC($id) {
         if (!$id) return false;
-        return ConsultoriosM::VerConsultorioPorId($id);
+        try {
+            return ConsultoriosM::VerConsultorioPorId($id);
+        } catch (Exception $e) {
+            error_log("Error en ObtenerConsultorioPorIdC: " . $e->getMessage());
+            return false;
+        }
     }
 
     // =========================================================================
@@ -200,51 +199,68 @@ class ConsultoriosC {
             return ['success' => false, 'error' => 'Permiso denegado.'];
         }
 
-        $consultorio = ConsultoriosM::VerConsultorioPorId($id);
-        $horarios = ConsultoriosM::ObtenerHorariosParaEdicionM($id);
+        try {
+            $consultorio = ConsultoriosM::VerConsultorioPorId($id);
+            $horarios    = ConsultoriosM::ObtenerHorariosParaEdicionM($id);
 
-        if ($consultorio) {
-            return ['success' => true, 'datos' => $consultorio, 'horarios' => $horarios];
-        } else {
+            return [
+                'success'  => true,
+                'datos'    => $consultorio,
+                'horarios' => $horarios
+            ];
+        } catch (ConsultorioNoEncontradoException $e) {
             return ['success' => false, 'error' => 'Consultorio no encontrado.'];
+        } catch (ConsultorioDatosInvalidosException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        } catch (Exception $e) {
+            error_log("Error en ObtenerParaEditarAjaxC: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Error interno al buscar el consultorio.'];
         }
     }
 
-   public function BorrarConsultorioAjaxC($id, $rol_sesion) {
+    public function BorrarConsultorioAjaxC($id, $rol_sesion) {
         if ($rol_sesion !== 'Administrador') {
             return ['success' => false, 'error' => 'Solo los administradores pueden eliminar consultorios.'];
         }
-        
+
         if (!is_numeric($id) || $id <= 0) {
             return ['success' => false, 'error' => 'ID inválido.'];
         }
 
         try {
-            // Se elimina el parametro de la tabla y se ejecuta la llamada
             ConsultoriosM::BorrarConsultorioM($id);
-            
-            // Si no hay excepcion, la eliminacion fue exitosa
             return ['success' => true];
-
         } catch (Exception $e) {
-            // Capturamos el error (por ejemplo, si hay un fallo de llave foranea por citas asociadas)
             error_log("Error en BorrarConsultorioAjaxC: " . $e->getMessage());
-            
-            return ['success' => false, 'error' => 'No se pudo eliminar. Puede tener doctores o citas asociadas.'];
+            return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
-    public function CambiarEstadoAjaxC($id, $estado, $motivo, $rol_sesion, $id_usuario) {
+    public function CambiarEstadoAjaxC($id_consultorio, $estado, $motivo, $rol_sesion, $id_usuario, $fecha) {
         if ($rol_sesion !== 'Administrador') {
-            return ['success' => false, 'error' => 'Solo los administradores pueden cambiar el estado manual.'];
+            return ['success' => false, 'error' => 'Solo los administradores pueden cambiar el estado.'];
         }
 
-        if ($id <= 0) {
+        if ($id_consultorio <= 0) {
             return ['success' => false, 'error' => 'ID de consultorio inválido.'];
         }
 
-        $resultado = ConsultoriosM::ActualizarEstadoManualM($id, $estado, $motivo, $id_usuario);
-        return ['success' => $resultado];
+        $estadosPermitidos = ['Disponible', 'Ocupado', 'Mantenimiento', 'Inactivo'];
+        if (!in_array($estado, $estadosPermitidos, true)) {
+            return ['success' => false, 'error' => 'Estado inválido.'];
+        }
+
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $fecha);
+        if ($dt === false || $dt->format('Y-m-d') !== $fecha) {
+            return ['success' => false, 'error' => 'Fecha inválida.'];
+        }
+
+        try {
+            ConsultoriosM::ActualizarEstadoManualM($id_consultorio, $estado, $motivo, $id_usuario, $fecha);
+            return ['success' => true];
+        } catch (Exception $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
     }
 
     public function ObtenerTratamientosParaAsignarAjaxC($id_consultorio, $rol_sesion) {
@@ -257,10 +273,20 @@ class ConsultoriosC {
         }
 
         require_once __DIR__ . '/../Modelos/TratamientosM.php';
-        $todos_los_tratamientos = TratamientosM::ListarTratamientosM();
-        $tratamientos_asignados = TratamientosM::ObtenerTratamientosAsignadosAConsultorioM($id_consultorio);
-        
-        return ['success' => true, 'todos' => $todos_los_tratamientos, 'asignados' => $tratamientos_asignados];
+
+        try {
+            $todos_los_tratamientos = TratamientosM::ListarTratamientosM();
+            $tratamientos_asignados = ConsultoriosM::ObtenerTratamientosAsignadosM($id_consultorio);
+
+            return [
+                'success'   => true,
+                'todos'     => $todos_los_tratamientos,
+                'asignados' => $tratamientos_asignados
+            ];
+        } catch (Exception $e) {
+            error_log("Error en ObtenerTratamientosParaAsignarAjaxC: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Error al cargar los tratamientos.'];
+        }
     }
 
     public function GuardarTratamientosAsignadosAjaxC($id_consultorio, $ids_tratamientos, $rol_sesion) {
@@ -272,8 +298,20 @@ class ConsultoriosC {
             return ['success' => false, 'error' => 'ID de consultorio inválido.'];
         }
 
-        require_once __DIR__ . '/../Modelos/TratamientosM.php';
-        $resultado = TratamientosM::GuardarAsignacionConsultorioM($id_consultorio, $ids_tratamientos);
-        return ['success' => $resultado];
+        $ids = [];
+        foreach ((array) $ids_tratamientos as $v) {
+            $n = filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($n !== false) {
+                $ids[] = (int) $n;
+            }
+        }
+        $ids = array_values(array_unique($ids));
+
+        try {
+            ConsultoriosM::GuardarTratamientosAsignadosM($id_consultorio, $ids);
+            return ['success' => true];
+        } catch (Exception $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
     }
 }

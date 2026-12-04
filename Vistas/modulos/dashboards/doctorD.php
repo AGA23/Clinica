@@ -62,6 +62,19 @@
                 <div class="modal-header bg-yellow"><h4 class="modal-title">Planificar Bloqueo de Horario</h4></div>
                 <div class="modal-body">
                     <input type="hidden" name="accion" value="bloquear_horario">
+                    
+                    <!-- CAMBIO: Añadido selector de consultorio -->
+                    <div class="form-group">
+                        <label>Seleccione el Consultorio</label>
+                        <select name="id_consultorio_bloqueo" class="form-control" required>
+                            <option value="">-- Elegir consultorio --</option>
+                            <?php foreach($consultorios_asignados as $consultorio): ?>
+                                <option value="<?= $consultorio['id_consultorio'] ?>"><?= htmlspecialchars($consultorio['nombre_consultorio']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <!-- FIN DEL CAMBIO -->
+
                     <div class="form-group">
                         <label>Seleccione el Día</label>
                         <select name="bloqueo_fecha" class="form-control" required>

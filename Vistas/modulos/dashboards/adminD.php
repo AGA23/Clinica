@@ -14,8 +14,8 @@
             <div class="small-box bg-yellow"><div class="inner"><h3><?= htmlspecialchars($stats['secretarios']) ?></h3><p>Recepción</p></div><div class="icon"><i class="fa fa-id-card-o"></i></div><a href="secretarios" class="small-box-footer">Ver más <i class="fa fa-arrow-circle-right"></i></a></div>
         </div>
         <div class="col-lg-3 col-xs-6">
-            <div class="small-box bg-red"><div class="inner"><h3><?= htmlspecialchars($stats['citas_semana']) ?></h3><p>Citas (7 días)</p></div><div class="icon"><i class="fa fa-calendar-check-o"></i></div><a href="citas-log" class="small-box-footer">Ver historial <i class="fa fa-arrow-circle-right"></i></a></div>
-        </div>
+    <div class="small-box bg-red"><div class="inner"><h3><?= htmlspecialchars($stats['citas_pendientes']) ?></h3><p>Citas Pendientes</p></div><div class="icon"><i class="fa fa-calendar-check-o"></i></div><a href="citas-log" class="small-box-footer">Ver historial <i class="fa fa-arrow-circle-right"></i></a></div>
+</div>
     </div>
     <div class="box box-primary">
         <div class="box-header with-border"><h3 class="box-title">Acciones Principales</h3></div>

@@ -1,6 +1,5 @@
 <?php
 
-
 require_once "ConexionBD.php";
 
 class ObrasSocialesM {
@@ -9,36 +8,35 @@ class ObrasSocialesM {
     // CONSULTAS BASE (OBRAS SOCIALES)
     // =========================================================================
 
-    static public function ObtenerTodasM($tabla) {
+    static public function ObtenerTodasM() {
         try {
-            $stmt = ConexionBD::getInstancia()->prepare("SELECT * FROM $tabla ORDER BY id ASC");
+            // ADAPTADO: Las listamos todas en el panel de admin, pero ordenamos las inactivas al final.
+            $stmt = ConexionBD::getInstancia()->prepare("SELECT * FROM obras_sociales ORDER BY activo DESC, nombre ASC");
             $stmt->execute();
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            error_log("Error en ObtenerTodasM ($tabla): " . $e->getMessage());
+            error_log("Error en ObtenerTodasM: " . $e->getMessage());
             return [];
         }
     }
 
-    static public function ObtenerNombrePorCitaM($tablaCitas, $tablaObras, $idCita) {
+    // NUEVO MÉTODO: Para usar en los <select> de pacientes y citas.
+    // Solo debe devolver las que están activas.
+    static public function ObtenerObrasSocialesActivasM() {
         try {
-            $sql = "SELECT O.nombre as nombre_obra_social
-                    FROM $tablaObras O
-                    INNER JOIN $tablaCitas C ON C.id_tipo_pago = O.id
-                    WHERE C.id = :id_cita";
-                    
-            $stmt = ConexionBD::getInstancia()->prepare($sql);
-            $stmt->execute([":id_cita" => $idCita]);
-            return $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt = ConexionBD::getInstancia()->prepare("SELECT id, nombre FROM obras_sociales WHERE activo = 1 ORDER BY nombre ASC");
+            $stmt->execute();
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            error_log("Error en ObtenerNombrePorCitaM: " . $e->getMessage());
-            return false;
+            error_log("Error en ObtenerObrasSocialesActivasM: " . $e->getMessage());
+            return [];
         }
     }
 
-    static public function CrearObraSocialM($tabla, $datos) {
+    static public function CrearObraSocialM($datos) {
         try {
-            $sql = "INSERT INTO $tabla (nombre, sigla, tipo, cuit) VALUES (:nombre, :sigla, :tipo, :cuit)";
+            // ADAPTADO: Se inserta con activo = 1 por defecto
+            $sql = "INSERT INTO obras_sociales (nombre, sigla, tipo, cuit, activo) VALUES (:nombre, :sigla, :tipo, :cuit, 1)";
             $stmt = ConexionBD::getInstancia()->prepare($sql);
             
             return $stmt->execute([
@@ -53,9 +51,11 @@ class ObrasSocialesM {
         }
     }
 
-    static public function EditarObraSocialM($tabla, $datos) {
+    static public function EditarObraSocialM($datos) {
         try {
-            $sql = "UPDATE $tabla SET nombre = :nombre, sigla = :sigla, tipo = :tipo, cuit = :cuit WHERE id = :id";
+            // Nota: Aquí podrías añadir la actualización del campo 'activo' si lo pusieras en un formulario,
+            // por ahora lo dejamos como está para mantener la compatibilidad con tu vista.
+            $sql = "UPDATE obras_sociales SET nombre = :nombre, sigla = :sigla, tipo = :tipo, cuit = :cuit WHERE id = :id";
             $stmt = ConexionBD::getInstancia()->prepare($sql);
 
             return $stmt->execute([
@@ -71,12 +71,24 @@ class ObrasSocialesM {
         }
     }
 
-    static public function BorrarObraSocialM($tabla, $id) {
+    static public function BorrarObraSocialM($id) {
+        $pdo = ConexionBD::getInstancia();
         try {
-            $stmt = ConexionBD::getInstancia()->prepare("DELETE FROM $tabla WHERE id = :id");
+            // Intentamos eliminación física
+            $stmt = $pdo->prepare("DELETE FROM obras_sociales WHERE id = :id");
             return $stmt->execute([":id" => $id]);
         } catch (PDOException $e) {
-            error_log("Error en BorrarObraSocialM (Foreign Key?): " . $e->getMessage());
+            // ADAPTACIÓN: Soft-Delete Fallback.
+            // Si falla por Foreign Key (está vinculada a la tabla paciente_cobertura)
+            if ($e->getCode() == '23000') {
+                error_log("Obra Social en uso. Desactivando lógicamente ID: " . $id);
+                // 1. Desactivamos la obra social
+                $pdo->prepare("UPDATE obras_sociales SET activo = 0 WHERE id = :id")->execute([':id' => $id]);
+                // 2. Desactivamos también todos sus planes para mantener consistencia
+                $pdo->prepare("UPDATE planes_obras SET activo = 0 WHERE id_obra_social = :id")->execute([':id' => $id]);
+                return true; // Retornamos true porque la acción "borrar de la lista activa" tuvo éxito.
+            }
+            error_log("Error en BorrarObraSocialM: " . $e->getMessage());
             return false;
         }
     }
@@ -86,27 +98,40 @@ class ObrasSocialesM {
     // =========================================================================
 
     static public function VerPlanesM($id_obra_social) {
-    try {
-        // SQL limpio: buscamos en planes_obras donde id_obra_social coincide
-        $sql = "SELECT id, nombre_plan 
-                FROM planes_obras 
-                WHERE id_obra_social = :id_os 
-                ORDER BY nombre_plan ASC";
-                
-        $stmt = ConexionBD::getInstancia()->prepare($sql);
-        $stmt->bindParam(":id_os", $id_obra_social, PDO::PARAM_INT);
-        $stmt->execute();
-        
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    } catch (PDOException $e) {
-        error_log("Error en VerPlanesM: " . $e->getMessage());
-        return [];
+        try {
+            // ADAPTADO: Ordenamos los activos primero
+            $sql = "SELECT id, nombre_plan, activo 
+                    FROM planes_obras 
+                    WHERE id_obra_social = :id_os 
+                    ORDER BY activo DESC, nombre_plan ASC";
+                    
+            $stmt = ConexionBD::getInstancia()->prepare($sql);
+            $stmt->bindParam(":id_os", $id_obra_social, PDO::PARAM_INT);
+            $stmt->execute();
+            
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            error_log("Error en VerPlanesM: " . $e->getMessage());
+            return [];
+        }
     }
-}
+
+    // NUEVO MÉTODO: Solo devuelve planes activos para los dropdowns.
+    static public function ObtenerPlanesActivosPorOSM($id_obra_social) {
+        try {
+            $sql = "SELECT id, nombre_plan FROM planes_obras WHERE id_obra_social = :id_os AND activo = 1 ORDER BY nombre_plan ASC";
+            $stmt = ConexionBD::getInstancia()->prepare($sql);
+            $stmt->execute([":id_os" => $id_obra_social]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            return [];
+        }
+    }
 
     static public function CrearPlanM($datos) {
         try {
-            $sql = "INSERT INTO planes_obras (id_obra_social, nombre_plan) VALUES (:id_os, :nombre)";
+            // ADAPTADO: Se inserta como activo = 1
+            $sql = "INSERT INTO planes_obras (id_obra_social, nombre_plan, activo) VALUES (:id_os, :nombre, 1)";
             $stmt = ConexionBD::getInstancia()->prepare($sql);
             return $stmt->execute([
                 ":id_os"   => $datos["id_obra_social"],
@@ -119,10 +144,17 @@ class ObrasSocialesM {
     }
 
     static public function BorrarPlanM($id_plan) {
+        $pdo = ConexionBD::getInstancia();
         try {
-            $stmt = ConexionBD::getInstancia()->prepare("DELETE FROM planes_obras WHERE id = :id");
+            $stmt = $pdo->prepare("DELETE FROM planes_obras WHERE id = :id");
             return $stmt->execute([":id" => $id_plan]);
         } catch (PDOException $e) {
+            // ADAPTACIÓN: Soft-Delete Fallback para Planes
+            if ($e->getCode() == '23000') {
+                error_log("Plan en uso. Desactivando lógicamente ID: " . $id_plan);
+                $stmt = $pdo->prepare("UPDATE planes_obras SET activo = 0 WHERE id = :id");
+                return $stmt->execute([':id' => $id_plan]);
+            }
             error_log("Error en BorrarPlanM: " . $e->getMessage());
             return false;
         }

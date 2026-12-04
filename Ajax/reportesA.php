@@ -1,237 +1,260 @@
 <?php
-/**
- * Ajax/reportesA.php - VERSIÓN FINAL
- * Endpoints para reportes: ranking, perfiles, tratamientos y detalles de gráficos
- */
 
-ob_start();
+declare(strict_types=1);
+
+// --- Errores visibles solo en desarrollo ---
+$appEnv = $_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'production';
+$isDev  = in_array($appEnv, ['development', 'dev', 'local'], true);
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', $isDev ? '1' : '0');
+ini_set('log_errors', '1');
 
+// --- Autoload ---
 $autoloadPath = __DIR__ . '/../vendor/autoload.php';
-if (file_exists($autoloadPath)) require_once $autoloadPath;
+if (file_exists($autoloadPath)) {
+    require_once $autoloadPath;
+}
 require_once __DIR__ . '/../loader.php';
 
-if (session_status() === PHP_SESSION_NONE) session_start();
-header('Content-Type: application/json; charset=utf-8');
-
-if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Administrador', 'Secretario'])) {
-    if (ob_get_length()) ob_clean();
-    http_response_code(403);
-    exit(json_encode(['success' => false, 'error' => 'Acceso no permitido.']));
+// --- Sesión endurecida ---
+if (session_status() === PHP_SESSION_NONE) {
+    session_set_cookie_params([
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure'   => !empty($_SERVER['HTTPS']),
+    ]);
+    session_start();
 }
 
-try {
-    $accion = $_REQUEST['action'] ?? $_REQUEST['accion'] ?? '';
-    
-    if (!class_exists('ReportesC') || !class_exists('ReportesM')) {
-        throw new Exception("Los controladores/modelos no están disponibles.");
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+
+// =====================================================================
+//  HELPERS
+// =====================================================================
+
+function responder(int $httpCode, array $payload): never
+{
+    http_response_code($httpCode);
+    while (ob_get_level() > 0) {
+        ob_end_clean();
     }
-    
-    $controlador = new ReportesC();
-    $respuesta = ['success' => false, 'error' => 'Acción no definida.'];
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    exit;
+}
 
-    // ===================== OBTENER PERFIL PACIENTE =====================
-    if ($accion === 'obtener_perfil_paciente') {
-        $id_paciente = filter_input(INPUT_POST, 'id_paciente', FILTER_VALIDATE_INT);
-        $desde = filter_input(INPUT_POST, 'desde', FILTER_SANITIZE_SPECIAL_CHARS);
-        $hasta = filter_input(INPUT_POST, 'hasta', FILTER_SANITIZE_SPECIAL_CHARS);
-        
-        if ($id_paciente) {
-            $respuesta = $controlador->ObtenerPerfilPacienteAjaxC($id_paciente, $desde, $hasta);
-        } else {
-            $respuesta = ['success' => false, 'error' => 'ID de paciente inválido.'];
-        }
+function validarFecha(mixed $f): bool
+{
+    if (!is_string($f) || $f === '') {
+        return false;
     }
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $f);
+    return $dt !== false && $dt->format('Y-m-d') === $f;
+}
 
-    // ===================== OBTENER RANKING COMPLETO DOCTORES =====================
-    elseif ($accion === 'obtenerRankingDoctores') {
-        $fecha_desde = filter_input(INPUT_POST, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS);
-        $fecha_hasta = filter_input(INPUT_POST, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS);
-        $id_consultorio = filter_input(INPUT_POST, 'id_consultorio', FILTER_VALIDATE_INT);
+function leerFecha(string $key, ?string $default = null): ?string
+{
+    $v = $_POST[$key] ?? null;
+    return validarFecha($v) ? $v : $default;
+}
 
-        if (!validarFecha($fecha_desde) || !validarFecha($fecha_hasta)) {
-            $fecha_desde = date('Y-m-01');
-            $fecha_hasta = date('Y-m-t');
-        }
-
-        // Control por rol
-        if ($_SESSION['rol'] === 'Secretario') {
-            $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        }
-
-        $eficiencia = ReportesM::EficienciaDoctores($fecha_desde, $fecha_hasta, $id_consultorio);
-        
-        if (!is_array($eficiencia)) {
-            $eficiencia = [];
-        }
-
-        foreach ($eficiencia as &$d) {
-            $d['minutos_ocupados'] = (int)($d['minutos_ocupados'] ?? 0);
-            $d['minutos_cancelados'] = (int)($d['minutos_cancelados'] ?? 0);
-            $d['minutos_disponibles'] = (int)($d['minutos_disponibles'] ?? 0);
-            $d['eficiencia'] = (float)($d['eficiencia'] ?? 0);
-        }
-
-        $respuesta = [
-            'success' => true,
-            'data' => $eficiencia,
-            'total' => count($eficiencia)
-        ];
-    }
-
-    // ===================== OBTENER RANKING COMPLETO PACIENTES =====================
-    elseif ($accion === 'obtenerRankingPacientes') {
-        $fecha_desde = filter_input(INPUT_POST, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS);
-        $fecha_hasta = filter_input(INPUT_POST, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS);
-        $id_consultorio = filter_input(INPUT_POST, 'id_consultorio', FILTER_VALIDATE_INT);
-
-        if (!validarFecha($fecha_desde) || !validarFecha($fecha_hasta)) {
-            $fecha_desde = date('Y-m-01');
-            $fecha_hasta = date('Y-m-t');
-        }
-
-        // Control por rol
-        if ($_SESSION['rol'] === 'Secretario') {
-            $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        }
-
-        $pacientes = ReportesM::RankingPacientes($fecha_desde, $fecha_hasta, $id_consultorio);
-
-        if (!is_array($pacientes)) {
-            $pacientes = [];
-        }
-
-        foreach ($pacientes as &$p) {
-            $p['total_citas'] = (int)($p['total_citas'] ?? 0);
-            $p['completadas'] = (int)($p['completadas'] ?? 0);
-            $p['canceladas'] = (int)($p['canceladas'] ?? 0);
-            $p['ausentes'] = (int)($p['ausentes'] ?? 0);
-            $p['tasa_cancelacion'] = isset($p['tasa_cancelacion']) 
-                ? (float)$p['tasa_cancelacion'] 
-                : 0;
-        }
-
-        $respuesta = [
-            'success' => true,
-            'data' => $pacientes,
-            'total' => count($pacientes)
-        ];
-    }
-
-    // ===================== OBTENER PERFIL DOCTOR =====================
-    elseif ($accion === 'obtenerPerfilDoctor') {
-        $id_doctor = filter_input(INPUT_POST, 'id_doctor', FILTER_VALIDATE_INT);
-        $fecha_desde = filter_input(INPUT_POST, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS);
-        $fecha_hasta = filter_input(INPUT_POST, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS);
-
-        if (!$id_doctor || $id_doctor <= 0) {
-            $respuesta = ['success' => false, 'error' => 'ID de doctor inválido'];
-        } elseif (!validarFecha($fecha_desde) || !validarFecha($fecha_hasta)) {
-            $respuesta = ['success' => false, 'error' => 'Fechas inválidas'];
-        } else {
-            $perfil = ReportesM::ObtenerPerfilCompletoDoctorReportes($id_doctor, $fecha_desde, $fecha_hasta);
-            
-            if ($perfil) {
-                $respuesta = [
-                    'success' => true,
-                    'data' => $perfil
-                ];
-            } else {
-                $respuesta = ['success' => false, 'error' => 'Doctor no encontrado'];
-            }
-        }
-    }
-
-    // ===================== OBTENER TRATAMIENTOS POR CONSULTORIO =====================
-    elseif ($accion === 'obtenerTratamientosConsultorio') {
-        $fecha_desde = filter_input(INPUT_POST, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS);
-        $fecha_hasta = filter_input(INPUT_POST, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS);
-        $id_consultorio = filter_input(INPUT_POST, 'id_consultorio', FILTER_VALIDATE_INT);
-
-        if (!validarFecha($fecha_desde) || !validarFecha($fecha_hasta)) {
-            $fecha_desde = date('Y-m-01');
-            $fecha_hasta = date('Y-m-t');
-        }
-
-        // Control por rol
-        if ($_SESSION['rol'] === 'Secretario') {
-            $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        }
-
-        // El parámetro 'true' indica que solo queremos consultorios con tratamientos activos
-        $tratamientos = ReportesM::TratamientosPorConsultorio($fecha_desde, $fecha_hasta, $id_consultorio, true);
-
-        if (!is_array($tratamientos)) {
-            $tratamientos = [];
-        }
-
-        $respuesta = [
-            'success' => true,
-            'data' => $tratamientos,
-            'total' => count($tratamientos)
-        ];
-    }
-
-    // ===================== OBTENER DETALLE PIE PACIENTES (NUEVOS VS RECURRENTES) =====================
-    elseif ($accion === 'obtenerDetallePiePacientes') {
-        $fecha_desde = filter_input(INPUT_POST, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS);
-        $fecha_hasta = filter_input(INPUT_POST, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS);
-        $id_consultorio = filter_input(INPUT_POST, 'id_consultorio', FILTER_VALIDATE_INT);
-        $tipo = filter_input(INPUT_POST, 'tipo', FILTER_SANITIZE_SPECIAL_CHARS); // 'nuevos' o 'recurrentes'
-
-        if (!validarFecha($fecha_desde) || !validarFecha($fecha_hasta)) {
-            $fecha_desde = date('Y-m-01');
-            $fecha_hasta = date('Y-m-t');
-        }
-
-        if ($_SESSION['rol'] === 'Secretario') {
-            $id_consultorio = $_SESSION['id_consultorio'] ?? null;
-        }
-
-        $pacientes = ReportesM::DetallePacientesNuevosVsRecurrentes($fecha_desde, $fecha_hasta, $tipo, $id_consultorio);
-
-        if (!is_array($pacientes)) {
-            $pacientes = [];
-        }
-
-        foreach ($pacientes as &$p) {
-            $p['total_citas'] = (int)($p['total_citas'] ?? 0);
-            $p['completadas'] = (int)($p['completadas'] ?? 0);
-            $p['canceladas']  = (int)($p['canceladas'] ?? 0);
-            $p['ausentes']    = (int)($p['ausentes'] ?? 0);
-        }
-
-        $respuesta = [
-            'success' => true,
-            'data' => $pacientes,
-            'total' => count($pacientes)
-        ];
-    }
-
-    else {
-        http_response_code(400);
-        $respuesta = ['success' => false, 'error' => 'Acción no reconocida.'];
-    }
-
-    if (ob_get_length()) ob_clean();
-    echo json_encode($respuesta);
-
-} catch (Throwable $e) {
-    if (ob_get_length()) ob_clean();
-    http_response_code(500);
-    echo json_encode([
-        'success' => false, 
-        'error' => 'Error interno del servidor.',
-        'debug' => $e->getMessage()
-    ]);
+function leerInt(string $key, ?int $default = null, int $min = 1): ?int
+{
+    $v = filter_input(INPUT_POST, $key, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min]]);
+    return ($v === false || $v === null) ? $default : (int) $v;
 }
 
 /**
- * Validar formato de fecha YYYY-MM-DD
+ * Resuelve el consultorio:
+ *   - Secretario   → siempre el suyo (ignora override).
+ *   - Administrador → prioriza $idEspecifico (click en el gráfico) sobre $idGlobal (filtro del form).
  */
-function validarFecha($fecha) {
-    return is_string($fecha) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha);
+function resolverConsultorio(?int $idGlobal, ?int $idEspecifico = null): ?int
+{
+    if (($_SESSION['rol'] ?? null) === 'Secretario') {
+        $propio = (int) ($_SESSION['id_consultorio'] ?? 0);
+        return $propio > 0 ? $propio : null;
+    }
+    if ($idEspecifico !== null && $idEspecifico > 0) {
+        return $idEspecifico;
+    }
+    return ($idGlobal !== null && $idGlobal > 0) ? $idGlobal : null;
 }
 
-?>
+function logError(string $action, Throwable $e): void
+{
+    error_log(sprintf(
+        '[ajax/reportesA] action=%s | %s | %s | %s:%d',
+        $action,
+        get_class($e),
+        $e->getMessage(),
+        basename($e->getFile()),
+        $e->getLine()
+    ));
+}
+
+// =====================================================================
+//  VALIDACIONES DE ENTRADA
+// =====================================================================
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    responder(405, ['success' => false, 'error' => 'Método no permitido.']);
+}
+
+if (!isset($_SESSION['rol']) || !in_array($_SESSION['rol'], ['Administrador', 'Secretario'], true)) {
+    responder(403, ['success' => false, 'error' => 'Acceso no permitido.']);
+}
+
+$csrfSession = $_SESSION['csrf_token'] ?? null;
+if (is_string($csrfSession) && $csrfSession !== '') {
+    $csrfEnviado = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (!is_string($csrfEnviado) || !hash_equals($csrfSession, $csrfEnviado)) {
+        responder(403, ['success' => false, 'error' => 'Token CSRF inválido.']);
+    }
+}
+
+// =====================================================================
+//  ACCIÓN
+// =====================================================================
+
+$accion = $_POST['action'] ?? $_POST['accion'] ?? '';
+if (!is_string($accion) || $accion === '') {
+    responder(400, ['success' => false, 'error' => 'Acción no especificada.']);
+}
+
+$accionesValidas = [
+    'obtener_perfil_paciente',
+    'obtenerRankingDoctores',
+    'obtenerRankingPacientes',
+    'obtenerPerfilDoctor',
+    'obtenerTratamientosConsultorio',
+    'obtenerMedicamentosRecetados',
+];
+
+if (!in_array($accion, $accionesValidas, true)) {
+    responder(400, ['success' => false, 'error' => 'Acción no reconocida.']);
+}
+
+// =====================================================================
+//  DISPATCH
+// =====================================================================
+
+try {
+    if (!class_exists('ReportesC') || !class_exists('ReportesM')) {
+        throw new RuntimeException('Controlador o modelo no disponible.');
+    }
+
+    switch ($accion) {
+
+        case 'obtener_perfil_paciente': {
+            $id    = leerInt('id_paciente');
+            $desde = leerFecha('desde',  date('Y-m-01'));
+            $hasta = leerFecha('hasta',  date('Y-m-t'));
+
+            if ($id === null) {
+                responder(400, ['success' => false, 'error' => 'ID de paciente inválido.']);
+            }
+
+            $controlador = new ReportesC();
+            responder(200, $controlador->ObtenerPerfilPacienteAjaxC($id, $desde, $hasta));
+        }
+
+        case 'obtenerRankingDoctores': {
+            $desde  = leerFecha('fecha_desde', date('Y-m-01'));
+            $hasta  = leerFecha('fecha_hasta', date('Y-m-t'));
+            $idCons = resolverConsultorio(leerInt('id_consultorio'));
+
+            $eficiencia = ReportesM::EficienciaDoctores($desde, $hasta, $idCons);
+            $eficiencia = is_array($eficiencia) ? $eficiencia : [];
+
+            responder(200, [
+                'success' => true,
+                'data'    => $eficiencia,
+                'total'   => count($eficiencia),
+            ]);
+        }
+
+        case 'obtenerRankingPacientes': {
+            $desde  = leerFecha('fecha_desde', date('Y-m-01'));
+            $hasta  = leerFecha('fecha_hasta', date('Y-m-t'));
+            $idCons = resolverConsultorio(leerInt('id_consultorio'));
+
+            $pacientes = ReportesM::RankingPacientes($desde, $hasta, $idCons);
+            $pacientes = is_array($pacientes) ? $pacientes : [];
+
+            responder(200, [
+                'success' => true,
+                'data'    => $pacientes,
+                'total'   => count($pacientes),
+            ]);
+        }
+
+        case 'obtenerPerfilDoctor': {
+            $id    = leerInt('id_doctor');
+            $desde = leerFecha('fecha_desde');
+            $hasta = leerFecha('fecha_hasta');
+
+            if ($id === null) {
+                responder(400, ['success' => false, 'error' => 'ID de doctor inválido.']);
+            }
+            if ($desde === null || $hasta === null) {
+                responder(400, ['success' => false, 'error' => 'Fechas inválidas.']);
+            }
+
+            $perfil = ReportesM::ObtenerPerfilCompletoDoctorReportes($id, $desde, $hasta);
+            if ($perfil === null) {
+                responder(404, ['success' => false, 'error' => 'Doctor no encontrado.']);
+            }
+
+            responder(200, ['success' => true, 'data' => $perfil]);
+        }
+
+        case 'obtenerTratamientosConsultorio': {
+            $desde            = leerFecha('fecha_desde', date('Y-m-01'));
+            $hasta            = leerFecha('fecha_hasta', date('Y-m-t'));
+            $idConsEspecifico = leerInt('id_consultorio_especifico');  // ← nuevo: click del gráfico
+            $idConsGlobal     = leerInt('id_consultorio');             // ← filtro global del form
+            $idCons           = resolverConsultorio($idConsGlobal, $idConsEspecifico);
+
+            $tratamientos = ReportesM::TratamientosPorConsultorio($desde, $hasta, $idCons, true);
+            $tratamientos = is_array($tratamientos) ? $tratamientos : [];
+
+            responder(200, [
+                'success' => true,
+                'data'    => $tratamientos,
+                'total'   => count($tratamientos),
+            ]);
+        }
+
+        case 'obtenerMedicamentosRecetados': {
+            $desde  = leerFecha('fecha_desde', date('Y-m-01'));
+            $hasta  = leerFecha('fecha_hasta', date('Y-m-t'));
+            $idCons = resolverConsultorio(leerInt('id_consultorio'));
+
+            $limit = leerInt('limit', 20, 1);
+            $limit = max(1, min($limit, 100));
+
+            $medicamentos = ReportesM::MedicamentosMasRecetados($desde, $hasta, $idCons, $limit);
+            $medicamentos = is_array($medicamentos) ? $medicamentos : [];
+
+            responder(200, [
+                'success' => true,
+                'data'    => $medicamentos,
+                'total'   => count($medicamentos),
+            ]);
+        }
+    }
+
+    responder(500, ['success' => false, 'error' => 'Acción no implementada.']);
+
+} catch (ReporteDatosInvalidosException $e) {
+    responder(400, ['success' => false, 'error' => $e->getMessage()]);
+} catch (ReporteNoAutorizadoException $e) {
+    responder(403, ['success' => false, 'error' => $e->getMessage()]);
+} catch (ReportePersistenciaException $e) {
+    logError($accion, $e);
+    responder(500, ['success' => false, 'error' => 'Error interno del servidor.']);
+} catch (Throwable $e) {
+    logError($accion, $e);
+    responder(500, ['success' => false, 'error' => 'Error interno del servidor.']);
+}

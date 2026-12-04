@@ -95,7 +95,6 @@ try {
                     <div class="modal-body">
                         <input type="hidden" name="actualizarPerfilAdmin" value="ok">
                         <input type="hidden" name="idAdmin" value="<?= $admin['id'] ?>">
-                        <input type="hidden" name="claveActual" value="<?= $admin['clave'] ?>">
                         <input type="hidden" name="fotoActual" value="<?= $admin['foto'] ?>">
 
                         <div class="form-group">

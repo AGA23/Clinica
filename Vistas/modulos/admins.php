@@ -32,10 +32,10 @@ $admins = $adminController->ListarAdminsC();
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_admins'])): ?>
-        <div class="alert alert-<?= $_SESSION['tipo_mensaje_admins'] ?> alert-dismissible shadow-sm">
+        <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_admins'] ?? 'info') ?> alert-dismissible shadow-sm">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
             <h4><i class="icon fa fa-info"></i> Notificación</h4>
-            <?= $_SESSION['mensaje_admins'] ?>
+            <?= htmlspecialchars($_SESSION['mensaje_admins']) ?>
         </div>
         <?php unset($_SESSION['mensaje_admins'], $_SESSION['tipo_mensaje_admins']); ?>
     <?php endif; ?>
@@ -67,10 +67,17 @@ $admins = $adminController->ListarAdminsC();
                             <td><?= htmlspecialchars($value["usuario"]) ?></td>
                             <td>
                                 <div class="btn-group">
-                                    <button class="btn btn-info btn-sm btn-editar-admin" data-id="<?= $value["id"] ?>" data-toggle="modal" data-target="#modal-editar-admin" title="Editar">
+                                    <button class="btn btn-info btn-sm btn-editar-admin"
+                                            data-id="<?= (int) $value["id_usuario"] ?>"
+                                            data-toggle="modal"
+                                            data-target="#modal-editar-admin"
+                                            title="Editar">
                                         <i class="fa fa-pencil"></i>
                                     </button>
-                                    <button class="btn btn-danger btn-sm btn-eliminar-admin" data-id="<?= $value["id"] ?>" data-nombre="<?= htmlspecialchars($value['nombre'] . ' ' . $value['apellido']) ?>" title="Eliminar">
+                                    <button class="btn btn-danger btn-sm btn-eliminar-admin"
+                                            data-id="<?= (int) $value["id_usuario"] ?>"
+                                            data-nombre="<?= htmlspecialchars($value['nombre'] . ' ' . $value['apellido']) ?>"
+                                            title="Eliminar">
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 </div>
@@ -170,18 +177,20 @@ $admins = $adminController->ListarAdminsC();
 <?php ob_start(); ?>
 <script>
 $(document).ready(function() {
-    
-    $('#tabla-admins').DataTable({ 
+
+    $('#tabla-admins').DataTable({
         "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" }
     });
 
     $('#tabla-admins tbody').on('click', '.btn-editar-admin', function() {
         var idAdmin = $(this).data('id');
-        
+
         $.post(BASE_URL + 'Ajax/adminA.php?action=obtener', { id_admin: idAdmin })
         .done(function(r) {
             if (r.success) {
-                $('#id_admin_editar').val(r.datos.id);
+                // FIX: el endpoint ahora devuelve el perfil por id_usuario.
+                // Usamos id_usuario para el hidden (que el backend espera).
+                $('#id_admin_editar').val(r.datos.id_usuario);
                 $('#nombre_editar').val(r.datos.nombre);
                 $('#apellido_editar').val(r.datos.apellido);
                 $('#usuario_editar').val(r.datos.usuario);
@@ -196,12 +205,12 @@ $(document).ready(function() {
     $('#tabla-admins tbody').on('click', '.btn-eliminar-admin', function() {
         var idAdmin = $(this).data('id');
         var nombre = $(this).data('nombre');
-        
-        Swal.fire({ 
-            title: '¿Eliminar Administrador?', 
-            text: "El administrador '" + nombre + "' será eliminado permanentemente del sistema.", 
-            icon: 'warning', 
-            showCancelButton: true, 
+
+        Swal.fire({
+            title: '¿Eliminar Administrador?',
+            text: "El administrador '" + nombre + "' será eliminado permanentemente del sistema.",
+            icon: 'warning',
+            showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
             confirmButtonText: 'Sí, eliminar',
@@ -209,11 +218,11 @@ $(document).ready(function() {
         }).then((result) => {
             if (result.isConfirmed) {
                 $.post(BASE_URL + 'Ajax/adminA.php?action=eliminar', { id_admin: idAdmin })
-                .done(function(r){ 
-                    if(r.success){ 
-                        location.reload(); 
-                    } else { 
-                        Swal.fire('Error', r.error || 'No se pudo eliminar.', 'error'); 
+                .done(function(r){
+                    if(r.success){
+                        location.reload();
+                    } else {
+                        Swal.fire('Error', r.error || 'No se pudo eliminar.', 'error');
                     }
                 }).fail(function() {
                     Swal.fire('Error', 'Error de comunicación con el servidor.', 'error');
@@ -223,8 +232,8 @@ $(document).ready(function() {
     });
 });
 </script>
-<?php 
-global $scriptDinamico; 
+<?php
+global $scriptDinamico;
 if (!isset($scriptDinamico)) { $scriptDinamico = ''; }
-$scriptDinamico .= ob_get_clean(); 
+$scriptDinamico .= ob_get_clean();
 ?>

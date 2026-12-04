@@ -5,12 +5,11 @@ $bloqueosControlador = new BloqueosC();
 
 if (isset($_POST['crear_cita_secretario']))  $citasControlador->CrearCitaSecretarioC($_POST);
 if (isset($_POST['editar_cita_secretario'])) $citasControlador->ActualizarCitaC($_POST);
-if (isset($_POST['guardar_bloqueo_doctor'])) $bloqueosControlador->CrearBloqueoMaestroC(); // Se mantiene intacto hasta refactorizar Bloqueos
+if (isset($_POST['guardar_bloqueo_doctor'])) $bloqueosControlador->CrearBloqueoMaestroC(); 
 
 // ── 2. CARGA DEL VIEWMODEL (ARQUITECTURA LIMPIA) ─────────────────────
 $datosVista = $citasControlador->PrepararVistaCalendarioC();
 
-// Mapeo de variables para mantener compatibilidad con el HTML inferior
 $rol_sesion                  = $datosVista['rol_sesion'];
 $id_consultorio_sesion       = $datosVista['id_consultorio_sesion'];
 $id_usuario_sesion           = $datosVista['id_usuario_sesion'];
@@ -24,14 +23,12 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
 ?>
 
 <style>
-/* Asegura que la columna de horas sea visible y ancha */
 .fc .fc-timegrid-axis-cushion, .fc .fc-timegrid-slot-label-cushion {
     font-size: 13px !important;
     font-weight: bold !important;
     padding: 5px !important;
 }
 
-/* === ESTILOS GLOBALES DEL EVENTO === */
 .fc-event { 
     border: none !important; 
     border-left: 4px solid rgba(0,0,0,0.3) !important; 
@@ -40,14 +37,12 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
     cursor: pointer; 
 }
 
-/* === VISTA SEMANA / DÍA (Vertical) === */
 .fc-timegrid-event .fc-event-main {
     white-space: normal !important; 
     overflow: hidden !important; 
     padding: 0 !important; 
 }
 
-/* === VISTA MES (Horizontal) === */
 .fc-daygrid-event { 
     white-space: nowrap !important; 
     margin: 2px 4px !important; 
@@ -63,7 +58,6 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
     min-height: 110px !important; 
 }
 
-/* Extras */
 .fc-non-business { background-color: rgba(44, 62, 80, 0.08) !important; }
 .fc-now-indicator-line { border-top: 2px solid #e74c3c !important; }
 #tabla-resumen-dia th { background-color: #f4f6f9; }
@@ -249,6 +243,11 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                 
                 <!-- SOLO SECRETARIOS Y ADMINS -->
                 <?php if ($rol_sesion === 'Secretario' || $rol_sesion === 'Administrador'): ?>
+                    <!-- ADAPTACIÓN: Botón para Imprimir la Hoja (Sin subidas aquí) -->
+                    <a href="#" target="_blank" class="btn bg-purple btn-flat" id="btn-imprimir-hoja" style="display:none;">
+                        <i class="fa fa-print"></i> Imprimir Hoja
+                    </a>
+
                     <button type="button" class="btn btn-warning btn-flat btn-semaforo"
                         id="btn-estado-espera" data-estado="En Espera" style="display:none;">
                         <i class="fa fa-clock-o"></i> En Sala
@@ -271,7 +270,6 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                     </button>
                 <?php endif; ?>
 
-                <!-- BOTÓN CANCELAR (Lo muestra el JS según el estado) -->
                 <button type="button" class="btn btn-danger btn-flat btn-cancelar-cita" id="btn-abrir-modal-cancelar" style="display:none;">
                     Cancelar Cita
                 </button>
@@ -291,6 +289,7 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                 </div>
                 <div class="modal-body">
 
+                    <!-- ─── SEDE ─── -->
                     <div class="form-group">
                         <label>Sede:</label>
                         <?php if ($rol_sesion === 'Administrador'): ?>
@@ -300,24 +299,41 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                                     <option value="<?= htmlspecialchars($con['id']) ?>"><?= htmlspecialchars($con['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
+
+                        <?php elseif ($rol_sesion === 'Doctor'): ?>
+                            <select name="id_consultorio" class="form-control select-consultorio" required>
+                                <option value="">Cargando sedes...</option>
+                            </select>
+
                         <?php else: ?>
-                            <input type="hidden" name="id_consultorio" value="<?= htmlspecialchars($id_consultorio_sesion) ?>" class="select-consultorio-oculto">
+                            <input type="hidden" name="id_consultorio" 
+                                   value="<?= htmlspecialchars($id_consultorio_sesion) ?>" 
+                                   class="select-consultorio">
                             <input type="text" class="form-control" value="Sede Asignada" disabled>
                         <?php endif; ?>
                     </div>
 
+                    <!-- ─── DOCTOR ─── -->
                     <div class="form-group">
                         <label>Doctor:</label>
                         <?php if ($rol_sesion !== 'Doctor'): ?>
-                            <select name="id_doctor" class="form-control select-doctor" required <?= ($rol_sesion === 'Administrador') ? 'disabled' : '' ?>>
-                                <option value=""><?= ($rol_sesion === 'Administrador') ? 'Seleccione sede primero...' : 'Seleccione Doctor...' ?></option>
+                            <select name="id_doctor" class="form-control select-doctor" required 
+                                    <?= ($rol_sesion === 'Administrador') ? 'disabled' : '' ?>>
+                                <option value="">
+                                    <?= ($rol_sesion === 'Administrador') ? 'Seleccione sede primero...' : 'Seleccione Doctor...' ?>
+                                </option>
                             </select>
                         <?php else: ?>
-                            <input type="hidden" name="id_doctor" value="<?= htmlspecialchars($id_usuario_sesion) ?>" class="doctor-oculto">
-                            <input type="text" class="form-control" value="Dr/a. <?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido']) ?>" disabled>
+                            <input type="hidden" name="id_doctor" 
+                                   value="<?= (int)($datosVista['id_doctor_perfil'] ?? 0) ?>" 
+                                   class="doctor-oculto">
+                            <input type="text" class="form-control" 
+                                   value="Dr/a. <?= htmlspecialchars(($_SESSION['nombre'] ?? '') . ' ' . ($_SESSION['apellido'] ?? '')) ?>" 
+                                   disabled>
                         <?php endif; ?>
                     </div>
 
+                    <!-- ─── TRATAMIENTO ─── -->
                     <div class="form-group">
                         <label>Tratamiento:</label>
                         <?php if ($rol_sesion === 'Doctor'): ?>
@@ -334,6 +350,7 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                         <?php endif; ?>
                     </div>
 
+                    <!-- ─── PACIENTE ─── -->
                     <div class="form-group">
                         <label>Paciente:</label>
                         <select name="id_paciente" class="form-control select2 select-paciente" style="width:100%;" required>
@@ -347,12 +364,14 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                         </select>
                     </div>
 
+                    <!-- ─── COBERTURA ─── -->
                     <div class="form-group">
                         <label>Cobertura:</label>
-                        <select name="id_tipo_pago" class="form-control select-tipo-pago select-cobertura" required disabled></select>
+                        <select class="form-control select-tipo-pago select-cobertura" required disabled></select>
                         <input type="hidden" name="id_cobertura_aplicada" class="input-cobertura-aplicada">
                     </div>
 
+                    <!-- ─── FECHA + HORA ─── -->
                     <div class="row">
                         <div class="col-md-6">
                             <label>Fecha:</label>
@@ -360,7 +379,7 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                         </div>
                         <div class="col-md-6">
                             <label>Hora Inicio: <small id="info-horario-doctor-editar" class="text-primary pull-right"></small></label>
-                           <input type="time" name="hora_inicio_editar" id="hora_inicio_editar" class="form-control select-hora-inicio" required>
+                            <input type="time" name="hora_inicio" class="form-control select-hora-inicio" required>
                         </div>
                     </div>
 
@@ -416,7 +435,8 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                     </div>
                     <div class="form-group">
                         <label>Cobertura:</label>
-                        <select name="id_tipo_pago_editar" id="id_tipo_pago_editar" class="form-control select-tipo-pago select-cobertura" required></select>
+                        <select class="form-control select-tipo-pago select-cobertura" required></select>
+                        <!-- ADAPTACIÓN: Nombre correcto para el controlador -->
                         <input type="hidden" name="id_cobertura_aplicada_editar" id="id_cobertura_aplicada_editar" class="input-cobertura-aplicada">
                     </div>
                     
@@ -554,7 +574,8 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
                         </div>
                         <div class="box-body">
                             <label>Cobertura Aplicada a esta Cita:</label>
-                            <select name="id_tipo_pago_finalizar" class="form-control select-cobertura select2" style="width:100%" required>
+                            <!-- ADAPTACIÓN: Mismo nombre que espera el controlador -->
+                            <select name="id_cobertura_aplicada_finalizar" class="form-control select-cobertura select2" style="width:100%" required>
                             </select>
                         </div>
                     </div>
@@ -734,11 +755,13 @@ $plantillas_ordenes          = $datosVista['plantillas_ordenes'];
 <?php endif; ?>
 
 <?php ob_start(); ?>
+
 <script>
     // Variables escapadas para seguridad de XSS. Se mantiene la estructura actual
     // para no romper calendario.js hasta que pasemos a refactorizarlo con atributos data.
     var ROL_USUARIO           = "<?= htmlspecialchars($rol_sesion) ?>";
     var ID_CONSULTORIO_SESION = "<?= htmlspecialchars($id_consultorio_sesion) ?>";
+    var ID_DOCTOR_PERFIL      = "<?= (int)($datosVista['id_doctor_perfil'] ?? 0) ?>";
 </script>
 <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
 <script src='https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.11/locales/es.global.min.js'></script>

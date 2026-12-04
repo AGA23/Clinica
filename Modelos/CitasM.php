@@ -1,5 +1,7 @@
 <?php
 
+require_once "ConexionBD.php";
+
 class CitasM {
     private $pdo;
     
@@ -22,31 +24,29 @@ class CitasM {
     }
 
     // =========================================================================
-    // LECTURA
+    // LECTURA BÁSICA Y LISTADOS
     // =========================================================================
 
     public static function VerTodasLasCitasM(?int $id_consultorio_secretario = null): array {
+        // ADAPTADO: Limpieza de joins viejos. Uso del filtro de soft-delete.
         $sql = "SELECT 
                    c.id, c.inicio, c.fin, c.estado, c.motivo, c.id_doctor,
                    c.id_paciente, c.id_consultorio,
                    CONCAT(p.nombre, ' ', p.apellido) AS nyaP,
-                   t.id AS id_tratamiento,
                    d.nombre  AS doctor_nombre,
                    d.apellido AS doctor_apellido,
                    co.nombre AS nombre_consultorio
              FROM " . self::TABLA . " c
-             LEFT JOIN pacientes     p  ON p.id  = c.id_paciente
-             LEFT JOIN doctores      d  ON d.id  = c.id_doctor
-             LEFT JOIN consultorios  co ON co.id = c.id_consultorio
-             LEFT JOIN cita_tratamiento ct ON ct.id_cita = c.id
-             LEFT JOIN tratamientos  t  ON t.id  = ct.id_tratamiento";
+             LEFT JOIN pacientes     p  ON p.id  = c.id_paciente AND p.eliminado_en IS NULL
+             LEFT JOIN doctores      d  ON d.id  = c.id_doctor AND d.eliminado_en IS NULL
+             LEFT JOIN consultorios  co ON co.id = c.id_consultorio";
 
         $params = [];
         if ($id_consultorio_secretario !== null) {
             $sql .= " WHERE c.id_consultorio = :id_consultorio";
             $params[':id_consultorio'] = $id_consultorio_secretario;
         }
-        $sql .= " GROUP BY c.id ORDER BY c.inicio DESC";
+        $sql .= " ORDER BY c.inicio DESC";
 
         $stmt = ConexionBD::getInstancia()->prepare($sql);
         $stmt->execute($params);
@@ -55,14 +55,16 @@ class CitasM {
 
     public function VerCitasPacienteM(int $id_paciente): array {
         try {
+            // ADAPTADO: Los tratamientos ahora se sacan cruzando con atenciones_medicas
             $sql = "SELECT c.*,
                            CONCAT(d.nombre, ' ', d.apellido) AS nombre_doctor,
                            co.nombre    AS nombre_consultorio,
                            co.direccion AS direccion_consultorio,
                            (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ')
-                            FROM cita_tratamiento ct
-                            JOIN tratamientos t ON ct.id_tratamiento = t.id
-                            WHERE ct.id_cita = c.id) AS tratamientos
+                            FROM atenciones_medicas am
+                            JOIN atencion_tratamiento atrat ON am.id = atrat.id_atencion
+                            JOIN tratamientos t ON atrat.id_tratamiento = t.id
+                            WHERE am.id_cita = c.id) AS tratamientos
                     FROM " . self::TABLA . " c
                     LEFT JOIN doctores     d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
@@ -79,48 +81,49 @@ class CitasM {
         }
     }
     
-    public static function ObtenerProximasCitasPaciente(int $id_paciente): array {
+    // ADAPTADO: Este método (usado por el paciente) debe buscar por ID DE USUARIO, no ID de paciente.
+    public static function ObtenerProximasCitasPacientePorUsuarioId(int $id_usuario_paciente, int $limite = 5): array {
         try {
             $sql = "SELECT c.id, c.inicio, c.motivo, c.estado,
                            CONCAT(d.nombre, ' ', d.apellido) AS nombre_doctor,
                            co.nombre AS nombre_consultorio,
                            co.direccion AS direccion_consultorio
                     FROM " . self::TABLA . " c
+                    JOIN pacientes p ON c.id_paciente = p.id
                     LEFT JOIN doctores d ON d.id = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
-                    WHERE c.id_paciente = :id 
+                    WHERE p.id_usuario = :id_usuario 
                       AND c.inicio >= NOW()
                       AND c.estado NOT IN ('Cancelada', 'Ausente')
                     ORDER BY c.inicio ASC 
-                    LIMIT 5";
+                    LIMIT :limite";
 
             $stmt = ConexionBD::getInstancia()->prepare($sql);
-            $stmt->bindParam(':id', $id_paciente, PDO::PARAM_INT);
+            $stmt->bindParam(':id_usuario', $id_usuario_paciente, PDO::PARAM_INT);
+            $stmt->bindParam(':limite', $limite, PDO::PARAM_INT);
             $stmt->execute();
             
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            error_log("Error en ObtenerProximasCitasPaciente: " . $e->getMessage());
+            error_log("Error en ObtenerProximasCitasPacientePorUsuarioId: " . $e->getMessage());
             return [];
         }
     }
 
     public static function ObtenerCitasParaAdminM(array $filtros): array {
         try {
+            // ADAPTADO: Eliminados los joins viejos. Filtro de soft-delete agregado.
             $sql = "SELECT c.id, c.inicio, c.fin,
                            COALESCE(NULLIF(c.estado, ''), 'Pendiente') AS estado,
                            CONCAT(p.nombre, ' ', p.apellido)          AS nyaP,
                            c.motivo, c.id_doctor, c.id_paciente, c.id_consultorio,
-                           t.id AS id_tratamiento,
                            d.nombre  AS doctor_nombre,
                            d.apellido AS doctor_apellido,
                            co.nombre AS nombre_consultorio
                     FROM " . self::TABLA . " c
-                    LEFT JOIN pacientes     p  ON p.id  = c.id_paciente
-                    LEFT JOIN doctores      d  ON d.id  = c.id_doctor
+                    LEFT JOIN pacientes     p  ON p.id  = c.id_paciente AND p.eliminado_en IS NULL
+                    LEFT JOIN doctores      d  ON d.id  = c.id_doctor AND d.eliminado_en IS NULL
                     LEFT JOIN consultorios  co ON co.id = c.id_consultorio
-                    LEFT JOIN cita_tratamiento ct ON ct.id_cita = c.id
-                    LEFT JOIN tratamientos  t  ON t.id  = ct.id_tratamiento
                     WHERE c.inicio BETWEEN :start AND :end";
 
             $params = [':start' => $filtros['start'], ':end' => $filtros['end']];
@@ -134,7 +137,7 @@ class CitasM {
                 $params[':id_doctor'] = (int)$filtros['id_doctor'];
             }
 
-            $sql .= " GROUP BY c.id ORDER BY c.inicio ASC";
+            $sql .= " ORDER BY c.inicio ASC";
 
             $stmt = ConexionBD::getInstancia()->prepare($sql);
             $stmt->execute($params);
@@ -147,19 +150,18 @@ class CitasM {
 
     public function ObtenerCitaM(int $id_cita): array|false {
         try {
+            // ADAPTADO: Limpieza de joins. Se traen datos de contacto extra del paciente que siempre son útiles.
             $sql = "SELECT c.*,
-                           t.id AS id_tratamiento,
-                           CONCAT(d.nombre, ' ', d.apellido)          AS nombre_doctor,
-                           co.nombre                                   AS nombre_consultorio,
-                           CONCAT(p.nombre, ' ', p.apellido)          AS nombre_completo_paciente
+                           CONCAT(d.nombre, ' ', d.apellido)   AS nombre_doctor,
+                           co.nombre                           AS nombre_consultorio,
+                           co.direccion                        AS direccion_consultorio,
+                           CONCAT(p.nombre, ' ', p.apellido)   AS nombre_completo_paciente,
+                           p.numero_documento, p.telefono, p.correo
                     FROM " . self::TABLA . " c
                     LEFT JOIN doctores     d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
                     LEFT JOIN pacientes    p  ON p.id  = c.id_paciente
-                    LEFT JOIN cita_tratamiento ct ON ct.id_cita = c.id
-                    LEFT JOIN tratamientos t  ON t.id  = ct.id_tratamiento
                     WHERE c.id = :id
-                    GROUP BY c.id
                     LIMIT 1";
 
             $stmt = $this->pdo->prepare($sql);
@@ -181,320 +183,240 @@ class CitasM {
         }
     }
 
+   // =========================================================================
+    // ESCRITURA Y ESTADOS (PROTEGIDOS POR TRIGGERS DE MYSQL)
     // =========================================================================
-    // VALIDACIONES
-    // =========================================================================
 
-    public function ValidarTurnoDoctorM(int $id_doctor, string $inicio, string $fin): bool {
-        $dia_semana      = date('N', strtotime($inicio));
-        $hora_inicio_cita = date('H:i:s', strtotime($inicio));
-        $hora_fin_cita   = date('H:i:s', strtotime($fin));
-
-        $stmt = $this->pdo->prepare(
-            "SELECT COUNT(*) FROM horarios_doctores
-             WHERE id_doctor = :id_doctor AND dia_semana = :dia
-               AND :h_inicio >= hora_inicio AND :h_fin <= hora_fin"
-        );
-        $stmt->execute([
-            ':id_doctor' => $id_doctor,
-            ':dia'       => $dia_semana,
-            ':h_inicio'  => $hora_inicio_cita,
-            ':h_fin'     => $hora_fin_cita,
-        ]);
-        return (int)$stmt->fetchColumn() > 0;
-    }
-
-   public function VerificarDisponibilidadM(int $id_doctor, int $id_consultorio, string $inicio, string $fin_nuevo, int $id_cita_a_excluir = 0): bool {
+    public function CrearCitaM(array $datosC): bool {
         try {
-            if ($id_doctor <= 0 && $id_consultorio <= 0) return true;
-
-            $sqlCitas = "SELECT COUNT(*) AS cnt FROM " . self::TABLA . "
-                         WHERE estado NOT IN ('Cancelada', 'Completada', 'Finalizada', 'Ausente')
-                           AND (
-                               (id_doctor = :id_doc1 AND :id_doc2 > 0) 
-                               OR 
-                               (id_consultorio = :id_con1 AND :id_con2 > 0)
-                           )
-                           AND (
-                                 (fin IS NOT NULL AND inicio < :fin_nuevo1 AND fin > :inicio_nuevo1)
-                              OR (fin IS NULL AND inicio < :fin_nuevo2 AND DATE_ADD(inicio, INTERVAL 30 MINUTE) > :inicio_nuevo2)
-                           )";
-
-            if ($id_cita_a_excluir > 0) {
-                $sqlCitas .= " AND id != :excluir";
-            }
-
-            $stmtC = $this->pdo->prepare($sqlCitas);
-            
-            $paramsC = [
-                ':id_doc1' => $id_doctor,      ':id_doc2' => $id_doctor,
-                ':id_con1' => $id_consultorio, ':id_con2' => $id_consultorio,
-                ':inicio_nuevo1' => $inicio,   ':fin_nuevo1' => $fin_nuevo,
-                ':inicio_nuevo2' => $inicio,   ':fin_nuevo2' => $fin_nuevo
-            ];
-            
-            if ($id_cita_a_excluir > 0) $paramsC[':excluir'] = $id_cita_a_excluir;
-            
-            $stmtC->execute($paramsC);
-            if ((int)$stmtC->fetchColumn() > 0) return false;
-
-            $sqlBloqueos = "SELECT COUNT(*) FROM bloqueos_doctor 
-                            WHERE id_doctor = :id_doctor_b 
-                              AND (inicio < :fin_b AND fin > :inicio_b)";
-            $stmtB = $this->pdo->prepare($sqlBloqueos);
-            $stmtB->execute([
-                ':id_doctor_b' => $id_doctor,
-                ':inicio_b'    => $inicio,
-                ':fin_b'       => $fin_nuevo
-            ]);
-
-            return (int)$stmtB->fetchColumn() === 0;
-
-        } catch (PDOException $e) {
-            error_log("Error PDO en VerificarDisponibilidadM: " . $e->getMessage());
-            return false;
-        }
-    }
-
-    // =========================================================================
-    // ESCRITURA
-    // =========================================================================
-
-    // ARQUITECTURA: Se elimina el parámetro $tablaBD. Y ahora lanza Excepciones en lugar de devolver strings.
-   public function CrearCitaM(array $datosC): bool {
-        try {
-            $inicio_dt = new DateTime($datosC['inicio']);
-            if ($inicio_dt < new DateTime()) {
-                throw new Exception("No se puede agendar una cita en una fecha u hora pasada.");
-            }
-
-            $this->pdo->beginTransaction();
-
-            $lockDoc = $this->pdo->prepare("SELECT id FROM doctores WHERE id = :id_doc FOR UPDATE");
-            $lockDoc->execute([':id_doc' => (int)$datosC['id_doctor']]);
-
-            $fin_check = $datosC['fin'] ?? date('Y-m-d H:i:s', strtotime($datosC['inicio']) + (30 * 60));
-            
-            if (!$this->VerificarDisponibilidadM(
-                (int)$datosC['id_doctor'],
-                (int)$datosC['id_consultorio'],
-                $datosC['inicio'],
-                $fin_check
-            )) {
-                $this->pdo->rollBack();
-                throw new Exception("El horario seleccionado ya está ocupado (Solapamiento detectado).");
-            }
-
-            if (!$this->ValidarTurnoDoctorM(
-                (int)$datosC['id_doctor'],
-                $datosC['inicio'],
-                $fin_check
-            )) {
-                $this->pdo->rollBack();
-                throw new Exception("La cita está fuera del horario de trabajo del doctor.");
-            }
+            // Calculamos la hora de fin (necesaria para el Trigger de solapamiento)
+            $fin = $datosC['fin'] ?? date('Y-m-d H:i:s', strtotime($datosC['inicio']) + (30 * 60));
 
             $sql = "INSERT INTO " . self::TABLA . "
                         (id_doctor, id_consultorio, id_paciente, motivo,
-                         inicio, fin, estado, observaciones, creado_en,
-                         id_tipo_pago, id_cobertura_aplicada)
+                         inicio, fin, estado, id_cobertura_aplicada)
                     VALUES
                         (:id_doctor, :id_consultorio, :id_paciente, :motivo,
-                         :inicio, NULL, :estado, :observaciones, NOW(),
-                         :id_tipo_pago, :id_cobertura_aplicada)";
+                         :inicio, :fin, :estado, :id_cobertura)";
 
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute([
-                ':id_doctor'           => (int)$datosC['id_doctor'],
-                ':id_consultorio'      => (int)$datosC['id_consultorio'],
-                ':id_paciente'         => (int)$datosC['id_paciente'],
-                ':motivo'              => $datosC['motivo']        ?? '',
-                ':inicio'              => $datosC['inicio'],
-                ':estado'              => $datosC['estado']        ?? 'Pendiente',
-                ':observaciones'       => $datosC['observaciones'] ?? '',
-                ':id_tipo_pago'        => $this->nullify($datosC['id_tipo_pago']        ?? null),
-                ':id_cobertura_aplicada' => $this->nullify($datosC['id_cobertura_aplicada'] ?? null),
+                ':id_doctor'      => (int)$datosC['id_doctor'],
+                ':id_consultorio' => (int)$datosC['id_consultorio'],
+                ':id_paciente'    => (int)$datosC['id_paciente'],
+                ':motivo'         => $datosC['motivo'] ?? '',
+                ':inicio'         => $datosC['inicio'],
+                ':fin'            => $fin, 
+                ':estado'         => $datosC['estado'] ?? 'Pendiente',
+                ':id_cobertura'   => $this->nullify($datosC['id_cobertura_aplicada'] ?? null)
             ]);
-
-            $this->pdo->commit();
             return true;
-
         } catch (PDOException $e) {
-            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            // El Trigger validar_cita_insert hace todas las validaciones de horario, bloqueos y disponibilidad.
+            if ($e->getCode() == '45000') {
+                preg_match("/MESSAGE_TEXT = '(.*?)'/", $e->getMessage(), $matches);
+                throw new Exception($matches[1] ?? "Error de validación en la agenda.");
+            }
             error_log("Error en CrearCitaM: " . $e->getMessage());
             throw new Exception("Error interno al guardar la cita.");
         }
     }
 
-    // ARQUITECTURA: Ahora lanza Excepciones en lugar de devolver strings.
     public function ActualizarCitaM(array $datosC): bool {
         try {
-            if (isset($datosC['inicio'])) {
-                $inicio_dt = new DateTime($datosC['inicio']);
-                if ($inicio_dt < new DateTime()) {
-                    throw new Exception("No se puede reprogramar a una fecha u hora pasada.");
-                }
-            }
-
-            $fin_check = $datosC['fin'] ?? date('Y-m-d H:i:s', strtotime($datosC['inicio']) + 1);
-
-            if (!$this->VerificarDisponibilidadM(
-                (int)$datosC['id_doctor'],
-                (int)$datosC['id_consultorio'],
-                $datosC['inicio'],
-                $fin_check,
-                (int)$datosC['id']
-            )) {
-                throw new Exception("Conflicto de horario: ya existe otra cita en ese lapso.");
-            }
-            if (!$this->ValidarTurnoDoctorM(
-                (int)$datosC['id_doctor'],
-                $datosC['inicio'],
-                $fin_check
-            )) {
-                throw new Exception("El horario está fuera del turno del doctor.");
-            }
+            $fin = $datosC['fin'] ?? date('Y-m-d H:i:s', strtotime($datosC['inicio']) + (30 * 60));
 
             $sql = "UPDATE " . self::TABLA . " SET
-                        id_doctor              = :id_doctor,
-                        id_paciente            = :id_paciente,
-                        motivo                 = :motivo,
-                        inicio                 = :inicio,
-                        fin                    = NULL,
-                        id_tipo_pago           = :id_tipo_pago,
-                        id_cobertura_aplicada  = :id_cobertura_aplicada
+                        id_doctor = :id_doctor, 
+                        id_consultorio = :id_consultorio, 
+                        id_paciente = :id_paciente,
+                        motivo = :motivo, 
+                        inicio = :inicio, 
+                        fin = :fin, 
+                        id_cobertura_aplicada = :id_cobertura
                     WHERE id = :id";
 
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute([
-                ':id_doctor'           => (int)$datosC['id_doctor'],
-                ':id_paciente'         => (int)$datosC['id_paciente'],
-                ':motivo'              => $datosC['motivo'] ?? '',
-                ':inicio'              => $datosC['inicio'],
-                ':id_tipo_pago'        => $this->nullify($datosC['id_tipo_pago']        ?? null),
-                ':id_cobertura_aplicada' => $this->nullify($datosC['id_cobertura_aplicada'] ?? null),
-                ':id'                  => (int)$datosC['id'],
+                ':id_doctor'      => (int)$datosC['id_doctor'],
+                ':id_consultorio' => (int)$datosC['id_consultorio'],
+                ':id_paciente'    => (int)$datosC['id_paciente'],
+                ':motivo'         => $datosC['motivo'] ?? '',
+                ':inicio'         => $datosC['inicio'],
+                ':fin'            => $fin,
+                ':id_cobertura'   => $this->nullify($datosC['id_cobertura_aplicada'] ?? null),
+                ':id'             => (int)$datosC['id']
             ]);
-
             return true;
         } catch (PDOException $e) {
+            // El Trigger validar_cita_update vigila los cambios de fecha/hora
+            if ($e->getCode() == '45000') {
+                preg_match("/MESSAGE_TEXT = '(.*?)'/", $e->getMessage(), $matches);
+                throw new Exception($matches[1] ?? "Error de validación al reprogramar.");
+            }
             error_log("Error en ActualizarCitaM: " . $e->getMessage());
-            throw new Exception("Error de base de datos al actualizar.");
+            throw new Exception("Error de base de datos al actualizar la cita.");
         }
     }
 
-    public function ActualizarEstadoCitaM(int $id_cita, string $estado): bool {
+    public function ActualizarEstadoCitaM(int $id_cita, string $estado, int $id_usuario = 1): bool {
         try {
-            $stmt = $this->pdo->prepare("UPDATE " . self::TABLA . " SET estado = :estado WHERE id = :id");
-            $stmt->bindParam(':estado', $estado, PDO::PARAM_STR);
-            $stmt->bindParam(':id',     $id_cita, PDO::PARAM_INT);
-            return $stmt->execute();
+            // Pasamos modificado_por para que el trigger trg_citas_audit_after_update lo registre
+            $stmt = $this->pdo->prepare("UPDATE " . self::TABLA . " SET estado = :estado, modificado_por = :usuario WHERE id = :id");
+            $stmt->execute([
+                ':estado' => $estado,
+                ':usuario' => $id_usuario,
+                ':id' => $id_cita
+            ]);
+            return true;
         } catch (PDOException $e) {
-            error_log("Error en ActualizarEstadoCitaM: " . $e->getMessage());
+            if ($e->getCode() == '45000') {
+                error_log("Trigger bloqueó cambio de estado: " . $e->getMessage());
+            } else {
+                error_log("Error en ActualizarEstadoCitaM: " . $e->getMessage());
+            }
             return false;
         }
     }
 
     public function CancelarCitaM(int $id_cita, string $motivo_cancelacion, int $id_usuario): bool {
         try {
-            $this->pdo->beginTransaction();
-
-            $stmt = $this->pdo->prepare(
-                "SELECT id, estado, motivo, observaciones FROM " . self::TABLA . " WHERE id = :id FOR UPDATE"
-            );
-            $stmt->execute([':id' => $id_cita]);
-            $cita = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$cita) {
-                $this->pdo->rollBack();
-                throw new Exception('La cita no existe.');
-            }
-            
-            $estados_bloqueados = ['Completada', 'Finalizada', 'Cancelada', 'Ausente'];
-            if (in_array($cita['estado'], $estados_bloqueados, true)) {
-                $this->pdo->rollBack();
-                throw new Exception("No se puede cancelar una cita que ya se encuentra '{$cita['estado']}'.");
-            }
-
-            $nuevo_motivo         = $cita['motivo'] . " | Cancelación: " . $motivo_cancelacion;
-            $nuevas_observaciones = ($cita['observaciones'] ?? '') . "\nMotivo cancelación: " . $motivo_cancelacion;
-
+            // CORRECCIÓN: Añadido modificado_por = :usuario para auditoría correcta
             $upd = $this->pdo->prepare(
-                "UPDATE " . self::TABLA . " SET estado = 'Cancelada', motivo = :motivo, observaciones = :obs WHERE id = :id"
+                "UPDATE " . self::TABLA . " 
+                 SET estado = 'Cancelada', 
+                     motivo_cancelacion = :motivo, 
+                     modificado_por = :usuario 
+                 WHERE id = :id AND estado NOT IN ('Completada', 'Cancelada', 'Ausente')"
             );
             $upd->execute([
-                ':motivo' => $nuevo_motivo,
-                ':obs'    => $nuevas_observaciones,
-                ':id'     => $id_cita,
+                ':motivo'  => "Cancelada por usuario ID {$id_usuario}: " . $motivo_cancelacion,
+                ':usuario' => $id_usuario,
+                ':id'      => $id_cita,
             ]);
 
-            $this->pdo->commit();
+            if ($upd->rowCount() === 0) {
+                throw new Exception('La cita no existe o ya no puede ser cancelada en su estado actual.');
+            }
             return true;
-        } catch (Exception $e) {
-            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+        } catch (PDOException $e) {
+            // El trigger también vigila cancelaciones ilegales (ej. citas en curso)
+            if ($e->getCode() == '45000') {
+                preg_match("/MESSAGE_TEXT = '(.*?)'/", $e->getMessage(), $matches);
+                throw new Exception($matches[1] ?? "Acción no permitida por el sistema.");
+            }
             error_log("Error en CancelarCitaM: " . $e->getMessage());
-            throw $e;
+            throw new Exception("Error interno al procesar la cancelación.");
         }
     }
+    // =========================================================================
+    // FINALIZACIÓN DE CITA (FLUJO COMPLETO: CLÍNICA + SELLO LEGAL)
+    // =========================================================================
 
     public function FinalizarCitaM(array $datos, array $receta_items = [], array $tratamientos = []): bool {
         try {
             $this->pdo->beginTransaction();
+            $id_cita = (int)$datos['id'];
 
-            $sql = "UPDATE " . self::TABLA . " SET
-                        estado                  = 'Completada',
-                        fin                     = NOW(),
-                        hora_fin_real           = NOW(),
-                        inicio                  = CASE 
-                                                    WHEN hora_atencion IS NOT NULL THEN hora_atencion 
-                                                    WHEN inicio > NOW() THEN DATE_SUB(NOW(), INTERVAL 15 MINUTE) 
-                                                    ELSE inicio 
-                                                  END,
-                        motivo                  = :motivo,
-                        observaciones           = :observaciones,
-                        peso                    = :peso,
-                        presion_arterial        = :presion_arterial,
-                        indicaciones_receta     = :indicaciones_receta,
-                        receta_json             = :receta_json,
-                        certificado_texto_final = :certificado_texto_final,
-                        certificado_uuid        = :certificado_uuid,
-                        receta_texto_final      = :receta_texto_final,
-                        receta_uuid             = :receta_uuid,
-                        orden_texto_final       = :orden_texto_final,
-                        orden_uuid              = :orden_uuid,
-                        id_tipo_pago            = :id_tipo_pago,
-                        id_cobertura_aplicada   = :id_cobertura_aplicada
-                    WHERE id = :id";
+            // 1. Obtener o Crear el registro base de Atención Médica
+            $stmtAtencion = $this->pdo->prepare("SELECT id FROM atenciones_medicas WHERE id_cita = :id_cita");
+            $stmtAtencion->execute([':id_cita' => $id_cita]);
+            $id_atencion = $stmtAtencion->fetchColumn();
 
-            $stmt = $this->pdo->prepare($sql);
-            $ok = $stmt->execute([
-                ':id'                      => (int)$datos['id'],
-                ':motivo'                  => $datos['motivo'],
-                ':observaciones'           => $datos['observaciones'],
-                ':peso'                    => $this->nullify($datos['peso'] ?? null),
-                ':presion_arterial'        => $this->nullify($datos['presion_arterial'] ?? null),
-                ':indicaciones_receta'     => $datos['indicaciones_receta'] ?? null,
-                ':receta_json'             => $datos['receta_json']         ?? '[]',
-                ':certificado_texto_final' => $datos['certificado_texto_final'] ?? null,
-                ':certificado_uuid'        => $datos['certificado_uuid']        ?? null,
-                ':receta_texto_final'      => $datos['receta_texto_final']      ?? null,
-                ':receta_uuid'             => $datos['receta_uuid']             ?? null,
-                ':orden_texto_final'       => $datos['orden_texto_final']       ?? null,
-                ':orden_uuid'              => $datos['orden_uuid']              ?? null,
-                ':id_tipo_pago'            => $this->nullify($datos['id_tipo_pago']          ?? null),
-                ':id_cobertura_aplicada'   => $this->nullify($datos['id_cobertura_aplicada'] ?? null),
+            if (!$id_atencion) {
+                // Si no existía, lo creamos ahora
+                $this->pdo->prepare("INSERT INTO atenciones_medicas (id_cita) VALUES (:id_cita)")->execute([':id_cita' => $id_cita]);
+                $id_atencion = $this->pdo->lastInsertId();
+            }
+
+            // 2. Guardar Datos Clínicos (Peso, Presión, Observaciones)
+            $sqlClinico = "UPDATE atenciones_medicas SET 
+                            peso = :peso, 
+                            presion_arterial = :presion_arterial, 
+                            observaciones = :observaciones 
+                           WHERE id = :id_atencion";
+            $this->pdo->prepare($sqlClinico)->execute([
+                ':peso'             => $this->nullify($datos['peso'] ?? null),
+                ':presion_arterial' => $this->nullify($datos['presion_arterial'] ?? null),
+                ':observaciones'    => $datos['observaciones'] ?? '',
+                ':id_atencion'      => $id_atencion
+            ]);
+
+            // 3. Asociar Tratamientos
+            if (!empty($tratamientos)) {
+                $this->pdo->prepare("DELETE FROM atencion_tratamiento WHERE id_atencion = :id")->execute([':id' => $id_atencion]);
+                $insTrat = $this->pdo->prepare("INSERT IGNORE INTO atencion_tratamiento (id_atencion, id_tratamiento) VALUES (:id_atencion, :id_trat)");
+                foreach ($tratamientos as $id_trat) {
+                    if ((int)$id_trat > 0) $insTrat->execute([':id_atencion' => $id_atencion, ':id_trat' => (int)$id_trat]);
+                }
+            }
+
+            // 4. Asociar Medicamentos (Receta)
+            if (!empty($receta_items)) {
+                $this->pdo->prepare("DELETE FROM atencion_medicamento WHERE id_atencion = :id")->execute([':id' => $id_atencion]);
+                $insMed = $this->pdo->prepare("INSERT INTO atencion_medicamento (id_atencion, id_presentacion, nombre_manual, dosis, frecuencia, instrucciones) VALUES (:id_atencion, :id_pres, :nombre_manual, :dosis, :freq, :instr)");
+                foreach ($receta_items as $item) {
+                    $insMed->execute([
+                        ':id_atencion'   => $id_atencion,
+                        ':id_pres'       => $this->nullify($item['id_presentacion'] ?? null),
+                        ':nombre_manual' => $this->nullify($item['nombre_manual'] ?? null),
+                        ':dosis'         => $item['dosis'] ?? '',
+                        ':freq'          => $item['frecuencia'] ?? '',
+                        ':instr'         => $item['instrucciones'] ?? ''
+                    ]);
+                }
+            }
+
+            // 5. Guardar Documentos Legales (Si se generaron durante este proceso)
+            if (!empty($datos['certificado_texto_final']) && !empty($datos['certificado_uuid'])) {
+                $this->pdo->prepare("INSERT IGNORE INTO atencion_certificado (id_atencion, texto_final, uuid) VALUES (:id_atencion, :texto, :uuid)")
+                     ->execute([':id_atencion' => $id_atencion, ':texto' => $datos['certificado_texto_final'], ':uuid' => $datos['certificado_uuid']]);
+            }
+            if (!empty($datos['orden_texto_final']) && !empty($datos['orden_uuid'])) {
+                $this->pdo->prepare("INSERT IGNORE INTO atencion_orden (id_atencion, texto_final, uuid) VALUES (:id_atencion, :texto, :uuid)")
+                     ->execute([':id_atencion' => $id_atencion, ':texto' => $datos['orden_texto_final'], ':uuid' => $datos['orden_uuid']]);
+            }
+            if (!empty($datos['receta_texto_final']) && !empty($datos['receta_uuid'])) {
+                // Notar que también guarda el receta_json por si necesitas regenerar la vista
+                $this->pdo->prepare("INSERT IGNORE INTO atencion_receta (id_atencion, texto_final, receta_json, uuid) VALUES (:id_atencion, :texto, :json, :uuid)")
+                     ->execute([':id_atencion' => $id_atencion, ':texto' => $datos['receta_texto_final'], ':json' => $datos['receta_json'] ?? '[]', ':uuid' => $datos['receta_uuid']]);
+            }
+
+            // 6. Finalmente, sellar la Cita (Cambiar estado y tiempos)
+            // El trigger 'validar_cita_update' de la BD exige hora_fin_real.
+            // La BD también gestiona 'hora_atencion' si pasamos por 'En Curso', pero por si no se hizo, lo ajustamos.
+            $sqlCita = "UPDATE " . self::TABLA . " SET
+                            estado        = 'Completada',
+                            fin           = NOW(),
+                            hora_fin_real = NOW(),
+                            inicio        = CASE 
+                                              WHEN hora_atencion IS NOT NULL THEN hora_atencion 
+                                              WHEN inicio > NOW() THEN DATE_SUB(NOW(), INTERVAL 15 MINUTE) 
+                                              ELSE inicio 
+                                            END,
+                            motivo        = :motivo
+                        WHERE id = :id_cita";
+
+            $stmtCita = $this->pdo->prepare($sqlCita);
+            $ok = $stmtCita->execute([
+                ':id_cita' => $id_cita,
+                ':motivo'  => $datos['motivo']
             ]);
             
-            if (!$ok) throw new Exception("Fallo al actualizar la cita.");
-
-            $this->AsociarMedicamentosFlexibleM((int)$datos['id'], $receta_items);
-            $this->AsociarTratamientosACita((int)$datos['id'], $tratamientos);
+            if (!$ok) throw new Exception("Fallo al actualizar el estado de la cita.");
 
             $this->pdo->commit();
             return true;
-        } catch (Exception $e) {
+
+        } catch (PDOException $e) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
-            throw $e;
+            // Capturamos las reglas de la base de datos
+            if ($e->getCode() == '45000') {
+                preg_match("/MESSAGE_TEXT = '(.*?)'/", $e->getMessage(), $matches);
+                throw new Exception($matches[1] ?? "Error de validación al finalizar la cita.");
+            }
+            error_log("Error en FinalizarCitaM: " . $e->getMessage());
+            throw new Exception("Error de base de datos al finalizar el encuentro médico.");
         }
     }
 
@@ -504,57 +426,111 @@ class CitasM {
 
     public function ActualizarTiemposCitaM(int $id_cita, string $nuevo_estado, int $id_usuario, string $rol_usuario): array {
         try {
-            $this->pdo->beginTransaction();
-
-            $prev = $this->pdo->prepare("SELECT estado FROM " . self::TABLA . " WHERE id = :id FOR UPDATE");
+            // Obtenemos el estado anterior para validaciones de negocio en PHP
+            $prev = $this->pdo->prepare("SELECT estado FROM " . self::TABLA . " WHERE id = :id");
             $prev->execute([':id' => $id_cita]);
-            $cita = $prev->fetch(PDO::FETCH_ASSOC);
+            $estado_anterior = $prev->fetchColumn();
 
-            if (!$cita) {
-                $this->pdo->rollBack();
+            if (!$estado_anterior) {
                 return ['success' => false, 'error' => 'Cita no encontrada.'];
             }
 
-            $estado_anterior = $cita['estado'];
-
-            // 🔒 REGLAS ESTRICTAS DE SEGURIDAD POR ROL
-            if ($rol_usuario === 'Secretario') {
-                if ($nuevo_estado !== 'En Espera') {
-                    $this->pdo->rollBack();
-                    return ['success' => false, 'error' => 'Seguridad: El secretario solo puede pasar pacientes a "En Sala".'];
-                }
-            } elseif ($rol_usuario === 'Doctor') {
-                if ($estado_anterior !== 'En Espera') {
-                    $this->pdo->rollBack();
-                    return ['success' => false, 'error' => 'Seguridad: El doctor solo puede iniciar la atención de pacientes que ya se encuentren "En Sala".'];
-                }
+            // 🔒 REGLAS DE SEGURIDAD POR ROL (La BD no sabe de roles, lo validamos aquí)
+            if ($rol_usuario === 'Secretario' && $nuevo_estado !== 'En Espera') {
+                return ['success' => false, 'error' => 'Seguridad: El secretario solo puede pasar pacientes a "En Espera".'];
+            } elseif ($rol_usuario === 'Doctor' && $estado_anterior !== 'En Espera' && $nuevo_estado === 'En Curso') {
+                return ['success' => false, 'error' => 'Seguridad: El paciente debe estar "En Espera" para poder iniciar la atención.'];
             }
 
-            // Administrador tiene pase libre
-
-            $col_tiempo = match($nuevo_estado) {
-                'En Espera' => ', hora_llegada = NOW()',
-                'En Curso'  => ', hora_atencion = NOW()',
-                default     => '',
-            };
-
-            $upd = $this->pdo->prepare("UPDATE " . self::TABLA . " SET estado = :estado {$col_tiempo} WHERE id = :id");
-            $upd->execute([':estado' => $nuevo_estado, ':id' => $id_cita]);
-
-            // Solo registramos si existe la función de Logs
-            if (method_exists($this, 'RegistrarCambiosCita')) {
-                $this->RegistrarCambiosCita($id_cita, 'Estado (Semáforo)', $estado_anterior, $nuevo_estado, 'Usuario', $id_usuario, $rol_usuario);
+            // Preparamos las columnas de tiempo obligatorias para los Triggers
+            $col_tiempo = "";
+            if ($nuevo_estado === 'En Espera') {
+                $col_tiempo = ", hora_llegada = NOW()";
+            } elseif ($nuevo_estado === 'En Curso') {
+                $col_tiempo = ", hora_atencion = NOW()";
             }
+
+            // Actualizamos la cita. 
+            // IMPORTANTE: Enviamos 'modificado_por' para que el Trigger de auditoría sepa quién lo hizo.
+            $sql = "UPDATE " . self::TABLA . " 
+                    SET estado = :estado, modificado_por = :usuario {$col_tiempo} 
+                    WHERE id = :id";
             
-            $this->pdo->commit();
+            $upd = $this->pdo->prepare($sql);
+            $upd->execute([
+                ':estado' => $nuevo_estado,
+                ':usuario' => $id_usuario,
+                ':id' => $id_cita
+            ]);
 
             return ['success' => true];
-        } catch (Exception $e) {
-            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+
+        } catch (PDOException $e) {
+            // Los triggers capturan saltos de estado inválidos (ej. pasar a completada sin atención)
+            if ($e->getCode() == '45000') {
+                preg_match("/MESSAGE_TEXT = '(.*?)'/", $e->getMessage(), $matches);
+                return ['success' => false, 'error' => $matches[1] ?? 'Transición de estado rechazada por el sistema.'];
+            }
             error_log("Error en ActualizarTiemposCitaM: " . $e->getMessage());
-            return ['success' => false, 'error' => 'Error interno de base de datos.'];
+            return ['success' => false, 'error' => 'Error interno de base de datos al cambiar estado.'];
         }
     }
+// =========================================================================
+    // HISTORIAL
+    // =========================================================================
+ public function BuscarEnHistorialM(array $filtros, ?string $rol, ?int $id_usuario, ?int $id_consultorio_sesion): array {
+        try {
+            $sql = "SELECT c.id, c.inicio, c.fin, c.estado, c.motivo, c.id_paciente, c.ruta_hoja_firmada,
+                           CONCAT(p.apellido, ', ', p.nombre) AS nyaP, p.numero_documento,
+                           CONCAT(d.nombre, ' ', d.apellido) AS doctor_atendio,
+                           co.nombre AS nombre_consultorio,
+                           am.observaciones,
+                           (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ') FROM atencion_tratamiento at JOIN tratamientos t ON at.id_tratamiento = t.id WHERE at.id_atencion = am.id) AS tratamientos_aplicados,
+                           cert.uuid AS certificado_uuid, rec.uuid AS receta_uuid, ord.uuid AS orden_uuid
+                    FROM " . self::TABLA . " c
+                    LEFT JOIN pacientes p ON p.id = c.id_paciente
+                    LEFT JOIN doctores d ON d.id = c.id_doctor
+                    LEFT JOIN consultorios co ON co.id = c.id_consultorio
+                    LEFT JOIN atenciones_medicas am ON c.id = am.id_cita
+                    LEFT JOIN atencion_certificado cert ON am.id = cert.id_atencion
+                    LEFT JOIN atencion_receta rec ON am.id = rec.id_atencion
+                    LEFT JOIN atencion_orden ord ON am.id = ord.id_atencion
+                    WHERE c.eliminado_en IS NULL ";
+            $params = [];
+
+            // Reglas de visibilidad por rol
+            if ($rol === 'Secretario' && $id_consultorio_sesion) {
+                $sql .= " AND c.id_consultorio = :id_con"; $params[':id_con'] = $id_consultorio_sesion;
+            }
+            if ($rol === 'Doctor' && $id_usuario) {
+                // Traducir id_usuario a id_doctor
+                $id_doctor = $this->pdo->query("SELECT id FROM doctores WHERE id_usuario = " . (int)$id_usuario)->fetchColumn();
+                if($id_doctor) {
+                    $sql .= " AND c.id_doctor = :id_doc"; $params[':id_doc'] = $id_doctor;
+                }
+            }
+
+            // Filtros de búsqueda dinámica
+            if (!empty($filtros['palabra_clave'])) {
+                $sql .= " AND (p.numero_documento LIKE :busq OR p.nombre LIKE :busq OR p.apellido LIKE :busq)";
+                $params[':busq'] = '%' . trim($filtros['palabra_clave']) . '%';
+            }
+            if (!empty($filtros['estado'])) { $sql .= " AND c.estado = :estado"; $params[':estado'] = $filtros['estado']; }
+            if (!empty($filtros['start']))  { $sql .= " AND DATE(c.inicio) >= :start"; $params[':start'] = $filtros['start']; }
+            if (!empty($filtros['end']))    { $sql .= " AND DATE(c.inicio) <= :end"; $params[':end'] = $filtros['end']; }
+
+            $sql .= " ORDER BY c.inicio DESC LIMIT 500";
+            
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+        } catch (PDOException $e) { 
+            error_log("Error en BuscarEnHistorialM: " . $e->getMessage());
+            return []; 
+        }
+    }
+
 
     // =========================================================================
     // CALENDARIO
@@ -562,23 +538,25 @@ class CitasM {
 
     public function ListarCitasCalendarioM(array $filtros): array {
         try {
+             
             $sql = "SELECT
                         c.id, c.inicio, c.fin, c.estado, c.motivo, c.id_doctor,
                         c.id_consultorio, c.id_paciente,
-                        p.numero_documento  AS dni, p.nombre AS nombre_p, p.apellido AS apellido_p,
+                        p.numero_documento AS dni, p.nombre AS nombre_p, p.apellido AS apellido_p,
                         d.nombre AS nombre_d, d.apellido AS apellido_d,
                         con.nombre AS consultorio,
-                        COALESCE(os.nombre, 'Particular') AS cobertura,
-                        t.nombre AS tratamiento,
-                        COALESCE(tr.duracion_minutos, 30) AS duracion_minutos
-                    FROM " . self::TABLA . " AS c
-                    INNER JOIN pacientes     AS p   ON p.id   = c.id_paciente
-                    INNER JOIN doctores      AS d   ON d.id   = c.id_doctor
-                    INNER JOIN consultorios  AS con ON con.id = c.id_consultorio
-                    LEFT  JOIN obras_sociales     AS os ON os.id  = c.id_tipo_pago
-                    LEFT  JOIN cita_tratamiento   AS ct ON ct.id_cita     = c.id
-                    LEFT  JOIN tratamientos       AS tr ON tr.id          = ct.id_tratamiento
-                    LEFT  JOIN tratamientos       AS t  ON t.id           = ct.id_tratamiento
+                        COALESCE(c.obra_social_snapshot, 'Particular') AS cobertura,
+                        c.plan_snapshot AS plan_cobertura,
+                        -- Calculamos la duración total estimando tratamientos o 30 min base
+                        (SELECT COALESCE(SUM(tr.duracion_minutos), 30) 
+                         FROM atenciones_medicas am 
+                         JOIN atencion_tratamiento atrat ON am.id = atrat.id_atencion
+                         JOIN tratamientos tr ON atrat.id_tratamiento = tr.id
+                         WHERE am.id_cita = c.id) AS duracion_minutos
+                    FROM " . self::TABLA . " c
+                    JOIN pacientes     p   ON p.id   = c.id_paciente AND p.eliminado_en IS NULL
+                    JOIN doctores      d   ON d.id   = c.id_doctor AND d.eliminado_en IS NULL
+                    JOIN consultorios  con ON con.id = c.id_consultorio
                     WHERE c.inicio BETWEEN :start AND :end
                       AND c.estado NOT IN ('Cancelada', 'Finalizada', 'Completada', 'Ausente')";
 
@@ -597,7 +575,7 @@ class CitasM {
                 $params[':id_doc'] = (int)$filtros['id_doctor'];
             }
 
-            $sql .= " GROUP BY c.id ORDER BY c.inicio ASC";
+            $sql .= " ORDER BY c.inicio ASC";
 
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute($params);
@@ -612,20 +590,21 @@ class CitasM {
 
     public function ObtenerBloqueosCalendarioM(array $filtros): array {
         try {
+            // El esquema de bloqueos no cambió drásticamente, pero nos aseguramos del formato.
             $sql  = "SELECT 
                         b.id, b.id_doctor, b.id_consultorio, b.inicio, b.fin, b.motivo,
                         d.nombre AS doctor_nombre, d.apellido AS doctor_apellido,
-                        d.matricula_nacional, d.matricula_provincial,
                         c.nombre AS consultorio_nombre
                      FROM bloqueos_doctor b
-                     LEFT JOIN doctores d ON b.id_doctor = d.id
+                     JOIN doctores d ON b.id_doctor = d.id AND d.eliminado_en IS NULL
                      LEFT JOIN consultorios c ON b.id_consultorio = c.id
                      WHERE b.inicio BETWEEN :start AND :end";
             
             $params = [':start' => $filtros['start'], ':end' => $filtros['end']];
 
             if (!empty($filtros['id_consultorio'])) {
-                $sql .= " AND b.id_consultorio = :id_consultorio";
+                // b.id_consultorio puede ser nulo si el bloqueo aplica a todas las sedes del doctor
+                $sql .= " AND (b.id_consultorio = :id_consultorio OR b.id_consultorio IS NULL)";
                 $params[':id_consultorio'] = (int)$filtros['id_consultorio'];
             }
             if (!empty($filtros['id_doctor'])) {
@@ -642,9 +621,15 @@ class CitasM {
         }
     }
 
-    public function ObtenerMantenimientoConsultoriosM(array $filtros): array {
+
+        public function ObtenerMantenimientoConsultoriosM(array $filtros): array {
         try {
-            $sql  = "SELECT id, fecha, motivo FROM estados_consultorios WHERE estado IN ('mantenimiento','ocupado') AND fecha BETWEEN :start AND :end";
+            // Adaptado: estado ahora es un ENUM en tu tabla ('Disponible','Ocupado','Mantenimiento','Inactivo')
+            $sql  = "SELECT id, fecha, motivo, estado 
+                     FROM estados_consultorios 
+                     WHERE estado IN ('Mantenimiento','Ocupado','Inactivo') 
+                     AND fecha BETWEEN :start AND :end";
+                     
             $params = [':start' => $filtros['start'], ':end' => $filtros['end']];
 
             if (!empty($filtros['id_consultorio'])) {
@@ -656,6 +641,7 @@ class CitasM {
             $stmt->execute($params);
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Exception $e) {
+            error_log("Error en ObtenerMantenimientoConsultoriosM: " . $e->getMessage());
             return [];
         }
     }
@@ -664,78 +650,98 @@ class CitasM {
     // HORARIOS DISPONIBLES
     // =========================================================================
 
-    public function ObtenerHorariosDisponiblesM(int $id_doctor, string $fecha): array {
-        try {
-            $dia_semana = date('N', strtotime($fecha));
+  public function ObtenerHorariosDisponiblesM(int $id_doctor, int $id_consultorio, string $fecha): array {
+    try {
+        $dia_semana = date('N', strtotime($fecha));
 
-            $stmt = $this->pdo->prepare(
-                "SELECT hora_inicio, hora_fin FROM horarios_doctores
-                 WHERE id_doctor = :id AND dia_semana = :dia ORDER BY hora_inicio"
-            );
-            $stmt->execute([':id' => $id_doctor, ':dia' => $dia_semana]);
-            $turnos = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            if (empty($turnos)) return [];
+        // 1. Horario base del doctor para ESA SEDE en ESE DÍA
+        $stmt = $this->pdo->prepare(
+            "SELECT hora_inicio, hora_fin 
+             FROM horarios_doctores 
+             WHERE id_doctor = :id AND id_consultorio = :id_con AND dia_semana = :dia 
+             ORDER BY hora_inicio"
+        );
+        $stmt->execute([':id' => $id_doctor, ':id_con' => $id_consultorio, ':dia' => $dia_semana]);
+        $turnos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $stmtDur = $this->pdo->prepare(
-                "SELECT COALESCE(MIN(tr.duracion_minutos), 30) AS dur
-                 FROM doctor_tratamiento dt
-                 JOIN tratamientos tr ON tr.id = dt.id_tratamiento
-                 WHERE dt.id_doctor = :id"
-            );
-            $stmtDur->execute([':id' => $id_doctor]);
-            $duracion = (int)($stmtDur->fetchColumn() ?: 30);
-
-            $stmtCitas = $this->pdo->prepare(
-                "SELECT TIME(inicio) AS h_inicio FROM " . self::TABLA . "
-                 WHERE id_doctor = :id AND DATE(inicio) = :fecha
-                   AND estado NOT IN ('Cancelada','Completada','Finalizada','Ausente')"
-            );
-            $stmtCitas->execute([':id' => $id_doctor, ':fecha' => $fecha]);
-            $ocupados = array_column($stmtCitas->fetchAll(PDO::FETCH_ASSOC), 'h_inicio');
-
-            $stmtBlq = $this->pdo->prepare(
-                "SELECT inicio, fin FROM bloqueos_doctor
-                 WHERE id_doctor = :id AND DATE(inicio) = :fecha"
-            );
-            $stmtBlq->execute([':id' => $id_doctor, ':fecha' => $fecha]);
-            $bloqueos = $stmtBlq->fetchAll(PDO::FETCH_ASSOC);
-
-            $slots = [];
-            foreach ($turnos as $turno) {
-                $cursor = strtotime($fecha . ' ' . $turno['hora_inicio']);
-                $fin_t  = strtotime($fecha . ' ' . $turno['hora_fin']);
-
-                while ($cursor < $fin_t) {
-                    $hhmm = date('H:i', $cursor);
-                    $hhmms = date('H:i:s', $cursor);
-                    $cursor_fin = $cursor + ($duracion * 60);
-
-                    if (in_array($hhmms, $ocupados)) {
-                        $cursor = $cursor_fin;
-                        continue;
-                    }
-
-                    $bloqueado = false;
-                    foreach ($bloqueos as $blq) {
-                        $b_ini = strtotime($blq['inicio']);
-                        $b_fin = strtotime($blq['fin']);
-                        if ($cursor >= $b_ini && $cursor < $b_fin) { $bloqueado = true; break; }
-                    }
-                    if ($bloqueado) { $cursor = $cursor_fin; continue; }
-
-                    $slots[] = $hhmm;
-                    $cursor  = $cursor_fin;
-                }
-            }
-
-            return $slots;
-        } catch (PDOException $e) {
-            error_log("Error en ObtenerHorariosDisponiblesM: " . $e->getMessage());
-            return [];
+        // Si no trabaja ahí ese día → devolvemos estructura vacía coherente
+        if (empty($turnos)) {
+            return [
+                'horarios'   => [],
+                'rango_base' => null,
+                'trabaja'    => false,
+            ];
         }
-    }
 
-    // =========================================================================
+        // Rango base = primer inicio del día, último fin del día
+        $rango_base = [
+            'inicio' => substr($turnos[0]['hora_inicio'], 0, 5),
+            'fin'    => substr(end($turnos)['hora_fin'], 0, 5),
+        ];
+
+        // 2. Duración estándar
+        $duracion = 30;
+
+        // 3. Citas ya agendadas
+        $stmtCitas = $this->pdo->prepare(
+            "SELECT TIME(inicio) AS h_inicio 
+             FROM " . self::TABLA . " 
+             WHERE id_doctor = :id AND DATE(inicio) = :fecha 
+               AND estado NOT IN ('Cancelada','Completada','Ausente')"
+        );
+        $stmtCitas->execute([':id' => $id_doctor, ':fecha' => $fecha]);
+        $ocupados = array_column($stmtCitas->fetchAll(PDO::FETCH_ASSOC), 'h_inicio');
+
+        // 4. Bloqueos manuales del doctor
+        $stmtBlq = $this->pdo->prepare(
+            "SELECT inicio, fin 
+             FROM bloqueos_doctor 
+             WHERE id_doctor = :id AND DATE(inicio) = :fecha 
+               AND (id_consultorio IS NULL OR id_consultorio = :id_con)"
+        );
+        $stmtBlq->execute([':id' => $id_doctor, ':fecha' => $fecha, ':id_con' => $id_consultorio]);
+        $bloqueos = $stmtBlq->fetchAll(PDO::FETCH_ASSOC);
+
+        // 5. Generar slots libres
+        $slots = [];
+        foreach ($turnos as $turno) {
+            $cursor = strtotime($fecha . ' ' . $turno['hora_inicio']);
+            $fin_t  = strtotime($fecha . ' ' . $turno['hora_fin']);
+
+            while ($cursor < $fin_t) {
+                $hhmm       = date('H:i', $cursor);
+                $hhmms      = date('H:i:s', $cursor);
+                $cursor_fin = $cursor + ($duracion * 60);
+
+                if (in_array($hhmms, $ocupados)) { $cursor = $cursor_fin; continue; }
+
+                $bloqueado = false;
+                foreach ($bloqueos as $blq) {
+                    if ($cursor >= strtotime($blq['inicio']) && $cursor < strtotime($blq['fin'])) {
+                        $bloqueado = true; break;
+                    }
+                }
+                if ($bloqueado) { $cursor = $cursor_fin; continue; }
+
+                $slots[] = $hhmm;
+                $cursor  = $cursor_fin;
+            }
+        }
+
+        return [
+            'horarios'   => $slots,
+            'rango_base' => $rango_base,
+            'trabaja'    => true,
+        ];
+
+    } catch (PDOException $e) {
+        error_log("Error en ObtenerHorariosDisponiblesM: " . $e->getMessage());
+        return ['horarios' => [], 'rango_base' => null, 'trabaja' => false];
+    }
+}
+
+
+   // =========================================================================
     // CRON: MARCAR AUSENTES AUTOMÁTICO
     // =========================================================================
 
@@ -743,6 +749,7 @@ class CitasM {
         $pdo = $this->pdo;
         try {
             $pdo->beginTransaction();
+            // Solo marcamos ausentes las citas que ya pasaron su hora
             $stmt = $pdo->prepare(
                 "SELECT id, estado FROM " . self::TABLA . "
                  WHERE estado IN ('Pendiente','En Espera') AND inicio < NOW()
@@ -753,20 +760,15 @@ class CitasM {
 
             if (empty($pendientes)) { $pdo->commit(); return 0; }
 
+            // Usamos modificado_por = 1 (Sistema) para que el trigger lo audite
             $upd = $pdo->prepare(
-                "UPDATE " . self::TABLA . " SET estado = 'Ausente' WHERE id = :id AND estado IN ('Pendiente','En Espera')"
-            );
-            $log = $pdo->prepare(
-                "INSERT INTO historial_cambios_citas
-                     (id_cita, fecha_cambio, campo_modificado, valor_anterior, valor_nuevo, usuario_modifico, id_usuario, rol_usuario)
-                 VALUES (:id_cita, NOW(), 'estado', :anterior, 'Ausente', 'Sistema', 0, 'Sistema')"
+                "UPDATE " . self::TABLA . " SET estado = 'Ausente', modificado_por = 1 WHERE id = :id AND estado IN ('Pendiente','En Espera')"
             );
 
             $total = 0;
             foreach ($pendientes as $cita) {
                 $upd->execute([':id' => (int)$cita['id']]);
                 if ($upd->rowCount() > 0) {
-                    $log->execute([':id_cita' => (int)$cita['id'], ':anterior' => $cita['estado']]);
                     $total++;
                 }
             }
@@ -781,247 +783,109 @@ class CitasM {
     }
 
     // =========================================================================
-    // AUDITORÍA
-    // =========================================================================
-
-    public function RegistrarCambiosCita(
-        int $id_cita, string $campo, string $valor_anterior, string $valor_nuevo,
-        string $usuario, int $id_usuario, string $rol_usuario
-    ): void {
-        try {
-            $stmt = $this->pdo->prepare(
-                "INSERT INTO historial_cambios_citas
-                     (id_cita, fecha_cambio, campo_modificado, valor_anterior, valor_nuevo, usuario_modifico, id_usuario, rol_usuario)
-                 VALUES (:id_cita, NOW(), :campo, :anterior, :nuevo, :usuario, :id_usuario, :rol)"
-            );
-            $stmt->execute([
-                ':id_cita'   => $id_cita,
-                ':campo'     => $campo,
-                ':anterior'  => $valor_anterior,
-                ':nuevo'     => $valor_nuevo,
-                ':usuario'   => $usuario,
-                ':id_usuario'=> $id_usuario,
-                ':rol'       => $rol_usuario,
-            ]);
-        } catch (PDOException $e) {
-            error_log("Error en RegistrarCambiosCita: " . $e->getMessage());
-        }
-    }
-
-    // =========================================================================
     // PAGOS / COBERTURA
     // =========================================================================
 
-    // ARQUITECTURA: Se elimina $tabla
     public function ObtenerIdsPagoCitaM(int $id): array|false {
         try {
+            // ADAPTADO: Solo existe id_cobertura_aplicada en la nueva BD
             $stmt = $this->pdo->prepare(
-                "SELECT id_tipo_pago, id_cobertura_aplicada FROM " . self::TABLA . " WHERE id = :id LIMIT 1"
+                "SELECT id_cobertura_aplicada FROM " . self::TABLA . " WHERE id = :id LIMIT 1"
             );
             $stmt->execute([':id' => $id]);
             return $stmt->fetch(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            error_log("Error en ObtenerIdsPagoCitaM: " . $e->getMessage());
             return false;
         }
     }
 
-    public function ObtenerNombreCoberturaCitaM(?int $id_cobertura, ?int $id_tipo_pago): string {
-        if ($id_tipo_pago) {
-            try {
-                $stmt = $this->pdo->prepare("SELECT nombre FROM obras_sociales WHERE id = :id LIMIT 1");
-                $stmt->execute([':id' => $id_tipo_pago]);
-                $r = $stmt->fetch(PDO::FETCH_ASSOC);
-                if ($r) return $r['nombre'];
-            } catch (PDOException $e) { /* fallback */ }
+    // =========================================================================
+    // MÉTODOS ESTÁTICOS DE DOCUMENTOS Y HOJAS DE SERVICIO
+    // =========================================================================
+
+    public static function GuardarRutaHojaGeneradaM(int $id_cita, string $ruta_archivo): bool {
+        try {
+            $sql = "UPDATE " . self::TABLA . " SET ruta_hoja_generada = :ruta WHERE id = :id";
+            $stmt = ConexionBD::getInstancia()->prepare($sql);
+            return $stmt->execute([':ruta' => $ruta_archivo, ':id' => $id_cita]);
+        } catch (PDOException $e) {
+            error_log("Error en GuardarRutaHojaGeneradaM: " . $e->getMessage());
+            return false;
         }
-        return 'Particular';
     }
 
-    // =========================================================================
-    // MÉTODOS ESTÁTICOS DE DOCUMENTOS
-    // =========================================================================
+    public static function GuardarRutaHojaFirmadaM(int $id_cita, string $ruta_archivo): bool {
+        try {
+            $sql = "UPDATE " . self::TABLA . " SET ruta_hoja_firmada = :ruta WHERE id = :id";
+            $stmt = ConexionBD::getInstancia()->prepare($sql);
+            return $stmt->execute([':ruta' => $ruta_archivo, ':id' => $id_cita]);
+        } catch (PDOException $e) {
+            error_log("Error en GuardarRutaHojaFirmadaM: " . $e->getMessage());
+            return false;
+        }
+    }
 
-   public static function mdlObtenerDocumentoPorUuid(string $columna_busqueda, string $columna_texto, string $uuid, ?int $id_paciente = null): array|false {
+    public static function mdlObtenerDocumentoPorUuid(string $columna_busqueda, string $columna_texto, string $uuid, ?int $id_paciente = null): array|false {
         try {
             $conexion = ConexionBD::getInstancia();
-            
+            // ADAPTADO: Buscar en las nuevas tablas de atención
+            // Extraemos el tipo de documento del nombre de la columna UUID (ej. receta_uuid -> atencion_receta)
+            $tabla_doc = str_replace('_uuid', '', $columna_busqueda);
+            $tabla_real = 'atencion_' . $tabla_doc;
+
             if ($id_paciente !== null) {
-                // Seguridad estricta para rol Paciente
-                $sql = "SELECT id, {$columna_texto} FROM " . self::TABLA . " WHERE id_paciente = :id_paciente AND {$columna_busqueda} = :uuid LIMIT 1";
+                // Requiere JOIN con atenciones_medicas y citas para verificar el paciente
+                $sql = "SELECT d.id, d.{$columna_texto} 
+                        FROM {$tabla_real} d
+                        JOIN atenciones_medicas am ON d.id_atencion = am.id
+                        JOIN " . self::TABLA . " c ON am.id_cita = c.id
+                        WHERE c.id_paciente = :id_paciente AND d.uuid = :uuid LIMIT 1";
                 $stmt = $conexion->prepare($sql);
                 $stmt->execute([':id_paciente' => $id_paciente, ':uuid' => $uuid]);
             } else {
-                // Roles administrativos o medicos
-                $sql = "SELECT id, {$columna_texto} FROM " . self::TABLA . " WHERE {$columna_busqueda} = :uuid LIMIT 1";
+                $sql = "SELECT id, {$columna_texto} FROM {$tabla_real} WHERE uuid = :uuid LIMIT 1";
                 $stmt = $conexion->prepare($sql);
                 $stmt->execute([':uuid' => $uuid]);
             }
-            
             return $stmt->fetch(PDO::FETCH_ASSOC);
-            
         } catch (PDOException $e) {
             error_log("Error SQL en mdlObtenerDocumentoPorUuid: " . $e->getMessage());
             return false;
         }
     }
 
-  public static function mdlVerificarDocumentoPorUuid(string $uuid): array|false {
+    public static function mdlVerificarDocumentoPorUuid(string $uuid): array|false {
+        // ADAPTADO: Busca en las tablas correctas
         $stmt = ConexionBD::getInstancia()->prepare(
-            "(SELECT certificado_texto_final AS contenido, 'Certificado Médico' AS tipo_doc FROM " . self::TABLA . " WHERE certificado_uuid = :u1)
-             UNION
-             (SELECT receta_texto_final AS contenido, 'Receta Médica' AS tipo_doc FROM " . self::TABLA . " WHERE receta_uuid = :u2)
-             UNION
-             (SELECT orden_texto_final AS contenido, 'Orden Médica' AS tipo_doc FROM " . self::TABLA . " WHERE orden_uuid = :u3)"
+            "(SELECT texto_final AS contenido, 'Certificado Médico' AS tipo_doc FROM atencion_certificado WHERE uuid = :u1)
+             UNION ALL
+             (SELECT texto_final AS contenido, 'Receta Médica' AS tipo_doc FROM atencion_receta WHERE uuid = :u2)
+             UNION ALL
+             (SELECT texto_final AS contenido, 'Orden Médica' AS tipo_doc FROM atencion_orden WHERE uuid = :u3)"
         );
         $stmt->execute([':u1' => $uuid, ':u2' => $uuid, ':u3' => $uuid]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    // ARQUITECTURA: Se elimina $tabla
+    // =========================================================================
+    // UTILIDADES
+    // =========================================================================
+
     public static function ObtenerCitaPorIdM(int $id): array|false {
         $stmt = ConexionBD::getInstancia()->prepare("SELECT * FROM " . self::TABLA . " WHERE id = :id LIMIT 1");
         $stmt->execute([':id' => $id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    // =========================================================================
-    // MEDICAMENTOS Y TRATAMIENTOS
-    // =========================================================================
-
-    public function AsociarMedicamentosFlexibleM(int $id_cita, array $items): void {
-        if (empty($items)) return;
-        try {
-            $this->pdo->prepare("DELETE FROM cita_medicamento WHERE id_cita = :id")->execute([':id' => $id_cita]);
-            $ins = $this->pdo->prepare(
-                "INSERT INTO cita_medicamento (id_cita, id_presentacion, dosis, frecuencia, instrucciones)
-                 VALUES (:id_cita, :id_pres, :dosis, :freq, :instr)"
-            );
-            foreach ($items as $item) {
-                $ins->execute([
-                    ':id_cita' => $id_cita,
-                    ':id_pres' => $this->nullify($item['id_presentacion'] ?? null),
-                    ':dosis'   => $item['dosis']        ?? '',
-                    ':freq'    => $item['frecuencia']   ?? '',
-                    ':instr'   => $item['instrucciones'] ?? '',
-                ]);
-            }
-        } catch (PDOException $e) {
-            error_log("Error en AsociarMedicamentosFlexibleM: " . $e->getMessage());
-        }
-    }
-
-    public function AsociarTratamientosACita(int $id_cita, array $tratamientos): void {
-        if (empty($tratamientos)) return;
-        try {
-            $this->pdo->prepare("DELETE FROM cita_tratamiento WHERE id_cita = :id")->execute([':id' => $id_cita]);
-            $ins = $this->pdo->prepare(
-                "INSERT IGNORE INTO cita_tratamiento (id_cita, id_tratamiento) VALUES (:id_cita, :id_trat)"
-            );
-            foreach ($tratamientos as $id_trat) {
-                if ((int)$id_trat > 0) $ins->execute([':id_cita' => $id_cita, ':id_trat' => (int)$id_trat]);
-            }
-        } catch (PDOException $e) {
-            error_log("Error en AsociarTratamientosACita: " . $e->getMessage());
-        }
-    }
-
-    // =========================================================================
-    // BÚSQUEDA / HISTORIAL
-    // =========================================================================
-
-    public function BuscarEnHistorialM(array $filtros, ?string $rol, ?int $id_usuario, ?int $id_consultorio): array {
-        try {
-            $sql = "SELECT c.id, c.inicio, c.fin, c.estado, c.motivo, c.observaciones, c.id_paciente,
-                           c.receta_json, c.receta_uuid, c.certificado_uuid,c.orden_uuid,
-                           CONCAT(p.apellido, ', ', p.nombre) AS nyaP,
-                           CONCAT(d.nombre, ' ', d.apellido) AS doctor_atendio,
-                           co.nombre AS nombre_consultorio,
-                           (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ')
-                            FROM cita_tratamiento ct
-                            JOIN tratamientos t ON ct.id_tratamiento = t.id
-                            WHERE ct.id_cita = c.id) AS tratamientos_aplicados
-                    FROM " . self::TABLA . " c
-                    LEFT JOIN pacientes    p  ON p.id  = c.id_paciente
-                    LEFT JOIN doctores     d  ON d.id  = c.id_doctor
-                    LEFT JOIN consultorios co ON co.id = c.id_consultorio
-                    WHERE 1=1";
-            $params = [];
-
-            if ($rol === 'Secretario' && $id_consultorio) {
-                $sql .= " AND c.id_consultorio = :id_con";
-                $params[':id_con'] = $id_consultorio;
-            }
-            if ($rol === 'Doctor' && $id_usuario) {
-                $sql .= " AND c.id_doctor = :id_doc";
-                $params[':id_doc'] = $id_usuario;
-            }
-
-            if (!empty($filtros['palabra_clave'])) {
-                $sql .= " AND (p.numero_documento LIKE :dni 
-                            OR p.nombre LIKE :nom 
-                            OR p.apellido LIKE :ape)";
-                
-                $palabra = trim($filtros['palabra_clave']);
-                
-                $params[':dni'] = $palabra . '%'; 
-                $params[':nom'] = '%' . $palabra . '%';
-                $params[':ape'] = '%' . $palabra . '%';
-            }
-
-            if (!empty($filtros['estado'])) {
-                $sql .= " AND c.estado = :estado";
-                $params[':estado'] = $filtros['estado'];
-            }
-            if (!empty($filtros['start'])) {
-                $sql .= " AND DATE(c.inicio) >= :start";
-                $params[':start'] = $filtros['start'];
-            }
-            if (!empty($filtros['end'])) {
-                $sql .= " AND DATE(c.inicio) <= :end";
-                $params[':end'] = $filtros['end'];
-            }
-            if (!empty($filtros['id_tratamiento'])) {
-                $sql .= " AND EXISTS (
-                            SELECT 1 FROM cita_tratamiento ctx 
-                            WHERE ctx.id_cita = c.id AND ctx.id_tratamiento = :id_trat
-                          )";
-                $params[':id_trat'] = $filtros['id_tratamiento'];
-            }
-
-            $sql .= " ORDER BY c.inicio DESC LIMIT 500";
-
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute($params);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Error en BuscarEnHistorialM: " . $e->getMessage());
-            return [];
-        }
-    }
-
-    public static function citasSolapadas(int $id_doctor, string $inicio, string $fin): array {
-        try {
-            $stmt = ConexionBD::getInstancia()->prepare(
-                "SELECT id, inicio, fin, id_paciente FROM " . self::TABLA . "
-                 WHERE id_doctor = :id AND estado IN ('Pendiente','Confirmada','En Espera','En Curso')
-                   AND inicio < :fin AND (fin IS NULL OR fin > :inicio)"
-            );
-            $stmt->execute([':id' => $id_doctor, ':inicio' => $inicio, ':fin' => $fin]);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Error en citasSolapadas: " . $e->getMessage());
-            return [];
-        }
-    }
-
     public function obtenerNombrePaciente(int $id_paciente): string {
         try {
-            $stmt = $this->pdo->prepare("SELECT CONCAT(nombre, ' ', apellido) AS nombre FROM pacientes WHERE id = :id LIMIT 1");
+            $stmt = $this->pdo->prepare("SELECT CONCAT(nombre, ' ', apellido) AS nombre FROM pacientes WHERE id = :id AND eliminado_en IS NULL LIMIT 1");
             $stmt->execute([':id' => $id_paciente]);
             return $stmt->fetchColumn() ?: '';
         } catch (PDOException $e) {
             return '';
         }
     }
+
+    // Nota: citasSolapadas() se ha eliminado porque los Triggers de la BD ya manejan esto.
 }

@@ -1,6 +1,5 @@
 <?php
 
-
 // 1. SEGURIDAD: Validación de rol
 if (!isset($_SESSION["rol"]) || $_SESSION["rol"] !== "Paciente") {
     echo '<script>window.location = "inicio";</script>';
@@ -40,7 +39,7 @@ try {
 <section class="content">
     
     <?php if (isset($_SESSION['mensaje_perfil'])): ?>
-        <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_perfil']) ?> alert-dismissible">
+        <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_perfil'] ?? 'info') ?> alert-dismissible">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
             <?= htmlspecialchars($_SESSION['mensaje_perfil']) ?>
         </div>
@@ -54,7 +53,7 @@ try {
                 <div class="box-body box-profile">
                     <?php $fotoPerfil = !empty($paciente['foto']) ? $paciente['foto'] : 'Vistas/img/usuarios/default.png'; ?>
                     <img class="profile-user-img img-responsive img-circle" 
-                         src="<?= BASE_URL . $fotoPerfil ?>" 
+                         src="<?= BASE_URL . htmlspecialchars($fotoPerfil) ?>" 
                          alt="Foto de perfil">
                     
                     <h3 class="profile-username text-center"><?= htmlspecialchars($paciente['nombre'] . ' ' . $paciente['apellido']) ?></h3>
@@ -104,6 +103,9 @@ try {
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="post" enctype="multipart/form-data" action="">
+                    <!-- CSRF TOKEN -->
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+                    
                     <div class="modal-header bg-primary">
                         <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                             <span aria-hidden="true" style="color: white;">&times;</span>
@@ -112,9 +114,9 @@ try {
                     </div>
                     <div class="modal-body">
                         <input type="hidden" name="actualizarPerfilPaciente" value="ok">
-                        <input type="hidden" name="idPaciente" value="<?= $paciente['id'] ?>">
+                        <input type="hidden" name="idPaciente" value="<?= (int) $paciente['id'] ?>">
                         <input type="hidden" name="fotoActual" value="<?= htmlspecialchars($paciente['foto'] ?? '') ?>">
-                        <input type="hidden" name="claveActual" value="<?= htmlspecialchars($paciente['clave'] ?? '') ?>">
+                        <!-- ELIMINADO: <input type="hidden" name="claveActual" ...> -->
 
                         <div class="form-group"><label>Nombre *</label><input type="text" class="form-control" name="nombreE" value="<?= htmlspecialchars($paciente['nombre']) ?>" required></div>
                         <div class="form-group"><label>Apellido *</label><input type="text" class="form-control" name="apellidoE" value="<?= htmlspecialchars($paciente['apellido']) ?>" required></div>

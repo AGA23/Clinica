@@ -1,6 +1,5 @@
 <?php
 
-
 class MedicamentosC {
 
     // =========================================================================
@@ -8,17 +7,17 @@ class MedicamentosC {
     // =========================================================================
     
     public function ListarMedicamentosC() {
-        return (new MedicamentosM())->ListarFarmacosM();
+        return MedicamentosM::ListarFarmacosM();
     }
 
-    
     public function ObtenerAprobadosC() {
-        return (new MedicamentosM())->ObtenerTodasPresentacionesAprobadasM();
+        return MedicamentosM::ObtenerTodasPresentacionesAprobadasM();
     }
 
     public function ObtenerPresentacionesAgrupadasC() {
         return MedicamentosM::ObtenerPresentacionesAprobadasAgrupadasM();
     }
+
     // =========================================================================
     //  CREAR FÁRMACO (Solo Administrador)
     // =========================================================================
@@ -35,7 +34,7 @@ class MedicamentosC {
                 AlertasHelper::redirigir("medicamentos", "Error: El nombre del fármaco no puede estar vacío.", "warning", "mensaje_medicamentos");
             }
 
-            $resultado = (new MedicamentosM())->CrearFarmacoM($nombre_generico);
+            $resultado = MedicamentosM::CrearFarmacoM($nombre_generico);
 
             if ($resultado === true) {
                 AlertasHelper::redirigir("medicamentos", "Fármaco genérico creado correctamente.", "success", "mensaje_medicamentos");
@@ -55,9 +54,10 @@ class MedicamentosC {
             return ['success' => false, 'error' => 'ID de fármaco no proporcionado.'];
         }
 
-        if ((new MedicamentosM())->EliminarFarmacoM($id_farmaco)) {
+        if (MedicamentosM::EliminarFarmacoM($id_farmaco)) {
             return ['success' => true];
         }
-        return ['success' => false, 'error' => 'No se pudo eliminar. Es posible que ya esté siendo usado en recetas.'];
+        // El mensaje de error ahora refleja que pudo haber sido ocultado lógicamente
+        return ['success' => false, 'error' => 'No se pudo eliminar. Si ya estaba en uso, ha sido desactivado del catálogo.'];
     }
 }

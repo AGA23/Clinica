@@ -82,9 +82,14 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
                                             <button class="btn btn-success btn-sm btn-asignar-tratamientos" data-id="<?= $cons['id'] ?>" data-nombre="<?= htmlspecialchars($cons['nombre_consultorio']) ?>" title="Tratamientos">
                                                 <i class="fa fa-tags"></i>
                                             </button>
-                                            <button class="btn btn-warning btn-sm btn-cambiar-estado" data-id="<?= $cons['id'] ?>" data-nombre="<?= htmlspecialchars($cons['nombre_consultorio']) ?>" title="Forzar Estado">
-                                                <i class="fa fa-exchange"></i>
-                                            </button>
+                                            <button class="btn btn-warning btn-sm btn-cambiar-estado" 
+        data-id="<?= $cons['id'] ?>" 
+        data-nombre="<?= htmlspecialchars($cons['nombre_consultorio']) ?>"
+        data-estado-actual="<?= htmlspecialchars($cons['estado_manual'] ?? '') ?>"
+        data-motivo-actual="<?= htmlspecialchars($cons['motivo_manual'] ?? '') ?>"
+        title="Forzar Estado">
+    <i class="fa fa-exchange"></i>
+</button>
                                             <button class="btn btn-danger btn-sm btn-eliminar" data-id="<?= $cons['id'] ?>" data-nombre="<?= htmlspecialchars($cons['nombre_consultorio']) ?>" title="Eliminar Sede">
                                                 <i class="fa fa-trash"></i>
                                             </button>
@@ -136,15 +141,16 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
                     <div class="modal-body">
                         <p>Establecer un estado manual para la sede: <strong id="nombre-consultorio-modal"></strong>.</p>
                         <input type="hidden" name="id_consultorio" id="estado-id-consultorio">
-                        <div class="form-group">
-                            <label>Nuevo Estado</label>
-                            <select name="estado" class="form-control input-lg">
-                                <option value="">Quitar Estado Manual (Volver a Horario Normal)</option>
-                                <option value="disponible">Disponible (Forzar Apertura)</option>
-                                <option value="ocupado">Ocupado / Lleno</option>
-                                <option value="mantenimiento">Mantenimiento (Cerrado)</option>
-                            </select>
-                        </div>
+                       <div class="form-group">
+    <label>Nuevo Estado</label>
+    <select name="estado" class="form-control input-lg" required>
+        <option value="">Quitar Estado Manual (Volver a Horario Normal)</option>
+        <option value="Disponible">Disponible (Forzar Apertura)</option>
+        <option value="Ocupado">Ocupado / Lleno</option>
+        <option value="Mantenimiento">Mantenimiento (Cerrado)</option>
+        <option value="Inactivo">Inactivo (Sede deshabilitada)</option>
+    </select>
+</div>
                         <div class="form-group"><label>Motivo (opcional)</label><textarea name="motivo" class="form-control" rows="3" placeholder="Ej: Reparación eléctrica programada..."></textarea></div>
                     </div>
                     <div class="modal-footer">
@@ -239,4 +245,5 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
 .estado-mantenimiento { background-color: #605ca8 !important; color: white !important;}
 .estado-Disponible-Sin-Doctores { background-color: #00c0ef !important; color: white !important; } 
 .estado-manual::after { content: " (Manual)"; font-weight: bold; font-size: 0.8em; }
+.estado-inactivo { background-color: #7f8c8d !important; color: white !important;}
 </style>

@@ -96,12 +96,26 @@ $(document).ready(function() {
     });
 
     /* Evento: Cambiar Estado Manual */
-    $('#tabla-consultorios tbody').on('click', '.btn-cambiar-estado', function() {
-        $('#estado-id-consultorio').val($(this).data('id'));
-        $('#nombre-consultorio-modal').text($(this).data('nombre'));
-        $('#form-cambiar-estado')[0].reset();
-        $('#modal-estado-consultorio').modal('show');
-    });
+   $('#tabla-consultorios tbody').on('click', '.btn-cambiar-estado', function() {
+    var $btn = $(this);
+    
+    $('#estado-id-consultorio').val($btn.data('id'));
+    $('#nombre-consultorio-modal').text($btn.data('nombre'));
+    $('#form-cambiar-estado')[0].reset();
+    
+    // Precargar el estado actual si existe (data-estado y data-motivo vienen de la vista)
+    var estadoActual = $btn.data('estado-actual') || '';
+    var motivoActual = $btn.data('motivo-actual') || '';
+    
+    if (estadoActual) {
+        $('#form-cambiar-estado select[name="estado"]').val(estadoActual);
+    }
+    if (motivoActual) {
+        $('#form-cambiar-estado textarea[name="motivo"]').val(motivoActual);
+    }
+    
+    $('#modal-estado-consultorio').modal('show');
+});
 
     $('#form-cambiar-estado').submit(function (e) {
         e.preventDefault();
@@ -119,7 +133,9 @@ $(document).ready(function() {
         });
     });
 
-    /* Evento: Asignar Tratamientos */
+    /* =========================================================================
+       Evento: Asignar Tratamientos (CON PARCHE DE SEGURIDAD)
+       ========================================================================= */
     $('#tabla-consultorios tbody').on('click', '.btn-asignar-tratamientos', function() {
         var idConsultorio = $(this).data('id');
         var nombreConsultorio = $(this).data('nombre');
@@ -129,6 +145,10 @@ $(document).ready(function() {
         $('#modal-asignar-tratamientos-consultorio').modal('show');
 
         var container = $('#contenedor-checkboxes-tratamientos');
+        var btnGuardar = $('#btn-guardar-asignacion-consultorio');
+        
+        // FIX: Deshabilitar preventivamente el botón de guardar
+        btnGuardar.prop('disabled', true);
         container.html('<p class="text-center text-muted" style="margin-top: 20px;"><i class="fa fa-spinner fa-spin fa-2x"></i><br>Cargando lista...</p>');
 
         $.ajax({
@@ -139,7 +159,22 @@ $(document).ready(function() {
         })
         .done(function(r){
             container.empty();
-            if(r.success && r.todos.length > 0){
+            
+            // FIX: Manejo de la nueva excepción (fallo de BD)
+            if (!r.success) {
+                container.html(`
+                    <div class="alert alert-danger text-center">
+                        <i class="fa fa-exclamation-triangle"></i> ${r.error || 'Error al cargar los tratamientos.'}
+                        <br><small>Por seguridad, la acción de guardar está deshabilitada para evitar pérdida de datos.</small>
+                    </div>
+                `);
+                return; // El botón sigue deshabilitado
+            }
+
+            // FIX: Si llegamos aquí, la carga fue exitosa, habilitamos el botón
+            btnGuardar.prop('disabled', false);
+
+            if(r.todos && r.todos.length > 0){
                 var html = '<div class="row">';
                 r.todos.forEach(function(t, index){
                     var isChecked = r.asignados.map(String).includes(t.id.toString());
@@ -159,7 +194,13 @@ $(document).ready(function() {
                 container.append('<p class="text-muted text-center" style="margin-top: 20px;">Sin configuracion previa.</p>'); 
             }
         }).fail(function(){ 
-            container.html('<p class="text-danger text-center" style="margin-top: 20px;">Error interno al leer JSON.</p>'); 
+            // FIX: Manejo de error de red
+            container.html(`
+                <div class="alert alert-danger text-center">
+                    <i class="fa fa-exclamation-triangle"></i> Error de conexión al cargar los tratamientos.
+                </div>
+            `);
+            // El botón sigue deshabilitado
         });
     });
 
@@ -193,6 +234,7 @@ $(document).ready(function() {
         }).fail(function(){ 
             Swal.fire('Error', 'Fallo de conexion con el servidor.', 'error'); 
         }).always(function() {
+            // Restaurar el botón (aunque el modal se cierre, es buena práctica)
             btn.prop('disabled', false).html('<i class="fa fa-save"></i> Guardar Asignacion');
         });
     });
