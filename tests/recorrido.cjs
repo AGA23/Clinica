@@ -65,6 +65,9 @@ await submit(p,f);
 assert.match(await p.locator('main').innerText(),/000155-02/);
 await p.click('a.boton[href^=calendario]');
 f=p.locator('#form-turno');
+// El profesional del ejemplo tiene agenda todos los días.
+const demo = f.locator('[name=doctor] option').filter({hasText:/Clara Molina|Doctor Demo/}).first();
+if (await demo.count()) await f.locator('[name=doctor]').selectOption(await demo.getAttribute('value'));
 await f.locator('[name=fecha]').fill(dia);
 await f.locator('[name=hora] option:nth-child(2)').waitFor({state:'attached'});
 await f.locator('[name=hora]').selectOption({index:1});

@@ -4,14 +4,18 @@ Turnos, recepción, pacientes, obras sociales y seguimiento de atenciones en esp
 
 ## Apariencia
 
-Elegí el sol para el modo claro en azules suaves o la luna para el modo oscuro. El selector está en el ingreso y en la barra superior de todos los perfiles. Podés usar Tab y Enter. Cuando accedés por primera vez, la interfaz toma el tema del dispositivo. Al elegir otro, el navegador guarda tu preferencia localmente, incluso después de salir, y la comparte con las demás pestañas de la misma instalación. En equipos compartidos, la elección se aplica a quienes usan el mismo perfil del navegador.
+La ilustración de la selva misionera cambia del día a la noche. El modo claro usa celestes en el fondo, los paneles y los campos. Elegí el sol para el modo claro o la luna para el modo oscuro. El selector está en el ingreso y en la barra superior de todos los perfiles. Podés usar Tab y Enter. Cuando accedés por primera vez, la interfaz toma el tema del dispositivo. Al elegir otro, el navegador guarda tu preferencia localmente, incluso después de salir, y la comparte con las demás pestañas de la misma instalación. En equipos compartidos, la elección se aplica a quienes usan el mismo perfil del navegador.
 
 | Modo claro | Modo oscuro |
 | --- | --- |
 | [![Agenda en modo claro](docs/inicio.png)](docs/inicio.png) | [![Agenda en modo oscuro](docs/inicio-oscuro.png)](docs/inicio-oscuro.png) |
 | [Ingreso](docs/login.png) · [Celular](docs/inicio-movil.png) · [Obras sociales](docs/obras-sociales.png) | [Ingreso](docs/login-oscuro.png) · [Celular](docs/inicio-movil-oscuro.png) · [Obras sociales](docs/obras-sociales-oscuro.png) |
 
-Las capturas usan datos ficticios. Cambiar la apariencia no requiere una migración de base de datos.
+[Profesionales](docs/doctores.png) · [Reportes](docs/reportes.png). Todas las capturas usan datos ficticios.
+
+En la agenda del equipo, elegí **En espera**, **En atención** o **Completados** para filtrar sin borrar la búsqueda. Volvé a elegir el indicador o pulsá **Turnos del día** para quitar el filtro de estado. Los indicadores corresponden al día completo. El gráfico de coberturas excluye ausencias y cancelaciones. Cada estado tiene una etiqueta de texto. Tomamos como referencias de diseño la [agenda de Cliniko](https://www.cliniko.com/features/appointments/) y la [guía de color del NHS](https://service-manual.nhs.uk/design-system/styles/colour).
+
+Si ya aplicaste la migración 002 en esta rama, la nueva interfaz y los cambios en la atención usan ese mismo esquema. Para actualizar el servicio web de Compose, conservá el archivo de entorno y los volúmenes y ejecutá `docker compose up -d --build --no-deps web` desde la instalación correspondiente.
 
 ## Probar en una instalación nueva
 
@@ -35,6 +39,8 @@ Abrí [http://127.0.0.1:3000/clinica/](http://127.0.0.1:3000/clinica/). La últi
 3. Cargá obras sociales y prepagas con sus planes. Comprobá el convenio y el padrón correspondiente fuera del sistema. **Particular** está disponible sin crear una entidad.
 4. En **Pacientes**, registrá la ficha y las afiliaciones. El acceso al portal es opcional. Administración debe verificar la identidad antes de habilitarlo.
 5. Reservá un turno desde la ficha o la agenda. Desde el detalle, recepción registra la verificación de cobertura y la llegada. El profesional inicia la atención, carga la evolución y la cierra. Para aclaraciones posteriores, agregá un anexo.
+
+En **Tratamientos**, las asignaciones al profesional y al consultorio aparecen identificadas al cerrar la atención. Se muestran primero las del profesional y después las de la sede. Las demás prácticas activas siguen disponibles. En **Medicamentos** podés cargar un fármaco y sus presentaciones. El profesional puede elegir una presentación activa y aprobada en el catálogo local o registrar un nombre manual. Se conserva la referencia a la presentación en el registro clínico. Esta función no emite recetas.
 
 ## Actualizar una base de fase 1
 
@@ -66,7 +72,11 @@ Los recordatorios están desactivados por defecto. El paciente puede aceptarlos 
 
 El controlador frontal despacha los módulos nuevos hacia [src](src). La validación, la sesión y las operaciones de agenda, personas, coberturas e historia están separadas de [las vistas](Vistas/ui). Las escrituras usan transacciones, controles de versión para cambios concurrentes y restricciones en MariaDB. Los catálogos y reportes conservan componentes MVC anteriores, con acceso restringido a administración. La aplicación limita las rutas AJAX antiguas y deja de publicar documentos por UUID.
 
-Ejecutá las comprobaciones **solo en una base de pruebas**.
+El panel administrativo utiliza [AdminLTE 4.10.5](https://github.com/ColorlibHQ/AdminLTE/releases/tag/v4.10.5), Bootstrap 5.3.9 y DataTables 2.3.8 con Responsive 3.0.8. El CSS de AdminLTE incluye Bootstrap. La aplicación coordina el tema a través de `tema.js`. Los recursos se sirven localmente. [El inventario](tests/recursos.json) registra los paquetes publicados en npm, la integridad del paquete y el SHA-256 de cada archivo distribuido. Se omiten las referencias a mapas de fuentes y se normalizan los saltos de línea de las licencias. La imagen de Docker excluye las vistas antiguas y las bibliotecas de AdminLTE 2 y Bootstrap 3. Apache bloquea esos recursos en instalaciones sobre el árbol de fuentes.
+
+Usá `node tests/arquitectura.cjs` para comprobar la separación de las vistas y servicios, las rutas de recursos, los atributos de Bootstrap y las sumas del panel. Esta prueba funciona sin servidor. Para comprobar las dependencias PHP, ejecutá `docker compose exec -T web composer audit --locked`. Si una red institucional utiliza una autoridad certificadora propia, Docker BuildKit admite el secreto de compilación opcional `ca` con el paquete de certificados de confianza.
+
+Ejecutá las siguientes comprobaciones **solo en una base de pruebas**.
 
 ```bash
 docker compose exec -T -e CLINICA_PRUEBA=1 web php < tests/integracion.php
@@ -81,7 +91,11 @@ npx playwright install chromium
 read -rs -p "Clave de demostración " CLAVE_DEMO
 CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/recorrido.cjs
 CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/temas.cjs
+CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/perfiles.cjs
+CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/atencion.cjs
 unset CLAVE_DEMO
 ```
 
-El recorrido cubre controles de formulario, alta de entidad, plan y paciente, reserva, autorización, reprogramación, cancelación, descarga de Excel, acceso por rol, CSRF, solicitudes de copia y ancho móvil. La segunda prueba verifica los temas, el cambio por teclado, los gráficos y la persistencia entre pestañas y sesiones. Los recursos de Manrope, Lucide y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).
+El recorrido cubre controles de formulario, alta de entidad, plan y paciente, reserva, autorización, reprogramación, cancelación, descarga de Excel, acceso por rol, CSRF, solicitudes de copia y ancho móvil. La prueba de temas verifica los filtros, el teclado, los gráficos y la persistencia entre pestañas y sesiones. La de perfiles revisa las rutas visibles y prohibidas de cada rol, formularios y diálogos. Ejecutá la de atención el mismo día que cargaste la demostración. Consume un turno pendiente del ejemplo, carga un tratamiento y una presentación ficticios, registra la llegada, cierra la atención y agrega un anexo. También verifica que otro paciente no vea la atención y que pueda reservar y cancelar su propio turno.
+
+El [registro de pruebas](docs/verificacion.md) detalla los resultados y límites de esta revisión. Las fuentes Manrope y Source Serif 4, Phosphor Icons y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).

@@ -26,45 +26,41 @@ $meses_espanol = [
 ];
 ?>
 
-<section class="content-header">
-    <h1>Gestión y Exportación de Reportes</h1>
-    <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Exportar Reportes</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Exportaciones</h1><p>Reportes personalizados e informes mensuales guardados.</p></div>
+</header>
 
 <section class="content">
 
 <?php if (isset($_SESSION['mensaje_reportes'])): ?>
     <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_reportes']) ?> alert-dismissible shadow-sm">
-        <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         <h4><i class="icon fa fa-info"></i> Notificación</h4>
         <?= htmlspecialchars($_SESSION['mensaje_reportes']) ?>
     </div>
 <?php unset($_SESSION['mensaje_reportes'], $_SESSION['tipo_mensaje_reportes']); ?>
 <?php endif; ?>
 
-<div class="box box-success shadow-sm">
-    <div class="box-header with-border">
-        <h3 class="box-title">
-            <i class="fa fa-file-excel-o"></i> Exportar Reporte Personalizado a Excel
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h3 class="card-title">
+            <?= icono('download') ?> Reporte personalizado en Excel
         </h3>
     </div>
-    <div class="box-body">
-        <div class="form-inline">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2">
 
-            <div class="form-group" style="margin:5px;">
+            <div class="mb-3" style="margin:5px;">
                 <label>Desde:</label>
                 <input type="date" id="export-fecha-desde" class="form-control" value="<?= date('Y-m-01') ?>">
             </div>
 
-            <div class="form-group" style="margin:5px;">
+            <div class="mb-3" style="margin:5px;">
                 <label>Hasta:</label>
                 <input type="date" id="export-fecha-hasta" class="form-control" value="<?= date('Y-m-d') ?>">
             </div>
 
-            <div class="form-group" style="margin:5px;">
+            <div class="mb-3" style="margin:5px;">
                 <label>Consultorio:</label>
                 <select id="export-id-consultorio" class="form-control">
                     <option value="">-- Todos los Consultorios --</option>
@@ -84,17 +80,17 @@ $meses_espanol = [
     </div>
 </div>
 
-<div class="box box-primary shadow-sm">
-    <div class="box-header with-border">
-        <h3 class="box-title">
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h3 class="card-title">
             <i class="fa fa-archive"></i> Gestión de Reportes Mensuales Guardados
         </h3>
     </div>
 
-    <div class="box-body">
+    <div class="card-body">
 
-        <form method="post" class="form-inline" style="margin-bottom:20px;"><?= csrf() ?>
-            <div class="form-group" style="margin-right: 15px;">
+        <form method="post" class="d-flex flex-wrap align-items-center gap-2" style="margin-bottom:20px;"><?= csrf() ?>
+            <div class="mb-3" style="margin-right: 15px;">
                 <label>Generar/Actualizar Reporte para el Mes:</label>
                 <input type="month" id="mes_anio" name="mes_anio" class="form-control" value="<?= date('Y-m') ?>" required>
             </div>
@@ -104,20 +100,20 @@ $meses_espanol = [
             </button>
 
             <button type="button" id="btn-descargar-mensual" class="btn btn-success">
-                <i class="fa fa-file-excel-o"></i> Descargar Excel del Mes
+                <?= icono('download') ?> Descargar Excel del Mes
             </button>
         </form>
 
         <hr>
 
-        <form method="get" class="form-inline pull-right" style="margin-bottom: 15px;">
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2 float-end" style="margin-bottom: 15px;">
             <input type="hidden" name="url" value="exportar-reportes">
-            <div class="form-group">
+            <div class="mb-3">
                 <label>Ver año:</label>
                 <div class="input-group">
                     <input type="number" name="anio" class="form-control" value="<?= htmlspecialchars($anio_seleccionado) ?>" min="2020" max="<?= date('Y') ?>">
                     <span class="input-group-btn">
-                        <button type="submit" class="btn btn-default btn-flat">Filtrar</button>
+                        <button type="submit" class="btn btn-secondary">Filtrar</button>
                     </span>
                 </div>
             </div>
@@ -138,10 +134,9 @@ $meses_espanol = [
                     </tr>
                 </thead>
                 <tbody>
-                <?php if(!empty($reportes_guardados)): ?>
                     <?php foreach($reportes_guardados as $reporte): ?>
                         <tr>
-                            <td><strong><?= $meses_espanol[(int)$reporte['mes']] ?? 'Desconocido' ?></strong></td>
+                            <td data-order="<?= (int)$reporte['mes'] ?>"><strong><?= $meses_espanol[(int)$reporte['mes']] ?? 'Desconocido' ?></strong></td>
                             <td><?= htmlspecialchars($reporte['nombre_consultorio']) ?></td>
                             <td><span class="badge bg-green"><?= $reporte['citas_completadas'] ?></span></td>
                             <td><span class="badge bg-red"><?= $reporte['citas_canceladas'] ?></span></td>
@@ -149,13 +144,7 @@ $meses_espanol = [
                             <td><?= date("d/m/Y - H:i", strtotime($reporte['generado_en'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
-                <?php else: ?>
-                    <tr>
-                        <td colspan="6" class="text-center text-muted" style="padding: 20px;">
-                            No hay reportes generados para este año.
-                        </td>
-                    </tr>
-                <?php endif; ?>
+
                 </tbody>
             </table>
         </div>
@@ -178,7 +167,7 @@ $(document).ready(function() {
         var fh  = $('#export-fecha-hasta').val();
         var idc = $('#export-id-consultorio').val();
 
-        if (!fd || !fh) {
+        if (!fd || !fh || fd > fh) {
             Swal.fire('Atención', 'Seleccione un rango de fechas válido.', 'warning');
             return;
         }
@@ -214,14 +203,10 @@ $(document).ready(function() {
     // =========================
     // DATATABLE
     // =========================
-    try {
-        $('.dt-responsive').DataTable({
-            order: [[0, "desc"], [1, "asc"]], // Ordenar por mes y luego por consultorio
-            responsive: true
-        });
-    } catch (err) {
-        console.warn("Tabla no inicializada:", err);
-    }
+    $('.dt-responsive').DataTable({
+        order: [[0, 'desc'], [1, 'asc']],
+        language: { emptyTable: 'No hay reportes generados para este año.' }
+    });
 
 });
 </script>

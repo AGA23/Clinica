@@ -2,7 +2,6 @@
 
 $(document).ready(function () {
 
-    console.log("Script de Doctores Cargado correctamente.");
 
     const PATH = (typeof BASE_URL !== 'undefined') ? BASE_URL : "";
 
@@ -13,12 +12,6 @@ $(document).ready(function () {
             "responsive": true,
             "autoWidth": false
         });
-    }
-
-    // ADAPTACIÓN: Inicializar Select2 para los campos de selección múltiple de sedes
-    if ($.fn.select2) {
-        $('select[name="consultorios[]"]').select2({ placeholder: "Seleccione una o varias sedes..." });
-        $('#consultorios_editar').select2({ placeholder: "Seleccione una o varias sedes..." });
     }
 
     // =========================================================================
@@ -51,7 +44,7 @@ $(document).ready(function () {
                     $('#consultorios_editar').val(null).trigger('change');
                 }
 
-                $('#modal-editar-doctor').modal('show');
+                bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-editar-doctor')).show();
             } else {
                 Swal.fire("Error", res.error || "No se pudieron cargar los datos.", "error");
             }
@@ -117,7 +110,7 @@ $(document).ready(function () {
                     </tr>`;
                 }
                 $('#tabla-horarios-doctor').html(html);
-                $('#modal-gestionar-horarios').modal('show');
+                bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-gestionar-horarios')).show();
             } else {
                 Swal.fire("Error", r.error, "error");
             }
@@ -220,7 +213,7 @@ $(document).ready(function () {
             id_consultorio: idCon
         }, function(r) {
             if(r.success) {
-                $('#modal-gestionar-horarios').modal('hide');
+                bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-gestionar-horarios')).hide();
                 Swal.fire("Éxito", "Agenda actualizada para esta sede.", "success");
             } else {
                 Swal.fire("Error", r.error, "error");
@@ -242,7 +235,7 @@ $(document).ready(function () {
         
         // FIX: Deshabilitar preventivamente el botón de guardar
         btnGuardar.prop('disabled', true); 
-        $('#modal-asignar-tratamientos').modal('show');
+        bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-asignar-tratamientos')).show();
 
         $.post(PATH + 'Ajax/doctoresA.php?action=obtenerTratamientosParaAsignar', { id_doctor: id }, function(res) {
             if (res.success) {
@@ -297,7 +290,7 @@ $(document).ready(function () {
             ids_tratamientos: JSON.stringify(ids) 
         }, function(res) {
             if (res.success) {
-                $('#modal-asignar-tratamientos').modal('hide');
+                bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-asignar-tratamientos')).hide();
                 Swal.fire("Éxito", "Tratamientos actualizados.", "success");
             } else {
                 Swal.fire("Error", res.error, "error");

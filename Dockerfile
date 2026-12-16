@@ -1,5 +1,5 @@
 FROM alpine:3.23
-RUN apk add --no-cache apache2 php84-apache2 php84-pdo_mysql php84-mysqli php84-iconv \
+RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt apk add --no-cache apache2 php84-apache2 php84-pdo_mysql php84-mysqli php84-iconv \
         php84-zip php84-openssl php84-mbstring php84-fileinfo php84-ctype php84-dom \
         php84-simplexml php84-xml php84-xmlwriter php84-xmlreader php84-gd php84-session \
         php84-phar php84-tokenizer php84-curl php84 php84-opcache unzip tzdata \
@@ -11,7 +11,7 @@ RUN apk add --no-cache apache2 php84-apache2 php84-pdo_mysql php84-mysqli php84-
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 WORKDIR /var/www/localhost/htdocs/clinica
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --prefer-dist --no-interaction
+RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt composer install --no-dev --no-scripts --prefer-dist --no-interaction
 COPY . .
 RUN chmod -R a+rX . && mkdir -p Vistas/img && chown apache:apache Vistas/img && httpd -t
 EXPOSE 80

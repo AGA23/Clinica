@@ -17,34 +17,26 @@ if (isset($_POST["editar_consultorio"])) {
 $consultorios = $consultoriosControlador->VerParaAdminC();
 ?>
 
-<section class="content-header">
-    <h1>Gestor de Sedes y Consultorios</h1>
-    <ol class="breadcrumb">
-        <li><a href="<?= BASE_URL ?>inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Sedes</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Consultorios</h1><p>Sedes, horarios de atención y disponibilidad.</p></div>
+    <?php if ($_SESSION['rol'] === 'Administrador'): ?>
+        <button class="boton" type="button" data-bs-toggle="modal" data-bs-target="#modal-nuevo-consultorio"><?= icono('plus') ?> Nueva sede</button>
+    <?php endif ?>
+</header>
 
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_consultorios'])): ?>
         <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_consultorios']) ?> alert-dismissible shadow-sm">
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             <h4><i class="icon fa fa-info"></i> Notificacion</h4>
             <?= htmlspecialchars($_SESSION['mensaje_consultorios']) ?>
         </div>
         <?php unset($_SESSION['mensaje_consultorios'], $_SESSION['tipo_mensaje_consultorios']); ?>
     <?php endif; ?>
     
-    <div class="box box-primary shadow-sm">
-        <div class="box-header with-border">
-            <?php if ($_SESSION['rol'] === 'Administrador'): ?>
-                <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nuevo-consultorio">
-                    <i class="fa fa-plus"></i> Nueva Sede
-                </button>
-            <?php endif; ?>
-        </div>
-        <div class="box-body">
+    <div class="card shadow-sm">
+        <div class="card-body">
             <div class="table-responsive">
                 <table id="tabla-consultorios" class="table table-bordered table-hover table-striped dt-responsive" width="100%">
                     <thead class="bg-primary text-white">
@@ -68,7 +60,7 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
                                 <td><?= htmlspecialchars($cons['direccion'] ?? 'No especificada') ?></td>
                                 <td><?= htmlspecialchars($cons['telefono'] ?? 'No especificado') ?></td>
                                 <td>
-                                    <span class="label <?= $estado['clase'] ?> <?= $estado['es_manual'] ? 'estado-manual' : '' ?>" style="font-size: 13px;">
+                                    <span class="badge <?= $estado['clase'] ?> <?= $estado['es_manual'] ? 'estado-manual' : '' ?>" style="font-size: 13px;">
                                         <?= $estado['texto'] ?>
                                     </span>
                                 </td>
@@ -76,11 +68,11 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
                                 <?php if ($_SESSION['rol'] === 'Administrador'): ?>
                                     <td>
                                         <div class="btn-group">
-                                            <button class="btn btn-info btn-sm btn-editar" data-id="<?= $cons['id'] ?>" data-toggle="modal" data-target="#modal-editar-consultorio" title="Editar Sede">
-                                                <i class="fa fa-pencil"></i> Editar
+                                            <button class="btn btn-info btn-sm btn-editar" data-id="<?= $cons['id'] ?>" data-bs-toggle="modal" data-bs-target="#modal-editar-consultorio" title="Editar Sede">
+                                                <?= icono('pencil') ?> Editar
                                             </button>
                                             <button class="btn btn-success btn-sm btn-asignar-tratamientos" data-id="<?= $cons['id'] ?>" data-nombre="<?= htmlspecialchars($cons['nombre_consultorio']) ?>" title="Tratamientos">
-                                                <i class="fa fa-tags"></i>
+                                                <?= icono('briefcase-medical') ?>
                                             </button>
                                             <button class="btn btn-warning btn-sm btn-cambiar-estado" 
         data-id="<?= $cons['id'] ?>" 
@@ -88,10 +80,10 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
         data-estado-actual="<?= htmlspecialchars($cons['estado_manual'] ?? '') ?>"
         data-motivo-actual="<?= htmlspecialchars($cons['motivo_manual'] ?? '') ?>"
         title="Forzar Estado">
-    <i class="fa fa-exchange"></i>
+    <?= icono('arrows-left-right') ?>
 </button>
                                             <button class="btn btn-danger btn-sm btn-eliminar" data-id="<?= $cons['id'] ?>" data-nombre="<?= htmlspecialchars($cons['nombre_consultorio']) ?>" title="Eliminar Sede">
-                                                <i class="fa fa-trash"></i>
+                                                <?= icono('trash') ?>
                                             </button>
                                         </div>
                                     </td>
@@ -107,41 +99,41 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
 </section>
 
 <?php if ($_SESSION['rol'] === 'Administrador'): ?>
-    <div class="modal fade" id="modal-nuevo-consultorio">
+    <div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-nuevo-consultorio">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="post" action=""><?= csrf() ?>
                     <div class="modal-header bg-primary text-white">
-                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                         <h4 class="modal-title">Nueva Sede</h4>
                     </div>
                     <div class="modal-body">
-                        <div class="form-group"><label>Nombre de la Sede</label><input type="text" name="nombre" class="form-control input-lg" required placeholder="Ej: Sede Centro"></div>
-                        <div class="form-group"><label>Dirección</label><input type="text" name="direccion" class="form-control" placeholder="Ej: Av. Principal 123"></div>
-                        <div class="form-group"><label>Teléfono</label><input type="text" name="telefono" class="form-control" placeholder="Ej: 11-1234-5678"></div>
-                        <div class="form-group"><label>Email de Contacto</label><input type="email" name="email" class="form-control" placeholder="Ej: centro@clinica.com"></div>
+                        <div class="mb-3"><label>Nombre de la Sede</label><input type="text" name="nombre" class="form-control input-lg" required placeholder="Ej: Sede Centro"></div>
+                        <div class="mb-3"><label>Dirección</label><input type="text" name="direccion" class="form-control" placeholder="Ej: Av. Principal 123"></div>
+                        <div class="mb-3"><label>Teléfono</label><input type="text" name="telefono" class="form-control" placeholder="Ej: 11-1234-5678"></div>
+                        <div class="mb-3"><label>Email de Contacto</label><input type="email" name="email" class="form-control" placeholder="Ej: centro@clinica.com"></div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primary btn-flat" name="crear_consultorio">Guardar</button>
+                        <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" name="crear_consultorio">Guardar</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="modal-estado-consultorio">
+    <div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-estado-consultorio">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form id="form-cambiar-estado">
                     <div class="modal-header bg-warning text-white">
-                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                         <h4 class="modal-title">Cambiar Estado Manual</h4>
                     </div>
                     <div class="modal-body">
                         <p>Establecer un estado manual para la sede: <strong id="nombre-consultorio-modal"></strong>.</p>
                         <input type="hidden" name="id_consultorio" id="estado-id-consultorio">
-                       <div class="form-group">
+                       <div class="mb-3">
     <label>Nuevo Estado</label>
     <select name="estado" class="form-control input-lg" required>
         <option value="">Quitar Estado Manual (Volver a Horario Normal)</option>
@@ -151,66 +143,66 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
         <option value="Inactivo">Inactivo (Sede deshabilitada)</option>
     </select>
 </div>
-                        <div class="form-group"><label>Motivo (opcional)</label><textarea name="motivo" class="form-control" rows="3" placeholder="Ej: Reparación eléctrica programada..."></textarea></div>
+                        <div class="mb-3"><label>Motivo (opcional)</label><textarea name="motivo" class="form-control" rows="3" placeholder="Ej: Reparación eléctrica programada..."></textarea></div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-warning btn-flat">Guardar Cambio</button>
+                        <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning">Guardar Cambio</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="modal-asignar-tratamientos-consultorio">
+    <div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-asignar-tratamientos-consultorio">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Asignar Tratamientos a: <strong id="nombre-consultorio-tratamientos"></strong></h4>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="id-consultorio-tratamientos">
                     <p class="text-muted">Seleccione todos los tratamientos que se ofrecen en esta sede para que los pacientes puedan agendar.</p>
-                    <div class="form-group" id="contenedor-checkboxes-tratamientos" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--borde); padding: 15px;">
+                    <div class="mb-3" id="contenedor-checkboxes-tratamientos" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--borde); padding: 15px;">
                         <p class="text-center"><i class="fa fa-spinner fa-spin"></i> Cargando lista de tratamientos...</p>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-success btn-flat" id="btn-guardar-asignacion-consultorio"><i class="fa fa-save"></i> Guardar Asignación</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-success" id="btn-guardar-asignacion-consultorio"><?= icono('save') ?> Guardar Asignación</button>
                 </div>
             </div>
         </div>
     </div>
 <?php endif; ?>
 
-<div class="modal fade" id="modal-editar-consultorio">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-editar-consultorio">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post" action=""><?= csrf() ?>
                 <div class="modal-header bg-info text-white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Editar Sede y Horarios</h4>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="id_consultorio_editar" id="id_consultorio_editar">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label>Nombre de la Sede</label>
                                 <input type="text" name="nombre_editar" id="nombre_consultorio_editar" class="form-control" required <?= ($_SESSION['rol'] !== 'Administrador') ? 'readonly' : '' ?>>
                             </div>
-                            <div class="form-group"><label>Teléfono</label><input type="text" name="telefono_editar" id="telefono_consultorio_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Teléfono</label><input type="text" name="telefono_editar" id="telefono_consultorio_editar" class="form-control"></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Dirección</label><input type="text" name="direccion_editar" id="direccion_consultorio_editar" class="form-control"></div>
-                            <div class="form-group"><label>Email de Contacto</label><input type="email" name="email_editar" id="email_consultorio_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Dirección</label><input type="text" name="direccion_editar" id="direccion_consultorio_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Email de Contacto</label><input type="email" name="email_editar" id="email_consultorio_editar" class="form-control"></div>
                         </div>
                     </div>
                     
                     <hr>
-                    <h4 class="box-title" style="margin-bottom: 15px;"><i class="fa fa-clock-o"></i> Gestionar Horarios de Apertura</h4>
+                    <h4 class="card-title" style="margin-bottom: 15px;"><?= icono('clock-3') ?> Gestionar Horarios de Apertura</h4>
                     <table class="table table-bordered table-striped">
                         <thead class="bg-gray">
                             <tr><th>Día de la Semana</th><th style="width: 80px; text-align: center;">Abierto</th><th>Hora Apertura</th><th>Hora Cierre</th></tr>
@@ -231,8 +223,8 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
                     </table>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-info btn-flat" name="editar_consultorio">Guardar Cambios</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-info" name="editar_consultorio">Guardar Cambios</button>
                 </div>
             </form>
         </div>

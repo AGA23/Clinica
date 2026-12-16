@@ -10,7 +10,7 @@
 </div>
 
 <?php if ($rol==='Paciente'):
-    $preferencia = $db->fila('SELECT p.recordatorios,u.email FROM pacientes p JOIN usuarios u ON u.id=p.id_usuario WHERE p.id=?',[$_SESSION['perfil']]); ?>
+    $preferencia = $pacientes->preferencias(); ?>
 <div class="tarjeta bloque">
     <h2>Recordatorios por correo</h2>
     <p>Si aceptás, la clínica podrá enviarte datos de tus turnos a <?= h($preferencia['email']??'tu correo registrado') ?>. Podés cambiar esta preferencia cuando quieras.</p>

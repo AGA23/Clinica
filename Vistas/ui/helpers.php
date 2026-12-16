@@ -5,10 +5,18 @@ function h(mixed $value): string {
 function icono(string $nombre): string {
     static $dibujos;
     $dibujos ??= require __DIR__.'/assets/icons.php';
-    return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">'.($dibujos[$nombre]??'').'</svg>';
+    return '<svg class="ico" aria-hidden="true" viewBox="0 0 256 256">'.($dibujos[$nombre]??'').'</svg>';
+}
+function simboloClinica(): string {
+    // Cuatro hojas en torno a una cruz en negativo.
+    $hojas = '';
+    foreach ([0,90,180,270] as $giro) {
+        $hojas .= '<path transform="rotate('.$giro.' 24 24)" d="M21.8 21.8H10C3 21.8 1 16.7 1 12V9h8V1h3c5.8 0 9.8 3.8 9.8 9.4z"/>';
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#2067ad">'.$hojas.'</svg>';
 }
 function marca(): string {
-    return '<span class="marca" aria-hidden="true"><svg viewBox="0 0 38 38"><path d="M15 3h8a3 3 0 0 1 3 3v6h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6v6a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-6H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h6V6a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M3 19h9l3-5 5 11 3-6h12" stroke="var(--sobre-primario)" fill="none" stroke-width="2.5" stroke-linejoin="round"/></svg></span>';
+    return '<span class="marca" aria-hidden="true">'.simboloClinica().'</span>';
 }
 function oculto(string $campo, mixed $valor): string {
     return '<input type="hidden" name="'.h($campo).'" value="'.h($valor).'">';

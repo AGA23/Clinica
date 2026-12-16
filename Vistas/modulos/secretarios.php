@@ -29,32 +29,24 @@ $secretarios = $secretariosControlador->VerSecretariosC();
 $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 ?>
 
-<section class="content-header">
-    <h1>Gestor de Personal de Recepción</h1>
-    <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Secretarios</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Recepción</h1><p>Personal de recepción y sede asignada.</p></div>
+    <button class="boton" type="button" data-bs-toggle="modal" data-bs-target="#modalCrearSecretario"><?= icono('user-round-plus') ?> Nuevo perfil</button>
+</header>
 
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_secretarios'])): ?>
         <div class="alert alert-<?= $_SESSION['tipo_mensaje_secretarios'] ?> alert-dismissible shadow-sm">
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             <h4><i class="icon fa fa-info"></i> Notificación</h4>
             <?= h($_SESSION['mensaje_secretarios']) ?>
         </div>
         <?php unset($_SESSION['mensaje_secretarios'], $_SESSION['tipo_mensaje_secretarios']); ?>
     <?php endif; ?>
 
-    <div class="box box-primary shadow-sm">
-        <div class="box-header with-border">
-            <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modalCrearSecretario">
-                <i class="fa fa-plus"></i> Crear Nuevo Perfil
-            </button>
-        </div>
-        <div class="box-body">
+    <div class="card shadow-sm">
+        <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-bordered table-hover table-striped dt-responsive" id="tablaSecretarios" width="100%">
                     <thead class="bg-primary text-white">
@@ -76,24 +68,24 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                                 <td><?= htmlspecialchars($value["usuario"]) ?></td>
                                 <td>
                                     <?= !empty($value["nombre_consultorio"]) 
-                                        ? '<span class="label label-success" style="font-size: 13px;">' . htmlspecialchars($value["nombre_consultorio"]) . '</span>' 
-                                        : '<span class="label label-default" style="font-size: 13px;">Sin Asignar</span>'; ?>
+                                        ? '<span class="badge label-success" style="font-size: 13px;">' . htmlspecialchars($value["nombre_consultorio"]) . '</span>'
+                                        : '<span class="badge label-default" style="font-size: 13px;">Sin Asignar</span>'; ?>
                                 </td>
                                 <td>
                                     <div class="btn-group">
                                         <button class="btn btn-info btn-sm btnEditarSecretario" 
                                                 data-id="<?= $value["id"] ?>" 
-                                                data-toggle="modal" 
-                                                data-target="#modalEditarSecretario"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalEditarSecretario"
                                                 title="Editar Perfil">
-                                            <i class="fa fa-pencil"></i> Editar
+                                            <?= icono('pencil') ?> Editar
                                         </button>
                                         
                                         <button class="btn btn-danger btn-sm btnEliminarSecretario" 
                                                 data-id="<?= $value["id"] ?>"
                                                 data-nombre="<?= htmlspecialchars($value['nombre'] . ' ' . $value['apellido']) ?>"
                                                 title="Eliminar Perfil">
-                                            <i class="fa fa-trash"></i> Eliminar
+                                            <?= icono('trash') ?> Eliminar
                                         </button>
                                     </div>
                                 </td>
@@ -106,33 +98,33 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
     </div>
 </section>
 
-<div class="modal fade" id="modalCrearSecretario">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalCrearSecretario">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-primary text-white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Crear Perfil de Recepción</h4>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="crearSecretario" value="ok">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group"><label>Apellido:</label><input type="text" class="form-control" name="apellido" required></div>
+                            <div class="mb-3"><label>Apellido:</label><input type="text" class="form-control" name="apellido" required></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Nombre:</label><input type="text" class="form-control" name="nombre" required></div>
+                            <div class="mb-3"><label>Nombre:</label><input type="text" class="form-control" name="nombre" required></div>
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group"><label>Usuario:</label><input type="text" class="form-control" name="usuario" required></div>
+                            <div class="mb-3"><label>Usuario:</label><input type="text" class="form-control" name="usuario" required></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Contraseña:</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" class="form-control" name="clave" required></div>
+                            <div class="mb-3"><label>Contraseña:</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" class="form-control" name="clave" required></div>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label>Asignar a Sede:</label>
                         <select class="form-control" name="consultorio" required>
                             <option value="">Seleccioná un consultorio</option>
@@ -143,20 +135,20 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary btn-flat">Crear Perfil</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Crear Perfil</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modalEditarSecretario">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalEditarSecretario">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-warning text-white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Editar Perfil de Recepción</h4>
                 </div>
                 <div class="modal-body">
@@ -164,21 +156,21 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                     <input type="hidden" name="idSecretario" id="idSecretarioE">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group"><label>Apellido:</label><input type="text" class="form-control" name="apellidoE" id="apellidoE" required></div>
+                            <div class="mb-3"><label>Apellido:</label><input type="text" class="form-control" name="apellidoE" id="apellidoE" required></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Nombre:</label><input type="text" class="form-control" name="nombreE" id="nombreE" required></div>
+                            <div class="mb-3"><label>Nombre:</label><input type="text" class="form-control" name="nombreE" id="nombreE" required></div>
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group"><label>Usuario:</label><input type="text" class="form-control" name="usuarioE" id="usuarioE" required></div>
+                            <div class="mb-3"><label>Usuario:</label><input type="text" class="form-control" name="usuarioE" id="usuarioE" required></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Nueva Contraseña:</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" class="form-control" name="claveE" placeholder="(Dejar en blanco para no cambiar)"></div>
+                            <div class="mb-3"><label>Nueva Contraseña:</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" class="form-control" name="claveE" placeholder="(Dejar en blanco para no cambiar)"></div>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label>Asignar a Sede:</label>
                         <select class="form-control" name="consultorioE" id="consultorioE">
                             <option value="">Sin Asignar</option>
@@ -189,8 +181,8 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-warning btn-flat">Guardar Cambios</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Guardar Cambios</button>
                 </div>
             </form>
         </div>

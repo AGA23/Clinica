@@ -8,8 +8,16 @@ final class Pacientes
 {
     public function __construct(private Db $db) {}
 
+    public function preferencias(): array
+    {
+        Sesion::exigir(['Paciente']);
+        return $this->db->fila('SELECT p.recordatorios,u.email FROM pacientes p JOIN usuarios u ON u.id=p.id_usuario
+            WHERE p.id=? AND p.eliminado_en IS NULL',[$_SESSION['perfil']]) ?? [];
+    }
+
     public function buscar(string $buscar, int $pagina): array
     {
+        Sesion::exigir(Sesion::RECEPCION);
         $filtro = '%'.strtr($buscar,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
         $offset = ($pagina-1)*20;
         $this->db->auditar('Directorio','paciente');
@@ -27,6 +35,11 @@ final class Pacientes
 
     public function ficha(int $id): array
     {
+        if ($_SESSION['rol']==='Paciente') {
+            if ($_SESSION['perfil']!==$id) Sesion::denegar();
+        } else {
+            Sesion::exigir(Sesion::RECEPCION);
+        }
         $p = $this->db->fila('SELECT p.*,u.usuario,u.email FROM pacientes p LEFT JOIN usuarios u ON u.id=p.id_usuario
             WHERE p.id=? AND p.eliminado_en IS NULL',[$id]);
         if (!$p) Sesion::denegar(404);

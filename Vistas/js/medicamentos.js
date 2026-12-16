@@ -9,7 +9,7 @@ $(document).ready(function() {
     }
 
     // 2. Evento: Cargar presentaciones al abrir el modal
-    $('#modal-gestionar-presentaciones').on('show.bs.modal', function(event) {
+    document.getElementById('modal-gestionar-presentaciones').addEventListener('show.bs.modal', function(event) {
         var button = $(event.relatedTarget);
         var idFarmaco = button.data('id-farmaco');
         var nombreFarmaco = button.data('nombre-farmaco');

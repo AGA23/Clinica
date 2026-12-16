@@ -22,11 +22,16 @@ if (!$id):
         <?php if ($buscar): ?><a class="enlace" href="pacientes">Limpiar</a><?php endif ?>
     </form>
     <?php if (!$filas): ?><div class="vacio"><span class="insignia"><?= icono('users-round') ?></span><h3>No hay pacientes para mostrar</h3></div><?php endif ?>
+    <?php if ($filas): ?>
+    <div class="guia-pacientes" aria-hidden="true">
+        <span>Paciente</span><span class="telefono">Teléfono</span><span class="cobertura">Cobertura</span>
+    </div>
+    <?php endif ?>
     <?php foreach (array_slice($filas,0,20) as $p): ?>
     <a class="fila-paciente" href="pacientes?id=<?= $p['id'] ?>">
         <span class="avatar tono<?= $p['id']%4 ?>"><?= iniciales($p['nombre'].' '.$p['apellido']) ?></span>
         <span class="datos"><strong><?= h($p['apellido'].', '.$p['nombre']) ?></strong><small><?= h($p['tipo_documento'].' '.$p['numero_documento']) ?></small></span>
-        <span class="telefono"><?= h($p['telefono']) ?></span>
+        <span class="telefono"><?= h($p['telefono']?:'Sin registrar') ?></span>
         <span class="cobertura"><?= h($p['cobertura']?:'Particular') ?></span>
         <?= icono('chevron-right') ?>
     </a>

@@ -99,10 +99,25 @@ try {
     $db->consulta("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Observación previa')",[$turno]);
     $cierre=['id'=>$turno,'version'=>3,'evolucion'=>'Consulta ficticia','peso'=>'70.12','talla'=>171,'presion'=>'120/80','indicaciones'=>'Texto ficticio'];
     rechaza(fn()=>$agenda->cambiar(datos($cierre),'finalizar'),'indicaciones sin medicamento','dominio');
-    $agenda->cambiar(datos($cierre+['medicamento'=>'Ejemplo']),'finalizar');
+    $trat=$db->insertar('INSERT INTO tratamientos(nombre) VALUES(?)',[$nombre]);
+    $db->consulta('INSERT INTO doctor_tratamiento(id_doctor,id_tratamiento) VALUES(?,?)',[$doctor,$trat]);
+    $db->consulta('INSERT INTO consultorio_tratamiento(id_consultorio,id_tratamiento) VALUES(?,?)',[$sede,$trat]);
+    $practica=array_column($historia->tratamientos($sede),null,'id')[$trat];
+    comprobar($practica['profesional'] && $practica['sede'],'tratamiento asignado al profesional y sede');
+    $farmaco=$db->insertar('INSERT INTO farmacos(nombre_generico) VALUES(?)',[$nombre]);
+    $mp=$db->insertar("INSERT INTO medicamento_presentaciones(id_farmaco,presentacion) VALUES(?,'Prueba ficticia')",[$farmaco]);
+    comprobar(in_array($mp,array_column($historia->presentaciones(),'id'),true),'presentación del catálogo');
+    rechaza(fn()=>$agenda->cambiar(datos($cierre+['presentacion'=>$mp,'medicamento'=>'Ejemplo']),'finalizar'),
+        'origen de medicación ambiguo','dominio');
+    $db->consulta('UPDATE farmacos SET activo=0 WHERE id=?',[$farmaco]);
+    rechaza(fn()=>$agenda->cambiar(datos($cierre+['presentacion'=>$mp]),'finalizar'),'medicación de baja','dominio');
+    $db->consulta('UPDATE farmacos SET activo=1 WHERE id=?',[$farmaco]);
+    $agenda->cambiar(datos($cierre+['presentacion'=>$mp,'tratamiento'=>$trat]),'finalizar');
     $visita=$historia->consultar()[0];
     comprobar($visita['observaciones']==="Observación previa\nConsulta ficticia",'conserva observaciones preexistentes');
     comprobar(str_contains($visita['medicamentos'],'Texto ficticio'),'conserva indicaciones');
+    comprobar(str_contains($visita['medicamentos'],'Prueba ficticia'),'historia con presentación registrada');
+    comprobar($visita['tratamientos']===$nombre,'historia con tratamiento');
     $historia->anexo(datos(['id'=>$visita['id'],'nota'=>'Aclaración de prueba']));
     rechaza(fn()=>$db->consulta("UPDATE atenciones_medicas SET observaciones='otro' WHERE id=?",[$visita['id']]),'evolución sellada');
     sesion($uid['Paciente'],'Paciente',$otro);

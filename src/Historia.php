@@ -8,6 +8,27 @@ final class Historia
 {
     public function __construct(private Db $db) {}
 
+    public function tratamientos(int $sede): array
+    {
+        Sesion::exigir(['Doctor']);
+        // Las asignaciones priorizan prácticas en la lista. No reemplazan la matrícula.
+        return $this->db->lista("SELECT t.id,t.nombre,dt.id_doctor IS NOT NULL profesional,
+            ct.id_consultorio IS NOT NULL sede FROM tratamientos t
+            LEFT JOIN doctor_tratamiento dt ON dt.id_tratamiento=t.id AND dt.id_doctor=?
+            LEFT JOIN consultorio_tratamiento ct ON ct.id_tratamiento=t.id AND ct.id_consultorio=?
+            WHERE t.activo=1 ORDER BY profesional DESC,sede DESC,t.nombre",[$_SESSION['perfil'],$sede]);
+    }
+
+    private const CATALOGO = " FROM medicamento_presentaciones mp JOIN farmacos f ON f.id=mp.id_farmaco
+        WHERE mp.activo=1 AND f.activo=1 AND mp.estado='aprobado' AND f.estado='aprobado'";
+
+    public function presentaciones(): array
+    {
+        Sesion::exigir(['Doctor']);
+        return $this->db->lista("SELECT mp.id,f.nombre_generico,mp.presentacion".self::CATALOGO.
+            " ORDER BY f.nombre_generico,mp.presentacion");
+    }
+
     public function condiciones(int $paciente): array
     {
         Sesion::exigir(['Doctor','Paciente']);
@@ -46,7 +67,15 @@ final class Historia
             || ($presion && !preg_match('~^\d{1,3}/\d{1,3}$~D',$presion))) throw new DomainException('Revisá los signos vitales.');
         $medicamento = $e->texto('medicamento',255);
         $indicaciones = $e->texto('indicaciones',2000);
-        if ($indicaciones !== null && $medicamento === null) {
+        $presentacion = $e->id('presentacion',false);
+        if ($presentacion !== null) {
+            if ($medicamento !== null) {
+                throw new DomainException('Elegí una presentación del catálogo o completá el nombre manual.');
+            }
+            if (!$this->db->fila('SELECT mp.id'.self::CATALOGO.' AND mp.id=? FOR UPDATE',[$presentacion])) {
+                throw new DomainException('La presentación ya no está disponible. Revisá el catálogo.');
+            }
+        } elseif ($indicaciones !== null && $medicamento === null) {
             throw new DomainException('Completá el medicamento al que corresponden las observaciones.');
         }
         $atencion = $this->db->insertar("INSERT INTO atenciones_medicas(id_cita,observaciones,peso,talla,presion_arterial)
@@ -59,9 +88,9 @@ final class Historia
                 throw new DomainException('Tratamiento no disponible.');
             }
         }
-        if ($medicamento !== null) {
-            $this->db->consulta('INSERT INTO atencion_medicamento(id_atencion,nombre_manual,instrucciones) VALUES(?,?,?)',
-                [$atencion,$medicamento,$indicaciones]);
+        if ($medicamento !== null || $presentacion !== null) {
+            $this->db->consulta('INSERT INTO atencion_medicamento(id_atencion,id_presentacion,nombre_manual,instrucciones)
+                VALUES(?,?,?,?)',[$atencion,$presentacion,$medicamento,$indicaciones]);
         }
         $this->db->auditar('Cierre de atención','atencion',$atencion);
     }
@@ -73,7 +102,7 @@ final class Historia
         $condicion = $paciente?'c.id_paciente=?':'c.id_doctor=?';
         $this->db->auditar('Lectura de historia','perfil',$_SESSION['perfil']);
         $filas = $this->db->lista("SELECT am.*,c.inicio,
-            (SELECT GROUP_CONCAT(CONCAT_WS(' · ',COALESCE(m.nombre_manual,f.nombre_generico),
+            (SELECT GROUP_CONCAT(CONCAT_WS(' · ',COALESCE(m.nombre_manual,f.nombre_generico),mp.presentacion,
                   m.dosis,m.frecuencia,m.instrucciones) ORDER BY m.id SEPARATOR '\n')
               FROM atencion_medicamento m LEFT JOIN medicamento_presentaciones mp ON m.id_presentacion=mp.id
               LEFT JOIN farmacos f ON mp.id_farmaco=f.id WHERE m.id_atencion=am.id) medicamentos,

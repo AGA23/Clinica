@@ -9,6 +9,7 @@
     function actualizar() {
         const tema = eleccion || (sistema.matches ? 'oscuro' : 'claro');
         if (raiz.dataset.tema !== tema) raiz.dataset.tema = tema;
+        raiz.dataset.bsTheme = tema === 'oscuro' ? 'dark' : 'light';
         for (const boton of document.querySelectorAll('[data-elegir-tema]')) {
             boton.setAttribute('aria-pressed', String(boton.dataset.elegirTema === tema));
         }

@@ -15,13 +15,19 @@ $tipos = ['obra_social'=>'Obra social','prepaga'=>'Prepaga'];
     <?php endif ?>
     <p class="vacio" hidden data-sin-resultados>Sin coincidencias.</p>
     <?php foreach ($catalogo as $o):
-        $id=$o['id']; ?>
+        $id=$o['id'];
+        $prepaga=$o['tipo']==='prepaga';
+        $planes=count($o['planes']);
+        $afiliados=(int)$o['afiliados']; ?>
         <details class="entidad" data-fila>
-            <summary><span class="insignia"><?= icono('building-2') ?></span>
+            <summary><span class="insignia <?= $prepaga?'violeta':'azul' ?>"><?= icono($prepaga?'contact-round':'shield-plus') ?></span>
                 <span class="datos"><strong><?= h($o['nombre']) ?> <?= $o['sigla']?'· '.h($o['sigla']):'' ?></strong>
                     <small><?= $tipos[$o['tipo']] ?> <?= $o['cuit']?' · CUIT '.h($o['cuit']):'' ?> <?= h($o['registro']) ?></small>
                 </span>
-                <span class="detalle-os"><?= count($o['planes']) ?> planes · <?= $o['afiliados'] ?> afiliados</span>
+                <span class="detalle-os">
+                    <span><strong><?= $planes ?></strong> <?= $planes===1?'plan':'planes' ?></span>
+                    <span><strong><?= $afiliados ?></strong> <?= $afiliados===1?'afiliado':'afiliados' ?></span>
+                </span>
                 <span class="estado <?= $o['activo']?'verde':'gris' ?>"><?= $o['activo']?'Activa':'Inactiva' ?></span>
                 <?= icono('chevron-down') ?>
             </summary>

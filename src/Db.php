@@ -44,6 +44,15 @@ final class Db
         }
     }
 
+    public function eventosAuditoria(?int $antes): array
+    {
+        Sesion::exigir(['Administrador']);
+        $filtro = $antes === null ? '' : 'WHERE a.id<?';
+        return $this->lista("SELECT a.id,a.fecha,a.accion,a.entidad,a.referencia,u.usuario
+            FROM auditoria a JOIN usuarios u ON a.actor=u.id $filtro ORDER BY a.id DESC LIMIT 51",
+            $antes === null ? [] : [$antes]);
+    }
+
     public function auditar(string $accion, string $entidad, ?int $id = null): void
     {
         $this->consulta('INSERT INTO auditoria(actor,accion,entidad,referencia) VALUES(?,?,?,?)',

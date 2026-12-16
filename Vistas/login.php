@@ -2,9 +2,9 @@
 <html lang="es-AR">
 <head>
     <meta charset="utf-8">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%232260b4' d='M13 2h14v11h11v14H27v11H13V27H2V13h11z'/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,<?= rawurlencode(simboloClinica()) ?>">
     <base href="<?= h(BASE_URL) ?>">
-<script src="Vistas/ui/tema.js"></script>
+    <script src="Vistas/ui/tema.js"></script>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Ingresar · Clínica</title>
     <link rel="stylesheet" href="Vistas/ui/clinica.css">

@@ -14,28 +14,24 @@ $doctores = $doctoresControlador->ListarDoctoresC();
 $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 ?>
 
-<section class="content-header">
-    <h1>Gestor de Doctores <small>Panel de Administración</small></h1>
-</section>
+<header class="encabezado">
+    <div><h1>Profesionales</h1><p>Perfiles, horarios y tratamientos por consultorio.</p></div>
+    <button class="boton" type="button" data-bs-toggle="modal" data-bs-target="#modal-nuevo-doctor"><?= icono('user-round-plus') ?> Nuevo profesional</button>
+</header>
 
 <section class="content">
     <div id="alertas-doctores">
         <?php if (isset($_SESSION['mensaje_doctores'])): ?>
             <div class="alert alert-<?= $_SESSION['tipo_mensaje_doctores'] ?> alert-dismissible">
-                <button type="button" class="close" data-dismiss="alert">×</button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
                 <?= h($_SESSION['mensaje_doctores']) ?>
             </div>
             <?php unset($_SESSION['mensaje_doctores'], $_SESSION['tipo_mensaje_doctores']); ?>
         <?php endif; ?>
     </div>
 
-    <div class="box box-primary">
-        <div class="box-header with-border">
-            <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nuevo-doctor">
-                <i class="fa fa-plus"></i> Registrar Nuevo Doctor
-            </button>
-        </div>
-        <div class="box-body">
+    <div class="card">
+        <div class="card-body">
             <table id="tabla-doctores" class="table table-bordered table-striped dt-responsive" width="100%">
                 <thead>
                     <tr>
@@ -43,7 +39,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                         <th>Apellido</th>
                         <th>Nombre</th>
                         <th>Usuario</th>
-                        <th>Sedes (Consultorios)</th>
+                        <th>Consultorios</th>
                         <th>Estado</th> <!-- NUEVA COLUMNA -->
                         <th>Acciones</th>
                     </tr>
@@ -57,7 +53,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                         <td><?= htmlspecialchars($value["usuario"]) ?></td>
                         <td>
                             <!-- Muestra múltiples sedes separadas por '-' -->
-                            <span class="label label-primary" style="font-size: 12px; padding: 5px 10px; display: inline-block; white-space: normal;">
+                            <span class="badge label-primary" style="font-size: 12px; padding: 5px 10px; display: inline-block; white-space: normal;">
                                 <?= htmlspecialchars($value["nombre_consultorio"] ?? 'Sin asignar') ?>
                             </span>
                         </td>
@@ -68,32 +64,32 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                                 if($value['estado'] == 'Inactivo') $badge = 'warning';
                                 if($value['estado'] == 'Bloqueado') $badge = 'danger';
                             ?>
-                            <span class="label label-<?= $badge ?>" style="font-size: 12px;">
+                            <span class="badge label-<?= $badge ?>" style="font-size: 12px;">
                                 <?= htmlspecialchars($value["estado"]) ?>
                             </span>
                         </td>
                         <td>
                              <div class="btn-group">
-                                <button class="btn btn-info btn-sm btn-flat btn-editar-doctor" data-id="<?= $value["id"] ?>" title="Editar Perfil">
-                                    <i class="fa fa-pencil"></i>
+                                <button class="btn btn-info btn-sm btn-editar-doctor" data-id="<?= $value["id"] ?>" title="Editar Perfil">
+                                    <?= icono('pencil') ?>
                                 </button>
 
-                                <button class="btn btn-warning btn-sm btn-flat btn-gestionar-horarios" 
+                                <button class="btn btn-warning btn-sm btn-gestionar-horarios"
                                         data-id="<?= $value["id"] ?>" 
                                         data-nombre="<?= htmlspecialchars($value['nombre'].' '.$value['apellido']) ?>" title="Gestionar Horarios">
-                                    <i class="fa fa-clock-o"></i>
+                                    <?= icono('clock-3') ?>
                                 </button>
 
-                                <button class="btn btn-success btn-sm btn-flat btn-asignar-tratamientos" 
+                                <button class="btn btn-success btn-sm btn-asignar-tratamientos"
                                         data-id="<?= $value["id"] ?>" 
                                         data-nombre="<?= htmlspecialchars($value['nombre'].' '.$value['apellido']) ?>" title="Asignar Tratamientos">
-                                    <i class="fa fa-tags"></i>
+                                    <?= icono('briefcase-medical') ?>
                                 </button>
 
-                                <button class="btn btn-danger btn-sm btn-flat btn-eliminar-doctor" 
+                                <button class="btn btn-danger btn-sm btn-eliminar-doctor"
                                         data-id="<?= $value["id"] ?>" 
                                         data-nombre="<?= htmlspecialchars($value['nombre'].' '.$value['apellido']) ?>" title="Eliminar Doctor">
-                                    <i class="fa fa-trash"></i>
+                                    <?= icono('trash') ?>
                                 </button>
                             </div>
                         </td>
@@ -108,37 +104,37 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <!-- ======================================================================= -->
 <!-- MODAL: NUEVO DOCTOR -->
 <!-- ======================================================================= -->
-<div class="modal fade" id="modal-nuevo-doctor">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-nuevo-doctor">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post"><?= csrf() ?>
-                <div class="modal-header bg-primary"><h4>Nuevo Doctor</h4></div>
+                <div class="modal-header bg-primary"><h4>Nuevo profesional</h4></div>
                 <div class="modal-body">
                     <div class="row">
                         <!-- Columna Izquierda: Datos Personales -->
                         <div class="col-md-6">
-                            <div class="form-group"><label>Nombre</label><input type="text" name="nombre" class="form-control" required></div>
-                            <div class="form-group"><label>Apellido</label><input type="text" name="apellido" class="form-control" required></div>
-                            <div class="form-group"><label>Sexo</label>
+                            <div class="mb-3"><label>Nombre</label><input type="text" name="nombre" class="form-control" required></div>
+                            <div class="mb-3"><label>Apellido</label><input type="text" name="apellido" class="form-control" required></div>
+                            <div class="mb-3"><label>Sexo</label>
                                 <select name="sexo" class="form-control" required>
                                     <option value="M">Masculino</option>
                                     <option value="F">Femenino</option>
                                     <option value="Otro">Otro</option>
                                 </select>
                             </div>
-                            <div class="form-group"><label>Matrícula Nacional</label><input type="text" name="matricula_nacional" class="form-control"></div>
-                            <div class="form-group"><label>Matrícula Provincial</label><input type="text" name="matricula_provincial" class="form-control"></div>
+                            <div class="mb-3"><label>Matrícula Nacional</label><input type="text" name="matricula_nacional" class="form-control"></div>
+                            <div class="mb-3"><label>Matrícula Provincial</label><input type="text" name="matricula_provincial" class="form-control"></div>
                         </div>
                         
                         <!-- Columna Derecha: Sistema y Consultorios -->
                         <div class="col-md-6">
-                            <div class="form-group"><label>Usuario de Acceso</label><input type="text" name="usuario" class="form-control" required></div>
-                            <div class="form-group"><label>Contraseña</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave" class="form-control" required></div>
-                            <div class="form-group"><label>Correo Electrónico</label><input type="email" name="email" class="form-control"></div>
+                            <div class="mb-3"><label>Usuario de Acceso</label><input type="text" name="usuario" class="form-control" required></div>
+                            <div class="mb-3"><label>Contraseña</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave" class="form-control" required></div>
+                            <div class="mb-3"><label>Correo Electrónico</label><input type="email" name="email" class="form-control"></div>
                             
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label>Sedes Asignadas (Puede seleccionar varias)</label>
-                                <select name="consultorios[]" class="form-control select2" multiple style="width: 100%;" required>
+                                <select name="consultorios[]" class="form-control select2" data-placeholder="Elegí una o varias sedes" multiple style="width: 100%;" required>
                                     <?php foreach ($lista_consultorios as $c): ?>
                                         <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                                     <?php endforeach; ?>
@@ -148,7 +144,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-primary" name="crear_doctor">Guardar Doctor</button>
                 </div>
             </form>
@@ -159,7 +155,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <!-- ======================================================================= -->
 <!-- MODAL: EDITAR DOCTOR -->
 <!-- ======================================================================= -->
-<div class="modal fade" id="modal-editar-doctor">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-editar-doctor">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post"><?= csrf() ?>
@@ -170,28 +166,28 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                     <div class="row">
                         <!-- Columna Izquierda: Datos Personales -->
                         <div class="col-md-6">
-                            <div class="form-group"><label>Nombre</label><input type="text" name="nombre_editar" id="nombre_editar" class="form-control" required></div>
-                            <div class="form-group"><label>Apellido</label><input type="text" name="apellido_editar" id="apellido_editar" class="form-control" required></div>
-                            <div class="form-group"><label>Sexo</label>
+                            <div class="mb-3"><label>Nombre</label><input type="text" name="nombre_editar" id="nombre_editar" class="form-control" required></div>
+                            <div class="mb-3"><label>Apellido</label><input type="text" name="apellido_editar" id="apellido_editar" class="form-control" required></div>
+                            <div class="mb-3"><label>Sexo</label>
                                 <select name="sexo_editar" id="sexo_editar" class="form-control" required>
                                     <option value="M">Masculino</option>
                                     <option value="F">Femenino</option>
                                     <option value="Otro">Otro</option>
                                 </select>
                             </div>
-                            <div class="form-group"><label>Matrícula Nacional</label><input type="text" name="matricula_nacional_editar" id="matricula_nacional_editar" class="form-control"></div>
-                            <div class="form-group"><label>Matrícula Provincial</label><input type="text" name="matricula_provincial_editar" id="matricula_provincial_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Matrícula Nacional</label><input type="text" name="matricula_nacional_editar" id="matricula_nacional_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Matrícula Provincial</label><input type="text" name="matricula_provincial_editar" id="matricula_provincial_editar" class="form-control"></div>
                         </div>
                         
                         <!-- Columna Derecha: Sistema y Consultorios -->
                         <div class="col-md-6">
-                            <div class="form-group"><label>Usuario de Acceso</label><input type="text" name="usuario_editar" id="usuario_editar" class="form-control" required></div>
-                            <div class="form-group"><label>Nueva Contraseña <small>(Dejar vacío para no cambiar)</small></label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave_editar" id="clave_editar" class="form-control"></div>
-                            <div class="form-group"><label>Correo Electrónico</label><input type="email" name="email_editar" id="email_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Usuario de Acceso</label><input type="text" name="usuario_editar" id="usuario_editar" class="form-control" required></div>
+                            <div class="mb-3"><label>Nueva Contraseña <small>(Dejar vacío para no cambiar)</small></label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave_editar" id="clave_editar" class="form-control"></div>
+                            <div class="mb-3"><label>Correo Electrónico</label><input type="email" name="email_editar" id="email_editar" class="form-control"></div>
                             
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label>Sedes Asignadas</label>
-                                <select name="consultorios_editar[]" id="consultorios_editar" class="form-control select2" multiple style="width: 100%;" required>
+                                <select name="consultorios_editar[]" id="consultorios_editar" class="form-control select2" data-placeholder="Elegí una o varias sedes" multiple style="width: 100%;" required>
                                     <?php foreach ($lista_consultorios as $c): ?>
                                         <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                                     <?php endforeach; ?>
@@ -201,7 +197,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-info" name="editar_doctor">Guardar Cambios</button>
                 </div>
             </form>
@@ -212,6 +208,6 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <!-- ======================================================================= -->
 <!-- OTROS MODALES (Horarios y Tratamientos) -->
 <!-- ======================================================================= -->
-<div class="modal fade" id="modal-gestionar-horarios"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header bg-warning"><h4>Horarios: <span id="nombre-doctor-horarios"></span></h4></div><div class="modal-body"><div id="info-limites-consultorio" class="alert alert-info" style="display:none">Límites: <span id="limit-apertura"></span> - <span id="limit-cierre"></span></div><input type="hidden" id="id-doctor-horarios"><input type="hidden" id="id-consultorio-limite"><table class="table table-bordered"><thead><tr><th>Día</th><th>Trabaja</th><th>Inicio</th><th>Fin</th></tr></thead><tbody id="tabla-horarios-doctor"></tbody></table></div><div class="modal-footer"><button type="button" class="btn btn-warning" id="btn-guardar-horarios-doctor">Guardar</button></div></div></div></div>
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-gestionar-horarios"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header bg-warning"><h4>Horarios: <span id="nombre-doctor-horarios"></span></h4></div><div class="modal-body"><div id="info-limites-consultorio" class="alert alert-info" style="display:none">Límites: <span id="limit-apertura"></span> - <span id="limit-cierre"></span></div><input type="hidden" id="id-doctor-horarios"><input type="hidden" id="id-consultorio-limite"><table class="table table-bordered"><thead><tr><th>Día</th><th>Trabaja</th><th>Inicio</th><th>Fin</th></tr></thead><tbody id="tabla-horarios-doctor"></tbody></table></div><div class="modal-footer"><button type="button" class="btn btn-warning" id="btn-guardar-horarios-doctor">Guardar</button></div></div></div></div>
 
-<div class="modal fade" id="modal-asignar-tratamientos"><div class="modal-dialog"><div class="modal-content"><div class="modal-header bg-success"><h4>Tratamientos: <span id="nombre-doctor-tratamientos"></span></h4></div><div class="modal-body"><input type="hidden" id="id-doctor-tratamientos"><div id="contenedor-checkboxes-tratamientos" style="max-height:400px; overflow-y:auto;"></div></div><div class="modal-footer"><button type="button" class="btn btn-success" id="btn-guardar-asignacion-doctor">Guardar</button></div></div></div></div>
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-asignar-tratamientos"><div class="modal-dialog"><div class="modal-content"><div class="modal-header bg-success"><h4>Tratamientos: <span id="nombre-doctor-tratamientos"></span></h4></div><div class="modal-body"><input type="hidden" id="id-doctor-tratamientos"><div id="contenedor-checkboxes-tratamientos" style="max-height:400px; overflow-y:auto;"></div></div><div class="modal-footer"><button type="button" class="btn btn-success" id="btn-guardar-asignacion-doctor">Guardar</button></div></div></div></div>

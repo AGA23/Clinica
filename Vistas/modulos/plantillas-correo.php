@@ -14,19 +14,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['identificador'])) {
 $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
 ?>
 
-<section class="content-header">
-    <h1>Gestor de Plantillas de Correo</h1>
-    <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Plantillas de Correo</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Plantillas de correo</h1><p>Asuntos y mensajes para las comunicaciones de la clínica.</p></div>
+</header>
 
 <section class="content">
     
     <?php if (isset($_SESSION['mensaje_plantillas'])): ?>
         <div class="alert alert-<?= $_SESSION['tipo_mensaje_plantillas'] ?> alert-dismissible">
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             <h4><i class="icon fa fa-<?= $_SESSION['tipo_mensaje_plantillas'] == 'success' ? 'check' : 'ban' ?>"></i> Notificación</h4>
             <?= h($_SESSION['mensaje_plantillas']) ?>
         </div>
@@ -35,23 +31,23 @@ $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
 
     <div class="row">
         <div class="col-lg-8">
-            <div class="box box-primary shadow-lg">
-                <div class="box-header with-border bg-gradient-primary text-white">
-                    <h3 class="box-title"><i class="fa fa-pencil-square-o"></i> Editar Plantilla: Recordatorio de Cita</h3>
+            <div class="card shadow-lg">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fa fa-pencil-square-o"></i> Editar Plantilla: Recordatorio de Cita</h3>
                 </div>
                 
                 <form method="post" action=""><?= csrf() ?>
-                    <div class="box-body">
+                    <div class="card-body">
                         <input type="hidden" name="identificador" value="recordatorio_cita">
                         <div class="row">
                             <div class="col-md-8">
-                                <div class="form-group">
+                                <div class="mb-3">
                                     <label for="asunto">Asunto del Correo</label>
                                     <input type="text" id="asunto" name="asunto" class="form-control" value="<?= htmlspecialchars($plantilla['asunto']) ?>" required>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="form-group">
+                                <div class="mb-3">
                                     <label for="tiempo_envio_horas">Enviar Recordatorio:</label>
                                     <select id="tiempo_envio_horas" name="tiempo_envio_horas" class="form-control">
                                         <option value="8" <?= ($plantilla['tiempo_envio_horas'] == 8) ? 'selected' : '' ?>>8 horas antes</option>
@@ -63,25 +59,25 @@ $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
                                 </div>
                             </div>
                         </div>
-                        <div class="form-group">
+                        <div class="mb-3">
                             <label for="cuerpo_html">Cuerpo del Correo (HTML)</label>
                             <textarea id="cuerpo_html" name="cuerpo_html" class="form-control" rows="15" required><?= htmlspecialchars($plantilla['cuerpo_html']) ?></textarea>
                         </div>
                     </div>
-                    <div class="box-footer">
-                        <button type="submit" class="btn btn-success pull-right btn-flat shadow-sm"><i class="fa fa-save"></i> Guardar Plantilla</button>
+                    <div class="card-footer">
+                        <button type="submit" class="btn btn-success float-end  shadow-sm"><?= icono('save') ?> Guardar Plantilla</button>
                     </div>
                 </form>
             </div>
         </div>
 
         <div class="col-lg-4">
-            <div class="box box-solid shadow-sm">
-                <div class="box-header with-border bg-info text-white">
-                    <h3 class="box-title"><i class="fa fa-tags"></i> Variables Disponibles</h3>
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('list-filter') ?> Variables disponibles</h3>
                 </div>
-                <div class="box-body">
-                    <p class="text-light" style="font-size: 13px;">Use estas etiquetas en su plantilla:</p>
+                <div class="card-body">
+                    <p class="text-body-secondary" style="font-size: 13px;">Use estas etiquetas en su plantilla:</p>
                     <ul class="placeholder-list">
                         <li><code class="bg-warning text-dark">{CLINICA_NOMBRE}</code></li>
                         <li><code class="bg-warning text-dark">{PACIENTE_NOMBRE}</code></li>

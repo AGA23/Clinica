@@ -21,32 +21,24 @@ if (isset($_POST["editar_tratamiento"])) {
 $tratamientos = $tratamientosControlador->ListarTratamientosC();
 ?>
 
-<section class="content-header">
-    <h1>Gestor de Tratamientos</h1>
-    <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Tratamientos</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Tratamientos</h1><p>Prácticas y tratamientos que ofrece la clínica.</p></div>
+    <button class="boton" type="button" data-bs-toggle="modal" data-bs-target="#modal-nuevo-tratamiento"><?= icono('plus') ?> Nuevo tratamiento</button>
+</header>
 
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_tratamientos'])): ?>
         <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_tratamientos'] ?? 'info') ?> alert-dismissible shadow-sm">
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             <h4><i class="icon fa fa-info"></i> Notificación</h4>
             <?= htmlspecialchars($_SESSION['mensaje_tratamientos']) ?>
         </div>
         <?php unset($_SESSION['mensaje_tratamientos'], $_SESSION['tipo_mensaje_tratamientos']); ?>
     <?php endif; ?>
 
-    <div class="box box-primary shadow-sm">
-        <div class="box-header with-border">
-            <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modal-nuevo-tratamiento">
-                <i class="fa fa-plus"></i> Nuevo Tratamiento
-            </button>
-        </div>
-        <div class="box-body">
+    <div class="card shadow-sm">
+        <div class="card-body">
             <div class="table-responsive">
                 <table id="tabla-tratamientos" class="table table-bordered table-hover table-striped dt-responsive" width="100%">
                     <thead class="bg-primary text-white">
@@ -63,11 +55,11 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
                             <td><?= htmlspecialchars($value["nombre"]) ?></td>
                             <td>
                                 <div class="btn-group">
-                                    <button class="btn btn-warning btn-sm btn-editar-tratamiento" data-id="<?= (int) $value["id"] ?>" data-toggle="modal" data-target="#modal-editar-tratamiento" title="Editar">
-                                        <i class="fa fa-pencil"></i>
+                                    <button class="btn btn-warning btn-sm btn-editar-tratamiento" data-id="<?= (int) $value["id"] ?>" data-bs-toggle="modal" data-bs-target="#modal-editar-tratamiento" title="Editar">
+                                        <?= icono('pencil') ?>
                                     </button>
                                     <button class="btn btn-danger btn-sm btn-eliminar-tratamiento" data-id="<?= (int) $value["id"] ?>" data-nombre="<?= htmlspecialchars($value['nombre']) ?>" title="Eliminar">
-                                        <i class="fa fa-times"></i>
+                                        <?= icono('trash') ?>
                                     </button>
                                 </div>
                             </td>
@@ -81,51 +73,49 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
 
 </section>
 
-<div class="modal fade" id="modal-nuevo-tratamiento">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-nuevo-tratamiento">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action=""><?= csrf() ?>
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
                 
                 <div class="modal-header bg-primary text-white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Crear Nuevo Tratamiento</h4>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label>Nombre del Tratamiento:</label>
                         <input type="text" name="nombre" class="form-control input-lg" placeholder="Ej: Limpieza Dental" required>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cerrar</button>
-                    <button type="submit" class="btn btn-primary btn-flat" name="crear_tratamiento">Guardar Tratamiento</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="submit" class="btn btn-primary" name="crear_tratamiento">Guardar Tratamiento</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modal-editar-tratamiento">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modal-editar-tratamiento">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action=""><?= csrf() ?>
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
                 <input type="hidden" name="id_tratamiento_editar" id="id_tratamiento_editar">
                 
                 <div class="modal-header bg-yellow text-white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Editar Tratamiento</h4>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label>Nombre del Tratamiento:</label>
                         <input type="text" name="nombre_editar" id="nombre_tratamiento_editar" class="form-control input-lg" required>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Cerrar</button>
-                    <button type="submit" class="btn btn-warning btn-flat" name="editar_tratamiento">Guardar Cambios</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="submit" class="btn btn-warning" name="editar_tratamiento">Guardar Cambios</button>
                 </div>
             </form>
         </div>

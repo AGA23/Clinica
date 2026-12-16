@@ -1,0 +1,142 @@
+{
+  "admin-lte": {
+    "version": "4.10.5",
+    "url": "https://registry.npmjs.org/admin-lte/-/admin-lte-4.10.5.tgz",
+    "integrity": "sha512-pjlrWupjfFev4pwLyrYHEY2pxopbJiaSvxg2zI/jWdg4dvrmAiIqmm2eU9b6ze/D2yeEX4Eo55EXYI9T1XMuyQ==",
+    "archivos": {
+      "admin-lte-LICENSE.txt": {
+        "origen": "LICENSE",
+        "sha256": "9e8b0d4e7ce8c13e67a2373d5094910c263fd95b1e49bdf45dc2a9813be5996b"
+      },
+      "adminlte.min.css": {
+        "origen": "dist/css/adminlte.min.css",
+        "sha256": "13db37a879fa8c56c3d3de7fbaf3b377e2a7ce301111e6672a5482f1955afeb2"
+      },
+      "adminlte.min.js": {
+        "origen": "dist/js/adminlte.min.js",
+        "sha256": "2e281a207e23d23c57cc1ec1a39929b49a615e745c6a346f20b66c69133effe6"
+      }
+    }
+  },
+  "bootstrap": {
+    "version": "5.3.9",
+    "url": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.9.tgz",
+    "integrity": "sha512-20cU0rcfw8WdxtVbmfU+xT2EjvVTw9Ror/h1Qvd7DXCujRg8OO9mdBCsmTHdJFf3BuadmBNJtgIuUXsBqSkk/w==",
+    "archivos": {
+      "bootstrap-LICENSE.txt": {
+        "origen": "LICENSE",
+        "sha256": "bc0cd18d94c028f1c0b62ec9fdaddcb9921c1e07c29cf52dc7df8cca9daf2488"
+      },
+      "bootstrap.bundle.min.js": {
+        "origen": "dist/js/bootstrap.bundle.min.js",
+        "sha256": "ba6170d422f7d715ae9ae061f879fb73752f3eeec8108fb75069dcbc0bac30c2"
+      }
+    }
+  },
+  "datatables.net": {
+    "version": "2.3.8",
+    "url": "https://registry.npmjs.org/datatables.net/-/datatables.net-2.3.8.tgz",
+    "integrity": "sha512-uhViowhlDlheAuo5a8TrkQqADsjrtGeOyvrigvr4t0+K3MyAWqClORXWAYIcN9VLX6iIX0C8O9gwJNd01hITRg==",
+    "archivos": {
+      "dataTables.min.js": {
+        "origen": "js/dataTables.min.js",
+        "sha256": "dfa4f28394a8ef9f55895f2737ffe7d6eb905a3c9811e6885c3d057a6ebc505f"
+      },
+      "datatables.net-LICENSE.txt": {
+        "origen": "License.txt",
+        "sha256": "62b5fdd54371b4f6bd07a60dbc78b38814f49a8028213f540dc2733cad605382"
+      }
+    }
+  },
+  "datatables.net-bs5": {
+    "version": "2.3.8",
+    "url": "https://registry.npmjs.org/datatables.net-bs5/-/datatables.net-bs5-2.3.8.tgz",
+    "integrity": "sha512-TbFH99QSWm93Kn3teHLFKeyOqYbaiddlHvRFdXUwAvh/fjTMhACWmHG+I43ss8d23OEFHV0WIbN4lpPusZm5zw==",
+    "archivos": {
+      "dataTables.bootstrap5.min.css": {
+        "origen": "css/dataTables.bootstrap5.min.css",
+        "sha256": "38a56c35899a27ed8f29096321472522cee35e25a91989116fe08f1de33401ec"
+      },
+      "dataTables.bootstrap5.min.js": {
+        "origen": "js/dataTables.bootstrap5.min.js",
+        "sha256": "cc33d50acaec3eda5049268e2a0ffe6a9515ce9e2f75bdd61c761f094fa8e512"
+      },
+      "datatables.net-bs5-LICENSE.txt": {
+        "origen": "License.txt",
+        "sha256": "62b5fdd54371b4f6bd07a60dbc78b38814f49a8028213f540dc2733cad605382"
+      }
+    }
+  },
+  "datatables.net-responsive": {
+    "version": "3.0.8",
+    "url": "https://registry.npmjs.org/datatables.net-responsive/-/datatables.net-responsive-3.0.8.tgz",
+    "integrity": "sha512-htslaX9g/9HFrJeyFQKEe/XJWpawPxpvy+M6vc/NkKQIrKhbxSoPc3phPqmlnZth6b9hgawqWDT0e0lwf5p+KA==",
+    "archivos": {
+      "dataTables.responsive.min.js": {
+        "origen": "js/dataTables.responsive.min.js",
+        "sha256": "606e6510d8186a8d2afa124b690e21e2bdbe78b4deb1d5105ec7add773c36a33"
+      },
+      "datatables.net-responsive-LICENSE.txt": {
+        "origen": "License.txt",
+        "sha256": "62b5fdd54371b4f6bd07a60dbc78b38814f49a8028213f540dc2733cad605382"
+      }
+    }
+  },
+  "datatables.net-responsive-bs5": {
+    "version": "3.0.8",
+    "url": "https://registry.npmjs.org/datatables.net-responsive-bs5/-/datatables.net-responsive-bs5-3.0.8.tgz",
+    "integrity": "sha512-f0YTxv/HKWKXkOdutwDe3MmRM3AWf4Lxw7FjrgVc3H5+62emUnHep6cA9VwUcAAMywNqMYVndaKPyhAoeKUCyQ==",
+    "archivos": {
+      "responsive.bootstrap5.min.css": {
+        "origen": "css/responsive.bootstrap5.min.css",
+        "sha256": "2e5894ae7eef4f43e3b1d3d67ec19c41d0cf308d1f69a50f5b354641a8599024"
+      },
+      "responsive.bootstrap5.min.js": {
+        "origen": "js/responsive.bootstrap5.min.js",
+        "sha256": "dc6573598c653b13f9f293579d25d43c54fa6c730f2541d8cee9a735f70b7fa2"
+      },
+      "datatables.net-responsive-bs5-LICENSE.txt": {
+        "origen": "License.txt",
+        "sha256": "62b5fdd54371b4f6bd07a60dbc78b38814f49a8028213f540dc2733cad605382"
+      }
+    }
+  },
+  "select2": {
+    "version": "4.2.0",
+    "url": "https://registry.npmjs.org/select2/-/select2-4.2.0.tgz",
+    "integrity": "sha512-wptq1br36O1UHPyXR2QTyqzyCcLUhYy90c+iFNMaotP7raeVAsUQdbHObikYOwC+mHU1hoVFIJwJTagly115TQ==",
+    "archivos": {
+      "select2.min.css": {
+        "origen": "dist/css/select2.min.css",
+        "sha256": "dd49d1aedec31e2e8e2619f3edc83d80b0ea425efb0ce867787ff9bd8a461089"
+      },
+      "select2.full.min.js": {
+        "origen": "dist/js/select2.full.min.js",
+        "sha256": "b51aee56321cb5e2b762ca8d293db8426464f82a9356beb1fb28518fccd85801"
+      },
+      "select2-LICENSE.txt": {
+        "origen": "LICENSE.md",
+        "sha256": "4ee0cbc51370afde358652a0f977972053729ed578b6a42f5e2a037d114f0b39"
+      }
+    }
+  },
+  "sweetalert2": {
+    "version": "11.26.28",
+    "url": "https://registry.npmjs.org/sweetalert2/-/sweetalert2-11.26.28.tgz",
+    "integrity": "sha512-UCLlliU5dgAT9BKnCFYVd320uZukb219WyZQD+Tg441FSlR0YekSK25iPr0BaZqQ5Wjbj2ypku72dyEcPaK8lw==",
+    "archivos": {
+      "sweetalert2-LICENSE.txt": {
+        "origen": "LICENSE",
+        "sha256": "f4241641df235ea73c9390ff9354623cc0eaa54af5d242dd38872c196d7202bc"
+      },
+      "sweetalert2.min.css": {
+        "origen": "dist/sweetalert2.min.css",
+        "sha256": "a1173e56fd474be04ddbefa81bd75cc465627ef2f5db261792e7d25fb7871743"
+      },
+      "sweetalert2.min.js": {
+        "origen": "dist/sweetalert2.min.js",
+        "sha256": "2809b452b78fd09aa3de73a1a7089fd78a4baa3d05210f4e0267dc37e67302df"
+      }
+    }
+  }
+}

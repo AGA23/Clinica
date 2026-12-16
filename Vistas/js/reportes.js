@@ -72,7 +72,7 @@ function abrirRankingCompleto(tipo) {
         $('#modalRankingPacientes .modal-title').html('<i class="fa fa-users"></i> Ranking Completo de Pacientes');
     }
 
-    $(modalId).modal('show');
+    bootstrap.Modal.getOrCreateInstance(document.querySelector(modalId)).show();
     cargarRankingCompleto(tipo, bodyId);
 }
 
@@ -114,9 +114,9 @@ function construirHTMLRankingDoctores(data) {
                 <span class="rank-value">${parseFloat(d.eficiencia).toFixed(1)}%</span>
             </div>
             <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 12px; color: var(--muted);">
-                <div>📊 Ocupados: ${Number(d.minutos_ocupados) || 0} min</div>
+                <div>Ocupados: ${Number(d.minutos_ocupados) || 0} min</div>
                 <div>⏸️ Cancelados: ${Number(d.minutos_cancelados) || 0} min</div>
-                <div>⏱️ Disponibles: ${Number(d.minutos_disponibles) || 0} min</div>
+                <div>Disponibles: ${Number(d.minutos_disponibles) || 0} min</div>
             </div>
         </div>
     `).join('');
@@ -136,13 +136,13 @@ function construirHTMLRankingPacientes(data) {
                 <span class="rank-value">${Number(p.total_citas) || 0} citas</span>
             </div>
             <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 12px; color: var(--muted);">
-                <div>📋 Total: ${Number(p.total_citas) || 0}</div>
-                <div>✅ Completadas: ${Number(p.completadas) || 0}</div>
-                <div>❌ Canceladas: ${Number(p.canceladas) || 0}</div>
-                <div>🚫 Ausentes: ${Number(p.ausentes) || 0}</div>
+                <div>Total: ${Number(p.total_citas) || 0}</div>
+                <div>Completadas: ${Number(p.completadas) || 0}</div>
+                <div>Canceladas: ${Number(p.canceladas) || 0}</div>
+                <div>Ausentes: ${Number(p.ausentes) || 0}</div>
             </div>
             <small style="color: var(--acento); margin-top: 5px; display: block;">
-                📱 ${escapeHTML(p.numero_documento || 'N/A')} • 🏥 ${escapeHTML(p.cobertura || 'Sin cobertura')}
+                ${escapeHTML(p.numero_documento || 'N/A')} • ${escapeHTML(p.cobertura || 'Sin cobertura')}
             </small>
         </div>
     `).join('');
@@ -151,7 +151,7 @@ function construirHTMLRankingPacientes(data) {
 // ==================== MODALES - PERFILES ====================
 
 function abrirPerfilDoctor(idDoctor, desde, hasta) {
-    $('#modalPerfilDoctor').modal('show');
+    bootstrap.Modal.getOrCreateInstance(document.querySelector('#modalPerfilDoctor')).show();
     $('#bodyPerfilDoctor').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando perfil...</p></div>');
 
     fetchJSON('obtenerPerfilDoctor', { id_doctor: idDoctor })
@@ -181,9 +181,9 @@ function construirHTMLPerfilDoctor(data) {
             <img src="${escapeHTML(foto)}" class="profile-avatar" alt="Foto Doctor" onerror="this.src='Vistas/img/usuarios/default/anonymous.png'">
             <div class="profile-info">
                 <h3>${escapeHTML(d.nombre)} ${escapeHTML(d.apellido)}</h3>
-                <p>👨‍⚕️ ${escapeHTML(d.consultorio || 'Sin consultorio')}</p>
-                <p>📧 ${escapeHTML(d.email || 'N/A')}</p>
-                <p>📋 Matrícula: ${escapeHTML(d.matricula_nacional || 'N/A')}</p>
+                <p>‍⚕️ ${escapeHTML(d.consultorio || 'Sin consultorio')}</p>
+                <p>${escapeHTML(d.email || 'N/A')}</p>
+                <p>Matrícula: ${escapeHTML(d.matricula_nacional || 'N/A')}</p>
             </div>
         </div>
 
@@ -207,7 +207,7 @@ function construirHTMLPerfilDoctor(data) {
 }
 
 function abrirPerfilPaciente(idPaciente, desde, hasta) {
-    $('#modalPerfilPaciente').modal('show');
+    bootstrap.Modal.getOrCreateInstance(document.querySelector('#modalPerfilPaciente')).show();
     $('#bodyPerfilPaciente').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando perfil...</p></div>');
 
     // La acción usa nombres distintos: id_paciente/desde/hasta
@@ -260,10 +260,10 @@ function construirHTMLPerfilPaciente(datos) {
             <img src="${escapeHTML(foto)}" class="profile-avatar" alt="Foto Paciente" onerror="this.src='Vistas/img/usuarios/default/anonymous.png'">
             <div class="profile-info">
                 <h3>${escapeHTML(paciente.nombre)} ${escapeHTML(paciente.apellido)}</h3>
-                <p>📋 Documento: ${escapeHTML(paciente.numero_documento || 'N/A')}</p>
-                <p>📧 Email: ${escapeHTML(paciente.email || 'N/A')}</p>
-                <p>📱 Teléfono: ${escapeHTML(paciente.telefono || 'N/A')}</p>
-                <p>🏥 Cobertura: ${escapeHTML(paciente.cobertura || 'Sin cobertura')}</p>
+                <p>Documento: ${escapeHTML(paciente.numero_documento || 'N/A')}</p>
+                <p>Email: ${escapeHTML(paciente.email || 'N/A')}</p>
+                <p>Teléfono: ${escapeHTML(paciente.telefono || 'N/A')}</p>
+                <p>Cobertura: ${escapeHTML(paciente.cobertura || 'Sin cobertura')}</p>
             </div>
         </div>
 
@@ -284,11 +284,11 @@ function construirHTMLPerfilPaciente(datos) {
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <div>
                                 <strong>${new Date(String(c.inicio).replace(/-/g, '/')).toLocaleDateString('es-AR')}</strong><br>
-                                <small style="color: var(--muted);">👨‍⚕️ ${escapeHTML(c.doctor || 'Sin doctor')} | 🏥 ${escapeHTML(c.consultorio || 'Sin consultorio')}</small>
+                                <small style="color: var(--muted);">‍⚕️ ${escapeHTML(c.doctor || 'Sin doctor')} | ${escapeHTML(c.consultorio || 'Sin consultorio')}</small>
                             </div>
                             <span class="badge badge-${badgePorEstado(c.estado)}">${escapeHTML(c.estado || '')}</span>
                         </div>
-                        ${c.tratamientos ? `<small style="display: block; margin-top: 5px; color: var(--acento);">💊 ${escapeHTML(c.tratamientos)}</small>` : ''}
+                        ${c.tratamientos ? `<small style="display: block; margin-top: 5px; color: var(--acento);">${escapeHTML(c.tratamientos)}</small>` : ''}
                     </div>
                 `).join('')
                 : '<p class="text-muted">Sin citas en el período</p>'}
@@ -307,7 +307,7 @@ function construirHTMLPerfilPaciente(datos) {
  * compatibilidad con el iframe.
  */
 function abrirTratamientosConsultorio(nombreConsultorio) {
-    $('#modalTratamientos').modal('show');
+    bootstrap.Modal.getOrCreateInstance(document.querySelector('#modalTratamientos')).show();
     $('#bodyTratamientos').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando datos...</p></div>');
 
     fetchJSON('obtenerTratamientosConsultorio')
@@ -334,7 +334,7 @@ function construirHTMLTratamientos(consultorios) {
         html += `
             <div style="margin-bottom: 25px; border: 1px solid var(--borde); border-radius: 6px; padding: 15px; background: var(--superficie);">
                 <h5 style="margin-top: 0; color: var(--acento); border-bottom: 2px solid var(--resalte); padding-bottom: 10px;">
-                    🏥 ${escapeHTML(cons.nombre_consultorio)}
+                    ${escapeHTML(cons.nombre_consultorio)}
                 </h5>
                 <table class="treatments-table" style="margin-top: 10px; width: 100%;">
                     <thead>
@@ -346,7 +346,7 @@ function construirHTMLTratamientos(consultorios) {
                     <tbody>
                         ${(cons.tratamientos || []).map(t => `
                             <tr>
-                                <td style="padding:8px; border-bottom:1px solid var(--borde);">💊 ${escapeHTML(t.nombre)}</td>
+                                <td style="padding:8px; border-bottom:1px solid var(--borde);">${escapeHTML(t.nombre)}</td>
                                 <td style="padding:8px; border-bottom:1px solid var(--borde); text-align: right; font-weight: bold; color: var(--acento);">${Number(t.cantidad_pacientes) || 0}</td>
                             </tr>
                         `).join('')}
@@ -372,7 +372,7 @@ function abrirMedicamentosCompletos() {
         return;
     }
 
-    $modal.modal('show');
+    bootstrap.Modal.getOrCreateInstance($modal[0]).show();
     $('#bodyMedicamentos').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando medicamentos...</p></div>');
 
     fetchJSON('obtenerMedicamentosRecetados', { limit: 100 })
@@ -391,7 +391,7 @@ function abrirMedicamentosCompletos() {
 
 function construirHTMLMedicamentos(medicamentos) {
     if (!medicamentos.length) {
-        return '<div class="empty-state"><i class="fa fa-inbox"></i><p>No hay recetas registradas en el período</p></div>';
+        return '<div class="empty-state"><i class="fa fa-inbox"></i><p>No hay medicamentos registrados en el período</p></div>';
     }
 
     return `
@@ -402,7 +402,7 @@ function construirHTMLMedicamentos(medicamentos) {
                         <th style="width: 50px;">#</th>
                         <th>Medicamento</th>
                         <th>Presentación</th>
-                        <th style="text-align: right;">Recetas</th>
+                        <th style="text-align: right;">Registros</th>
                         <th style="text-align: right;">Atenciones</th>
                     </tr>
                 </thead>
@@ -422,16 +422,9 @@ function construirHTMLMedicamentos(medicamentos) {
     `;
 }
 
-// ==================== EVENTOS DE LAS CAJAS ====================
-
 function asignarEventosDeLaCaja() {
-    const boxRanking = document.getElementById('boxRanking');
-    const boxPacientes = document.getElementById('boxPacientes');
-
-    if (boxRanking) {
-        boxRanking.addEventListener('click', () => abrirRankingCompleto('doctores'));
-    }
-    if (boxPacientes) {
-        boxPacientes.addEventListener('click', () => abrirRankingCompleto('pacientes'));
-    }
+    document.querySelectorAll('[data-ranking]').forEach(boton => {
+        boton.addEventListener('click', () => abrirRankingCompleto(boton.dataset.ranking));
+    });
+    document.getElementById('ver-medicamentos')?.addEventListener('click', abrirMedicamentosCompletos);
 }

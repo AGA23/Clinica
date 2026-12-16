@@ -14,18 +14,18 @@ $(document).ready(function() {
             "sProcessing":     "Procesando...",
             "sLengthMenu":     "Mostrar _MENU_ registros",
             "sZeroRecords":    "No se encontraron resultados",
-            "sEmptyTable":     "Ningun dato disponible en esta tabla",
-            "sInfo":           "Mostrando registros del _START_ al _END_ de un total de _TOTAL_",
-            "sInfoEmpty":      "Mostrando registros del 0 al 0 de un total de 0",
+            "sEmptyTable":     "No hay registros",
+            "sInfo":           "_START_ a _END_ de _TOTAL_ registros",
+            "sInfoEmpty":      "Sin registros",
             "sInfoFiltered":   "(filtrado de un total de _MAX_ registros)",
             "sInfoPostFix":    "",
             "sSearch":         "Buscar:",
             "sUrl":            "",
-            "sInfoThousands":  ",",
+            "sInfoThousands":  ".",
             "sLoadingRecords": "Cargando...",
             "oPaginate": {
                 "sFirst":    "Primero",
-                "sLast":     "Ultimo",
+                "sLast":     "Último",
                 "sNext":     "Siguiente",
                 "sPrevious": "Anterior"
             },
@@ -38,28 +38,9 @@ $(document).ready(function() {
         "autoWidth": false
     });
 
-    /* =======================================================================
-       2. INICIALIZACION GLOBAL DE SELECT2
-       ======================================================================= */
-    if ($('.select2').length > 0) {
-        $('.select2').select2();
-    }
-
-    /* =======================================================================
-       3. UX MEJORADA: AUTO-CERRAR ALERTAS
-       ======================================================================= */
-    window.setTimeout(function() {
-        $(".alert-dismissible").fadeTo(500, 0).slideUp(500, function(){
-            $(this).remove(); 
-        });
-    }, 4000);
-
-    /* =======================================================================
-       4. CORRECCION DE MENU LATERAL ADMINLTE
-       ======================================================================= */
-    var urlActual = window.location.href;
-    $('ul.sidebar-menu a').filter(function() {
-        return this.href == urlActual;
-    }).parent().addClass('active').closest('.treeview').addClass('active menu-open');
-
+    // Un desplegable dentro de un diálogo debe compartir su ámbito de foco.
+    $('.select2').each(function () {
+        const modal = $(this).closest('.modal');
+        $(this).select2({ dropdownParent: modal.length ? modal : $(document.body), width: '100%' });
+    });
 });

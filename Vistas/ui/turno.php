@@ -1,6 +1,6 @@
 <dialog id="turno-<?= $id ?>" aria-label="Detalle del turno">
     <div class="encabezado"><h2>Turno #<?= $id ?></h2><?= cerrar() ?></div>
-    <span class="estado <?= $etiquetas[$estado] ?>"><?= h($estado) ?></span>
+    <span class="estado <?= $etiquetas[$estado] ?>"><?= icono($iconosEstado[$estado]).h($textoEstado[$estado]) ?></span>
     <dl class="pares">
         <dt>Fecha y hora</dt><dd><?= fechaAr($t['inicio'],true) ?> a <?= substr($t['fin'],11,5) ?></dd>
         <dt>Paciente</dt><dd><?= h($t['paciente']) ?></dd>
@@ -41,7 +41,8 @@
     <?php endif ?>
     </div>
     <?php if ($rol==='Doctor' && $estado==='En Curso'): ?>
-        <?php $tratamientos ??= $db->lista('SELECT id,nombre FROM tratamientos WHERE activo=1 ORDER BY nombre'); ?>
+        <?php $tratamientosPorSede[$t['id_consultorio']] ??= $historia->tratamientos($t['id_consultorio']);
+            $presentaciones ??= $historia->presentaciones(); ?>
         <?php $condiciones=$historia->condiciones($t['id_paciente']); ?>
         <div class="verificacion">
             <strong>Antecedentes registrados</strong>
@@ -56,8 +57,25 @@
             <label>Peso (kg)<input type="number" name="peso" min="0.01" step="0.01" max="999.99"></label>
             <label>Talla (cm)<input name="talla" type="number" min="1" max="300"></label>
             <label>Presión (mmHg)<input name="presion" placeholder="120/80" pattern="[0-9]{1,3}/[0-9]{1,3}"></label>
-            <label>Tratamiento<select name="tratamiento"><option value="">Sin especificar</option><?php foreach ($tratamientos as $tr): ?><option value="<?= $tr['id'] ?>"><?= h($tr['nombre']) ?></option><?php endforeach ?></select></label>
-            <label class="todo">Medicación registrada (opcional)<input name="medicamento" maxlength="255"></label>
+            <label>Tratamiento
+                <select name="tratamiento">
+                    <option value="">Sin especificar</option>
+                    <?php foreach ($tratamientosPorSede[$t['id_consultorio']] as $tr): ?>
+                        <option value="<?= $tr['id'] ?>"><?= h($tr['nombre']).($tr['profesional']?' · Mi práctica':'').($tr['sede']?' · Sede':'') ?></option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <?php if ($presentaciones): ?>
+            <label class="todo">Medicación del catálogo
+                <select name="presentacion">
+                    <option value="">Sin seleccionar</option>
+                    <?php foreach ($presentaciones as $mp): ?>
+                        <option value="<?= $mp['id'] ?>"><?= h($mp['nombre_generico'].' · '.$mp['presentacion']) ?></option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <?php endif ?>
+            <label class="todo">Medicación fuera del catálogo (opcional)<input name="medicamento" maxlength="255"></label>
             <label class="todo">Observaciones de medicación<input name="indicaciones" maxlength="2000"></label>
             <small class="todo">El registro clínico no emite una receta electrónica.</small>
             <button class="boton todo"><?= icono('lock-keyhole') ?> Cerrar atención</button>

@@ -17,12 +17,23 @@ document.querySelector('[data-ver]')?.addEventListener('click', function () {
     clave.type = oculta ? 'text' : 'password';
     this.setAttribute('aria-label', oculta ? 'Ocultar contraseña' : 'Mostrar contraseña');
 });
-function menu(abierto) {
-    document.body.classList.toggle('abierto', abierto);
-    document.querySelector('.hamburguesa')?.setAttribute('aria-expanded', String(abierto));
+const botonMenu = document.querySelector('.hamburguesa');
+if (botonMenu) {
+    const principal = document.getElementById('principal');
+    const movil = matchMedia('(max-width: 860px)');
+    function menu(abierto) {
+        document.body.classList.toggle('abierto', abierto);
+        botonMenu.setAttribute('aria-expanded', String(abierto));
+        principal.inert = abierto;
+        if (abierto) document.querySelector('.cerrar-menu').focus();
+        else if (movil.matches) botonMenu.focus();
+    }
+    document.querySelectorAll('[data-menu]').forEach(el => el.addEventListener('click', () => menu(el === botonMenu)));
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && principal.inert) menu(false);
+    });
+    movil.addEventListener('change', () => { if (principal.inert) menu(false); });
 }
-document.querySelectorAll('[data-menu]').forEach(el => el.addEventListener('click', () => menu(!document.body.classList.contains('abierto'))));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 document.querySelectorAll('form[data-confirmar]').forEach(form => form.addEventListener('submit', e => {
     if (!confirm(form.dataset.confirmar)) e.preventDefault();
 }));
@@ -33,6 +44,9 @@ const normal = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,
 function filtrar() {
     const texto = normal(document.querySelector('[data-filtro]').value.trim());
     const estado = document.querySelector('[data-estado]')?.value;
+    document.querySelectorAll('[data-resumen]').forEach(boton => {
+        boton.setAttribute('aria-pressed', String(boton.dataset.resumen === estado));
+    });
     let total = 0;
     document.querySelectorAll('[data-fila]').forEach(fila => {
         fila.hidden = !normal(fila.textContent).includes(texto) || !!(estado && estado !== fila.dataset.valor);
@@ -42,6 +56,15 @@ function filtrar() {
     if (vacio) vacio.hidden = total !== 0;
 }
 document.querySelectorAll('[data-filtro],[data-estado]').forEach(el => el.addEventListener('input',filtrar));
+
+document.querySelectorAll('[data-resumen]').forEach(boton => {
+    boton.addEventListener('click', () => {
+        const estado = document.querySelector('[data-estado]');
+        if (!estado) return;
+        estado.value = estado.value === boton.dataset.resumen ? '' : boton.dataset.resumen;
+        filtrar();
+    });
+});
 
 document.querySelectorAll('select[name="obra"]').forEach(obra => {
     const form = obra.form.elements;
@@ -153,3 +176,15 @@ if (reintento) {
     }
 }
 if (!restaurado && !reintento) document.querySelectorAll('dialog[data-auto]').forEach(mostrar);
+
+// El catálogo y el registro manual son mutuamente excluyentes.
+document.querySelectorAll('select[name="presentacion"]').forEach(catalogo => {
+    const manual = catalogo.form.elements.medicamento;
+    function actualizarOrigen() {
+        manual.disabled = !!catalogo.value;
+        catalogo.disabled = !catalogo.value && !!manual.value.trim();
+    }
+    catalogo.addEventListener('change',actualizarOrigen);
+    manual.addEventListener('input',actualizarOrigen);
+    actualizarOrigen();
+});

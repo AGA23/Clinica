@@ -114,7 +114,7 @@ $(document).ready(function() {
         $('#form-cambiar-estado textarea[name="motivo"]').val(motivoActual);
     }
     
-    $('#modal-estado-consultorio').modal('show');
+    bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-estado-consultorio')).show();
 });
 
     $('#form-cambiar-estado').submit(function (e) {
@@ -142,7 +142,7 @@ $(document).ready(function() {
 
         $('#id-consultorio-tratamientos').val(idConsultorio);
         $('#nombre-consultorio-tratamientos').text(nombreConsultorio);
-        $('#modal-asignar-tratamientos-consultorio').modal('show');
+        bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-asignar-tratamientos-consultorio')).show();
 
         var container = $('#contenedor-checkboxes-tratamientos');
         var btnGuardar = $('#btn-guardar-asignacion-consultorio');
@@ -224,7 +224,7 @@ $(document).ready(function() {
         })
         .done(function(r){
             if(r.success){
-                $('#modal-asignar-tratamientos-consultorio').modal('hide');
+                bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-asignar-tratamientos-consultorio')).hide();
                 Swal.fire({
                     icon: 'success', title: 'Registro exitoso', showConfirmButton: false, timer: 1500
                 });

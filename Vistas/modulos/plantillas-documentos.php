@@ -14,32 +14,24 @@ if (isset($_POST["tituloEditar"])) {
 }
 ?>
 
-<section class="content-header">
-    <h1>Gestión de Plantillas de Documentos</h1>
-    <ol class="breadcrumb">
-        <li><a href="inicio"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Plantillas de Documentos</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Plantillas médicas</h1><p>Modelos de documentos para las atenciones.</p></div>
+    <button class="boton" type="button" data-bs-toggle="modal" data-bs-target="#modalCrearPlantilla"><?= icono('plus') ?> Nueva plantilla</button>
+</header>
 
 <section class="content">
 
     <?php if (isset($_SESSION['mensaje_documentos'])): ?>
         <div class="alert alert-<?= htmlspecialchars($_SESSION['tipo_mensaje_documentos'] ?? 'info') ?> alert-dismissible shadow-sm">
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             <h4><i class="icon fa fa-<?= ($_SESSION['tipo_mensaje_documentos'] ?? '') == 'success' ? 'check' : 'ban' ?>"></i> Notificación</h4>
             <?= htmlspecialchars($_SESSION['mensaje_documentos']) ?>
         </div>
         <?php unset($_SESSION['mensaje_documentos'], $_SESSION['tipo_mensaje_documentos']); ?>
     <?php endif; ?>
 
-    <div class="box box-primary shadow-sm">
-        <div class="box-header with-border">
-            <button class="btn btn-primary btn-flat" data-toggle="modal" data-target="#modalCrearPlantilla">
-                <i class="fa fa-plus"></i> Crear Nueva Plantilla
-            </button>
-        </div>
-        <div class="box-body">
+    <div class="card shadow-sm">
+        <div class="card-body">
             <table class="table table-bordered table-striped dt-responsive tablaPlantillas" width="100%">
                 <thead class="bg-primary text-white">
                     <tr>
@@ -58,26 +50,26 @@ if (isset($_POST["tituloEditar"])) {
 <!-- ======================================================= -->
 <!-- MODAL CREAR -->
 <!-- ======================================================= -->
-<div id="modalCrearPlantilla" class="modal fade" role="dialog">
+<div id="modalCrearPlantilla" class="modal fade" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post" action=""><?= csrf() ?>
                 
                 <div class="modal-header bg-primary" style="color:white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Crear Nueva Plantilla</h4>
                 </div>
                 <div class="modal-body">
-                    <div class="form-group">
+                    <div class="mb-3">
                         <div class="input-group">
-                            <span class="input-group-addon"><i class="fa fa-header"></i></span>
+                            <span class="input-group-text"><i class="fa fa-header"></i></span>
                             <input type="text" class="form-control input-lg" name="tituloCrear" placeholder="Título descriptivo (ej: Receta Standard)" required>
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <div class="input-group">
-                            <span class="input-group-addon"><i class="fa fa-file-o"></i></span>
+                            <span class="input-group-text"><i class="fa fa-file-o"></i></span>
                             <select class="form-control input-lg" name="tipoCrear" id="tipoCrear" required>
                                 <option value="">Seleccionar tipo</option>
                                 <option value="receta">Receta Médica</option>
@@ -88,25 +80,25 @@ if (isset($_POST["tituloEditar"])) {
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <button type="button" class="btn btn-sm btn-info btn-flat" id="btnEjemploCrear" style="display:none;">
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-sm btn-info" id="btnEjemploCrear" style="display:none;">
                             <i class="fa fa-magic"></i> Cargar Diseño por Defecto
                         </button>
                     </div>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label>Contenido de la Plantilla:</label>
                         <textarea id="contenidoCrear" name="contenidoCrear" class="form-control" rows="10"></textarea>
                     </div>
 
                     <div class="callout callout-info" style="margin-bottom: 0;">
-                        <h4><i class="fa fa-tags"></i> Placeholders Disponibles</h4>
+                        <h4><?= icono('list-filter') ?> Variables disponibles</h4>
                         <p id="placeholdersCrear" style="line-height: 1.8;">Selecciona un tipo para ver los placeholders (Variables Mágicas).</p>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Salir</button>
-                    <button type="submit" class="btn btn-primary btn-flat"><i class="fa fa-save"></i> Guardar Plantilla</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Salir</button>
+                    <button type="submit" class="btn btn-primary"><?= icono('save') ?> Guardar Plantilla</button>
                 </div>
             </form>
         </div>
@@ -116,28 +108,28 @@ if (isset($_POST["tituloEditar"])) {
 <!-- ======================================================= -->
 <!-- MODAL EDITAR / VER -->
 <!-- ======================================================= -->
-<div id="modalEditarPlantilla" class="modal fade" role="dialog">
+<div id="modalEditarPlantilla" class="modal fade" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post" action=""><?= csrf() ?>
                 
                 <div class="modal-header bg-yellow" style="color:white">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     <h4 class="modal-title">Editar Plantilla</h4>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="idPlantillaEditar" name="idPlantillaEditar">
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <div class="input-group">
-                            <span class="input-group-addon"><i class="fa fa-header"></i></span>
+                            <span class="input-group-text"><i class="fa fa-header"></i></span>
                             <input type="text" class="form-control input-lg" id="tituloEditar" name="tituloEditar" required>
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <div class="input-group">
-                            <span class="input-group-addon"><i class="fa fa-file-o"></i></span>
+                            <span class="input-group-text"><i class="fa fa-file-o"></i></span>
                             <select class="form-control input-lg" id="tipoEditar" name="tipoEditar" required>
                                 <option value="">Seleccionar tipo</option>
                                 <option value="receta">Receta</option>
@@ -148,25 +140,25 @@ if (isset($_POST["tituloEditar"])) {
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <button type="button" class="btn btn-sm btn-info btn-flat" id="btnEjemploEditar" style="display:none;">
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-sm btn-info" id="btnEjemploEditar" style="display:none;">
                             <i class="fa fa-magic"></i> Restaurar Diseño por Defecto
                         </button>
                     </div>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label>Contenido de la Plantilla:</label>
                         <textarea id="contenidoEditar" name="contenidoEditar" class="form-control" rows="10"></textarea>
                     </div>
 
                     <div class="callout callout-info" style="margin-bottom: 0;">
-                        <h4><i class="fa fa-tags"></i> Placeholders Disponibles</h4>
+                        <h4><?= icono('list-filter') ?> Variables disponibles</h4>
                         <p id="placeholdersEditar" style="line-height: 1.8;">Selecciona un tipo para ver los placeholders.</p>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default pull-left btn-flat" data-dismiss="modal">Salir</button>
-                    <button type="submit" class="btn btn-warning btn-flat" id="btnGuardarEdicion"><i class="fa fa-save"></i> Guardar Cambios</button>
+                    <button type="button" class="btn btn-secondary float-start" data-bs-dismiss="modal">Salir</button>
+                    <button type="submit" class="btn btn-warning" id="btnGuardarEdicion"><?= icono('save') ?> Guardar Cambios</button>
                 </div>
             </form>
         </div>
@@ -205,27 +197,27 @@ $(document).ready(function(){
             { "data": "titulo", "render": function(data, type, row) {
                 const tituloSeguro = escapeHTML(data); // FIX XSS
                 if(row.origen === 'sistema') {
-                    return `<i class="fa fa-lock text-muted"></i> <strong>${tituloSeguro}</strong> <span class="label label-default pull-right">Base del Sistema</span>`;
+                    return `<i class="fa fa-lock text-muted"></i> <strong>${tituloSeguro}</strong> <span class="badge label-default float-end">Base del Sistema</span>`;
                 }
                 return `<strong>${tituloSeguro}</strong>`;
             }},
            { "data": "tipo", "render": function(data) {
-                if(data === "receta") return '<span class="label label-success">Receta</span>';
-                if(data === "certificado") return '<span class="label label-warning">Certificado</span>';
-                if(data === "orden") return '<span class="label label-info">Orden Médica</span>';
-                if(data === "hoja_servicio") return '<span class="label bg-purple">Hoja de Servicio</span>';
-                return '<span class="label label-default">' + escapeHTML(data) + '</span>'; // FIX XSS
+                if(data === "receta") return '<span class="badge label-success">Receta</span>';
+                if(data === "certificado") return '<span class="badge label-warning">Certificado</span>';
+                if(data === "orden") return '<span class="badge label-info">Orden Médica</span>';
+                if(data === "hoja_servicio") return '<span class="badge bg-purple">Hoja de Servicio</span>';
+                return '<span class="badge label-default">' + escapeHTML(data) + '</span>'; // FIX XSS
             }},
             { "data": "id", "render": (data,type,row)=> {
                 // FIX XSS en el atributo data-nombre
                 const tituloSeguro = escapeHTML(row.titulo);
                 if(row.origen === 'sistema') {
-                    return `<button class='btn btn-info btn-sm btnVerPlantilla' data-id='${data}' data-toggle='modal' data-target='#modalEditarPlantilla' title='Ver Código Base'><i class='fa fa-eye'></i> Ver Base</button>`;
+                    return `<button class='btn btn-info btn-sm btnVerPlantilla' data-id='${data}' data-bs-toggle='modal' data-bs-target='#modalEditarPlantilla' title='Ver Código Base'><?= icono('eye') ?> Ver Base</button>`;
                 } else {
                     return `
                     <div class='btn-group'>
-                        <button class='btn btn-warning btn-sm btnEditarPlantilla' data-id='${data}' data-toggle='modal' data-target='#modalEditarPlantilla' title='Editar'><i class='fa fa-pencil'></i></button>
-                        <button class='btn btn-danger btn-sm btnEliminarPlantilla' data-id='${data}' data-nombre='${tituloSeguro}' title='Eliminar'><i class='fa fa-times'></i></button>
+                        <button class='btn btn-warning btn-sm btnEditarPlantilla' data-id='${data}' data-bs-toggle='modal' data-bs-target='#modalEditarPlantilla' title='Editar'><?= icono('pencil') ?></button>
+                        <button class='btn btn-danger btn-sm btnEliminarPlantilla' data-id='${data}' data-nombre='${tituloSeguro}' title='Eliminar'><?= icono('trash') ?></button>
                     </div>`;
                 }
             }, "orderable":false, "searchable":false}
@@ -302,7 +294,7 @@ $(document).ready(function(){
     $('.tablaPlantillas tbody').on('click','.btnEditarPlantilla', function(){
         var id = $(this).data('id');
         
-        $('#modalEditarPlantilla .modal-title').html('<i class="fa fa-pencil"></i> Editar Plantilla');
+        $('#modalEditarPlantilla .modal-title').text('Editar plantilla');
         $('#btnGuardarEdicion').show();
         $('#tituloEditar').prop('readonly', false);
         $('#tipoEditar').prop('disabled', false);

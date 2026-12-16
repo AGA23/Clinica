@@ -1,9 +1,8 @@
-<?php
-$antes = $get->id('antes',false)??2147483647;
-$eventos = $db->lista('SELECT a.*,u.usuario FROM auditoria a JOIN usuarios u ON a.actor=u.id WHERE a.id<? ORDER BY a.id DESC LIMIT 51',[$antes]);
-?>
+<?php $eventos = $db->eventosAuditoria($get->id('antes',false)); ?>
 <div class="encabezado"><div><h1>Auditoría</h1><p>Accesos y operaciones recientes. Horario de Argentina.</p></div><?= busqueda('Filtrar esta página') ?></div>
 <section class="tarjeta listado">
+    <p class="vacio" hidden data-sin-resultados>Sin coincidencias para esa búsqueda.</p>
+    <?php if (!$eventos): ?><p class="vacio">No hay eventos anteriores.</p><?php endif ?>
     <?php foreach (array_slice($eventos,0,50) as $evento): ?>
     <div class="fila-paciente" data-fila><?= icono('history') ?><span class="datos"><strong><?= h($evento['accion']) ?></strong>
         <small><?= h($evento['entidad'].' '.$evento['referencia']) ?> · <?= h($evento['usuario']) ?></small></span>

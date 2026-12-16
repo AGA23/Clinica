@@ -6,9 +6,12 @@ if (!isset($_SESSION["rol"]) || !in_array($_SESSION["rol"], ["Secretario", "Admi
 
 $reportesControlador = new ReportesC();
 
-$fecha_desde = $_REQUEST['fecha_desde'] ?? date('Y-m-01');
-$fecha_hasta = $_REQUEST['fecha_hasta'] ?? date('Y-m-t');
-$id_consultorio = empty($_REQUEST['id_consultorio']) ? null : (int) $_REQUEST['id_consultorio'];
+$fecha_desde = $get->fecha('fecha_desde',false) ?? date('Y-m-01');
+$fecha_hasta = $get->fecha('fecha_hasta',false) ?? date('Y-m-t');
+$id_consultorio = $get->id('id_consultorio',false);
+if ($fecha_desde > $fecha_hasta) {
+    [$fecha_desde,$fecha_hasta] = [$fecha_hasta,$fecha_desde];
+}
 
 $datos = $reportesControlador->obtenerDatosCompletosReporte($fecha_desde, $fecha_hasta, $id_consultorio) ?? [];
 $kpis  = $datos['kpis_personalizados'] ?? [];
@@ -253,28 +256,21 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 
 
 
-<section class="content-header">
-    <h1>Reportes</h1>
-    <ol class="breadcrumb">
-        <li><a href="#"><i class="fa fa-dashboard"></i> Inicio</a></li>
-        <li class="active">Reportes</li>
-    </ol>
-</section>
+<header class="encabezado">
+    <div><h1>Reportes</h1><p>Actividad del <?= date('d/m/Y', strtotime($fecha_desde)) ?> al <?= date('d/m/Y', strtotime($fecha_hasta)) ?>.</p></div>
+    <a class="boton" href="exportar-reportes"><?= icono('download') ?> Exportaciones</a>
+</header>
 
 <section class="content report-container">
 
     <!-- ==================== FILTROS ==================== -->
-    <div class="alert alert-info" style="margin-bottom: 20px; border-radius: 5px;">
-        <i class="fa fa-info-circle"></i> Mostrando datos desde el <b><?= date('d/m/Y', strtotime($fecha_desde)) ?></b> hasta el <b><?= date('d/m/Y', strtotime($fecha_hasta)) ?></b>
-    </div>
-
     <div class="filter-box">
         <form method="GET" action="">
             <input type="hidden" name="url" value="reportes">
 
             <?php if ($_SESSION['rol'] === 'Administrador'): ?>
-                <select name="id_consultorio" class="form-control" style="max-width: 300px;">
-                    <option value="">📍 Todas las sedes</option>
+                <select name="id_consultorio" aria-label="Sede" class="form-control" style="max-width: 300px;">
+                    <option value="">Todas las sedes</option>
                     <?php foreach ($consultorios as $c): ?>
                         <option value="<?= htmlspecialchars($c['id']) ?>" <?= ($id_consultorio == $c['id']) ? 'selected' : '' ?>>
                             <?= htmlspecialchars($c['nombre']) ?>
@@ -283,52 +279,52 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                 </select>
             <?php endif; ?>
 
-            <input type="date" name="fecha_desde" value="<?= htmlspecialchars($fecha_desde) ?>" class="form-control" style="max-width: 150px;">
+            <input type="date" name="fecha_desde" aria-label="Desde" value="<?= htmlspecialchars($fecha_desde) ?>" class="form-control" style="max-width: 150px;">
             <span style="color: var(--muted); margin: 0 5px; font-weight: 600;">hasta</span>
-            <input type="date" name="fecha_hasta" value="<?= htmlspecialchars($fecha_hasta) ?>" class="form-control" style="max-width: 150px;">
+            <input type="date" name="fecha_hasta" aria-label="Hasta" value="<?= htmlspecialchars($fecha_hasta) ?>" class="form-control" style="max-width: 150px;">
 
             <button type="submit" class="btn btn-primary">
-                <i class="fa fa-filter"></i> Filtrar
+                <?= icono('filter') ?> Filtrar
             </button>
         </form>
     </div>
 
     <!-- ==================== WIDGETS BÁSICOS ==================== -->
     <div class="row">
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= htmlspecialchars($w['total_citas'] ?? 0) ?></h3>
-                    <p><i class="fa fa-calendar"></i> Total de Citas</p>
+                    <p>Turnos del período</p>
                 </div>
-                <div class="icon"><i class="fa fa-calendar-check-o"></i></div>
+                <div class="small-box-icon"><?= icono("calendar-days") ?></div>
             </div>
         </div>
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box completadas">
                 <div class="inner">
                     <h3><?= htmlspecialchars($w['citas_completadas'] ?? 0) ?></h3>
-                    <p><i class="fa fa-check"></i> Completadas</p>
+                    <p>Completados</p>
                 </div>
-                <div class="icon"><i class="fa fa-check-circle"></i></div>
+                <div class="small-box-icon"><?= icono("circle-check") ?></div>
             </div>
         </div>
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box canceladas">
                 <div class="inner">
                     <h3><?= htmlspecialchars($w['citas_canceladas'] ?? 0) ?></h3>
-                    <p><i class="fa fa-times"></i> Canceladas</p>
+                    <p>Cancelados</p>
                 </div>
-                <div class="icon"><i class="fa fa-times-circle"></i></div>
+                <div class="small-box-icon"><?= icono("calendar-x") ?></div>
             </div>
         </div>
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box tasa-cancelacion">
                 <div class="inner">
-                    <h3><?= number_format($w['tasa_cancelacion'] ?? 0, 1) ?>%</h3>
-                    <p><i class="fa fa-warning"></i> Tasa Cancelación</p>
+                    <h3><?= number_format($w['tasa_cancelacion'] ?? 0, 1, ',', '.') ?>%</h3>
+                    <p>Tasa de cancelación</p>
                 </div>
-                <div class="icon"><i class="fa fa-exclamation-triangle"></i></div>
+                <div class="small-box-icon"><?= icono("triangle-alert") ?></div>
             </div>
         </div>
     </div>
@@ -337,41 +333,41 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <div class="row" style="margin-top: 30px;">
         <div class="col-md-12">
             <h4 style="margin-bottom: 20px; color: var(--tinta); border-bottom: 2px solid var(--resalte); padding-bottom: 10px;">
-                <i class="fa fa-star"></i> Métricas Personalizadas
+                Actividad y tiempos de atención
             </h4>
         </div>
     </div>
 
     <div class="row">
-        <div class="col-md-4 col-sm-6 col-xs-12">
+        <div class="col-md-4 col-sm-6 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
-                    <h3><?= number_format($kpis['eficiencia_promedio_doctores'] ?? 0, 1) ?>%</h3>
-                    <p><i class="fa fa-heartbeat"></i> Eficiencia Promedio</p>
+                    <h3><?= number_format($kpis['eficiencia_promedio_doctores'] ?? 0, 1, ',', '.') ?>%</h3>
+                    <p>Eficiencia promedio</p>
                 </div>
-                <div class="icon"><i class="fa fa-star"></i></div>
+                <div class="small-box-icon"><?= icono("activity") ?></div>
             </div>
         </div>
 
-        <div class="col-md-4 col-sm-6 col-xs-12">
+        <div class="col-md-4 col-sm-6 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
-                    <h3><?= number_format($kpis['ocupacion_agenda_pct'] ?? 0, 1) ?>%</h3>
-                    <p><i class="fa fa-tasks"></i> Ocupación de Agenda</p>
+                    <h3><?= number_format($kpis['ocupacion_agenda_pct'] ?? 0, 1, ',', '.') ?>%</h3>
+                    <p>Ocupación de agenda</p>
                 </div>
-                <div class="icon"><i class="fa fa-calendar-check-o"></i></div>
+                <div class="small-box-icon"><?= icono("calendar-clock") ?></div>
             </div>
         </div>
 
-        <div class="col-md-4 col-sm-12 col-xs-12">
+        <div class="col-md-4 col-sm-12 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
-                    <h3 class="profesional"><?= htmlspecialchars(substr($kpis['doctor_mas_eficiente'] ?? 'N/A', 0, 20)) ?></h3>
-                    <p><i class="fa fa-user-md"></i> Doctor Top</p>
+                    <h3 class="profesional"><?= h($kpis['doctor_mas_eficiente'] ?? 'Sin datos') ?></h3>
+                    <p>Mayor eficiencia</p>
                 </div>
-                <div class="icon"><i class="fa fa-trophy"></i></div>
+                <div class="small-box-icon"><?= icono("stethoscope") ?></div>
                 <span class="detalle-metrica">
-                    Eficiencia: <?= number_format($kpis['eficiencia_doctor_top'] ?? 0, 1) ?>%
+                    Eficiencia: <?= number_format($kpis['eficiencia_doctor_top'] ?? 0, 1, ',', '.') ?>%
                 </span>
             </div>
         </div>
@@ -379,36 +375,36 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 
     <!-- ==================== NUEVAS MÉTRICAS ==================== -->
     <div class="row" style="margin-top: 20px;">
-        <div class="col-md-4 col-sm-6 col-xs-12">
+        <div class="col-md-4 col-sm-6 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
-                    <h3><?= number_format($kpis['tasa_ausentismo'] ?? 0, 1) ?>%</h3>
-                    <p><i class="fa fa-user-times"></i> Tasa de Ausentismo</p>
+                    <h3><?= number_format($kpis['tasa_ausentismo'] ?? 0, 1, ',', '.') ?>%</h3>
+                    <p>Tasa de ausentismo</p>
                 </div>
-                <div class="icon"><i class="fa fa-user-times"></i></div>
+                <div class="small-box-icon"><?= icono("user-x") ?></div>
             </div>
         </div>
 
-        <div class="col-md-4 col-sm-6 col-xs-12">
+        <div class="col-md-4 col-sm-6 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
-                    <h3><?= number_format($kpis['espera_promedio_min'] ?? 0, 1) ?> min</h3>
-                    <p><i class="fa fa-clock-o"></i> Espera Promedio en Sala</p>
+                    <h3><?= number_format($kpis['espera_promedio_min'] ?? 0, 1, ',', '.') ?> min</h3>
+                    <p>Espera promedio en sala</p>
                 </div>
-                <div class="icon"><i class="fa fa-hourglass-half"></i></div>
+                <div class="small-box-icon"><?= icono("hourglass") ?></div>
                 <span class="detalle-metrica">
                     P90: <?= (int) ($kpis['espera_p90_min'] ?? 0) ?> min
                 </span>
             </div>
         </div>
 
-        <div class="col-md-4 col-sm-12 col-xs-12">
+        <div class="col-md-4 col-sm-12 col-12">
             <div class="small-box stat-box">
                 <div class="inner">
-                    <h3><?= number_format($kpis['pct_particular'] ?? 0, 1) ?>%</h3>
-                    <p><i class="fa fa-money"></i> Citas Particulares</p>
+                    <h3><?= number_format($kpis['pct_particular'] ?? 0, 1, ',', '.') ?>%</h3>
+                    <p>Turnos particulares</p>
                 </div>
-                <div class="icon"><i class="fa fa-credit-card"></i></div>
+                <div class="small-box-icon"><?= icono("contact-round") ?></div>
             </div>
         </div>
     </div>
@@ -416,22 +412,22 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- ==================== INFORMACIÓN ADICIONAL ==================== -->
     <div class="row" style="margin-top: 30px;">
         <div class="col-md-12">
-            <div class="box box-widget" style="border-top: 4px solid var(--resalte); background: var(--tenue); padding: 20px;">
+            <div class="card" style="border-top: 4px solid var(--resalte); background: var(--tenue); padding: 20px;">
                 <div class="row">
                     <div class="col-md-6">
                         <div style="text-align: center; padding: 15px;">
-                            <h4 style="color: var(--acento); margin: 0 0 10px 0;">📊 Tasa de Completación</h4>
+                            <h4 style="color: var(--acento); margin: 0 0 10px 0;"><?= icono('chart-column') ?> Turnos completados</h4>
                             <div style="font-size: 24px; font-weight: bold; color: var(--tinta);">
-                                <?= number_format($kpis['tasa_completacion'] ?? 0, 1) ?>%
+                                <?= number_format($kpis['tasa_completacion'] ?? 0, 1, ',', '.') ?>%
                             </div>
                             <small style="color: var(--muted);">Objetivo: ≥ 85%</small>
                         </div>
                     </div>
                     <div class="col-md-6" style="border-left: 1px solid var(--borde);">
                         <div style="text-align: center; padding: 15px;">
-                            <h4 style="color: var(--alerta); margin: 0 0 10px 0;">⏳ Tasa de Ausentismo</h4>
+                            <h4 style="color: var(--alerta); margin: 0 0 10px 0;"><?= icono('hourglass') ?> Tasa de ausentismo</h4>
                             <div style="font-size: 24px; font-weight: bold; color: var(--tinta);">
-                                <?= number_format($kpis['tasa_ausentismo'] ?? 0, 1) ?>%
+                                <?= number_format($kpis['tasa_ausentismo'] ?? 0, 1, ',', '.') ?>%
                             </div>
                             <small style="color: var(--muted);">Objetivo: ≤ 10%</small>
                         </div>
@@ -453,28 +449,28 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         $tasaCompP = $totalCitasP > 0 ? round(($totalCompP / $totalCitasP) * 100, 1) : 0;
     ?>
     <div class="row">
-        <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-blue">
-                <div class="inner"><h3><?= count($pacientes) ?></h3><p><i class="fa fa-users"></i> Pacientes Atendidos</p></div>
-                <div class="icon"><i class="fa fa-users"></i></div>
+        <div class="col-md-3 col-sm-6 col-12">
+            <div class="small-box stat-box">
+                <div class="inner"><h3><?= count($pacientes) ?></h3><p>Pacientes atendidos</p></div>
+                <div class="small-box-icon"><?= icono("users-round") ?></div>
             </div>
         </div>
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box completadas">
-                <div class="inner"><h3><?= $tasaCompP ?>%</h3><p><i class="fa fa-check"></i> Asistencia</p></div>
-                <div class="icon"><i class="fa fa-thumbs-up"></i></div>
+                <div class="inner"><h3><?= $tasaCompP ?>%</h3><p>Asistencia</p></div>
+                <div class="small-box-icon"><?= icono("user-round-check") ?></div>
             </div>
         </div>
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box tasa-cancelacion">
-                <div class="inner"><h3><?= $tasaAusP ?>%</h3><p><i class="fa fa-user-times"></i> Ausencias</p></div>
-                <div class="icon"><i class="fa fa-times"></i></div>
+                <div class="inner"><h3><?= $tasaAusP ?>%</h3><p>Ausencias</p></div>
+                <div class="small-box-icon"><?= icono("user-x") ?></div>
             </div>
         </div>
-        <div class="col-md-3 col-sm-6 col-xs-12">
+        <div class="col-md-3 col-sm-6 col-12">
             <div class="small-box stat-box canceladas">
-                <div class="inner"><h3><?= $tasaCanP ?>%</h3><p><i class="fa fa-ban"></i> Cancelaciones</p></div>
-                <div class="icon"><i class="fa fa-ban"></i></div>
+                <div class="inner"><h3><?= $tasaCanP ?>%</h3><p>Cancelaciones</p></div>
+                <div class="small-box-icon"><?= icono("calendar-x") ?></div>
             </div>
         </div>
     </div>
@@ -482,29 +478,29 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- ==================== RANKINGS ==================== -->
     <div class="row">
         <div class="col-md-6">
-            <div class="box box-success" id="boxRanking" style="cursor: pointer;" onclick="abrirRankingCompleto('doctores')">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-trophy"></i> Ranking de Doctores</h3>
-                    <div class="box-tools pull-right">
-                        <span class="badge badge-success"><?= count($ranking) ?> Doctores</span>
-                        <small style="display: block; margin-top: 8px; color: var(--muted);">👆 Click para ver todos</small>
+            <div class="card" id="boxRanking">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('chart-column') ?> Profesionales por eficiencia</h3>
+                    <div class="card-tools float-end">
+                        <span class="badge badge-success"><?= count($ranking) ?> profesionales</span>
+                        <button type="button" class="enlace" data-ranking="doctores">Ver todos <?= icono('arrow-right') ?></button>
                     </div>
                 </div>
-                <div class="box-body">
+                <div class="card-body">
                     <?php if (empty($ranking)): ?>
-                        <div class="empty-state"><i class="fa fa-inbox"></i><p>No hay datos disponibles</p></div>
+                        <div class="empty-state"><?= icono('inbox') ?><p>No hay datos disponibles</p></div>
                     <?php else: ?>
                         <?php foreach (array_slice($ranking, 0, 3) as $index => $d): ?>
                             <div class="rank-item top<?= $index + 1 ?>">
                                 <div class="rank-header">
                                     <span>
-                                        <i class="fa fa-star" style="margin-right: 8px; color: <?= $index === 0 ? '#ffc107' : ($index === 1 ? '#c0c0c0' : '#cd7f32') ?>"></i>
+                                        <span class="rank-value"><?= $index+1 ?></span>
                                         <strong><?= htmlspecialchars($d['doctor']) ?></strong>
                                     </span>
                                     <span class="rank-value"><?= round($d['eficiencia'], 1) ?>%</span>
                                 </div>
                                 <small style="color: var(--muted); display: block; margin-top: 5px;">
-                                    📊 <?= htmlspecialchars($d['minutos_ocupados']) ?> min | 🏥 <?= htmlspecialchars($d['consultorio'] ?? 'N/A') ?>
+                                    <?= htmlspecialchars($d['minutos_ocupados']) ?> min | <?= htmlspecialchars($d['consultorio'] ?? 'N/A') ?>
                                 </small>
                             </div>
                         <?php endforeach; ?>
@@ -514,17 +510,17 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         </div>
 
         <div class="col-md-6">
-            <div class="box box-warning" id="boxPacientes" style="cursor: pointer;" onclick="abrirRankingCompleto('pacientes')">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-users"></i> Pacientes Frecuentes</h3>
-                    <div class="box-tools pull-right">
+            <div class="card" id="boxPacientes">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('users-round') ?> Pacientes frecuentes</h3>
+                    <div class="card-tools float-end">
                         <span class="badge badge-warning"><?= count($pacientes) ?> Pacientes</span>
-                        <small style="display: block; margin-top: 8px; color: var(--muted);">👆 Click para ver todos</small>
+                        <button type="button" class="enlace" data-ranking="pacientes">Ver todos <?= icono('arrow-right') ?></button>
                     </div>
                 </div>
-                <div class="box-body">
+                <div class="card-body">
                     <?php if (empty($pacientes)): ?>
-                        <div class="empty-state"><i class="fa fa-inbox"></i><p>No hay datos disponibles</p></div>
+                        <div class="empty-state"><?= icono('inbox') ?><p>No hay datos disponibles</p></div>
                     <?php else: ?>
                         <?php foreach (array_slice($pacientes, 0, 3) as $index => $p): ?>
                             <div class="rank-item">
@@ -536,7 +532,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                                     <span class="rank-value"><?= htmlspecialchars($p['total_citas']) ?> citas</span>
                                 </div>
                                 <small style="color: var(--muted); display: block; margin-top: 5px;">
-                                    ✅ <?= htmlspecialchars($p['completadas']) ?> | ❌ <?= htmlspecialchars($p['canceladas']) ?> | 🚫 <?= htmlspecialchars($p['ausentes']) ?>
+                                    <?= htmlspecialchars($p['completadas']) ?> | <?= htmlspecialchars($p['canceladas']) ?> | 🚫 <?= htmlspecialchars($p['ausentes']) ?>
                                 </small>
                             </div>
                         <?php endforeach; ?>
@@ -551,14 +547,14 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- Eficiencia por consultorio con click handler -->
     <div class="row">
         <div class="col-md-12">
-            <div class="box box-info">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-hospital-o"></i> Eficiencia por Consultorio</h3>
-                    <div class="box-tools pull-right">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('hospital') ?> Eficiencia por Consultorio</h3>
+                    <div class="card-tools float-end">
                         <small style="color: var(--muted);">👆 Click en cada barra para ver tratamientos</small>
                     </div>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
+                <div class="card-body" style="min-height: 350px; padding: 0;">
                     <iframe srcdoc="<?= generarCapsulaGrafico('bar', $consultorioData, 'Eficiencia Consultorios', [
                         'etiqueta'            => 'Eficiencia (%)',
                         'maxY'                => 100,
@@ -572,11 +568,11 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- Flujo de pacientes + Mix de cobertura -->
     <div class="row">
         <div class="col-md-6">
-            <div class="box box-primary">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-line-chart"></i> Flujo de Pacientes</h3>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('activity') ?> Flujo de Pacientes</h3>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
+                <div class="card-body" style="min-height: 350px; padding: 0;">
                     <iframe srcdoc="<?= generarCapsulaGrafico('line', $flujoData, 'Flujo de Pacientes', [
                         'etiqueta'   => 'Pacientes Atendidos',
                         'colorBorde' => '#28a745',
@@ -587,17 +583,17 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         </div>
 
         <div class="col-md-6">
-            <div class="box box-success">
-                <div class="box-header with-border">
-                    <h3 class="box-title">
-                        <i class="fa fa-pie-chart"></i> Mix de Cobertura
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <?= icono('chart-pie') ?> Distribución por cobertura
                         <?php if ($mixChart['anio']): ?>
                             <small style="color: var(--muted); font-weight: normal;">(<?= (int) $mixChart['anio'] ?>)</small>
                         <?php endif; ?>
                     </h3>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
-                    <iframe srcdoc="<?= generarCapsulaGrafico('doughnut', $mixChart, 'Mix de Cobertura', ['permitirCero' => true]) ?>" style="width: 100%; height: 350px; border: none; display: block;" scrolling="no"></iframe>
+                <div class="card-body" style="min-height: 350px; padding: 0;">
+                    <iframe srcdoc="<?= generarCapsulaGrafico('doughnut', $mixChart, 'Distribución por cobertura', ['permitirCero' => true]) ?>" style="width: 100%; height: 350px; border: none; display: block;" scrolling="no"></iframe>
                 </div>
             </div>
         </div>
@@ -606,11 +602,11 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- Ausentismo por año + Ausentismo por día -->
     <div class="row">
         <div class="col-md-6">
-            <div class="box box-warning">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-user-times"></i> Tasa de Ausentismo Anual</h3>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('user-x') ?> Tasa de Ausentismo Anual</h3>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
+                <div class="card-body" style="min-height: 350px; padding: 0;">
                     <iframe srcdoc="<?= generarCapsulaGrafico('bar', $ausentismoAnioChart, 'Ausentismo Anual', [
                         'etiqueta'     => 'Ausentismo (%)',
                         'maxY'         => 100,
@@ -623,11 +619,11 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         </div>
 
         <div class="col-md-6">
-            <div class="box box-danger">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-calendar-times-o"></i> Ausentismo por Día</h3>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('calendar-x') ?> Ausentismo por Día</h3>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
+                <div class="card-body" style="min-height: 350px; padding: 0;">
                     <iframe srcdoc="<?= generarCapsulaGrafico('bar', $ausentismoDiaChart, 'Ausentismo por Día', [
                         'etiqueta'     => 'Ausentismo (%)',
                         'maxY'         => 100,
@@ -643,25 +639,25 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- Tiempo de espera + Ocupación agenda -->
     <div class="row">
         <div class="col-md-6">
-            <div class="box box-info">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-clock-o"></i> Tiempo de Espera en Sala</h3>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('clock-3') ?> Tiempo de Espera en Sala</h3>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
+                <div class="card-body" style="min-height: 350px; padding: 0;">
                     <iframe srcdoc="<?= generarCapsulaGrafico('line-multi', $esperaChart, 'Tiempo de Espera', ['permitirCero' => true]) ?>" style="width: 100%; height: 350px; border: none; display: block;" scrolling="no"></iframe>
                 </div>
             </div>
         </div>
 
         <div class="col-md-6">
-            <div class="box box-success">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-tasks"></i> Ocupación de Agenda por Doctor</h3>
-                    <div class="box-tools pull-right">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('calendar-days') ?> Ocupación de Agenda por Doctor</h3>
+                    <div class="card-tools float-end">
                         <span class="badge badge-info">Global: <?= number_format($ocupacionGlobal['ocupacion_pct'] ?? 0, 1) ?>%</span>
                     </div>
                 </div>
-                <div class="box-body" style="min-height: 350px; padding: 0;">
+                <div class="card-body" style="min-height: 350px; padding: 0;">
                     <iframe srcdoc="<?= generarCapsulaGrafico('bar', $ocupacionChart, 'Ocupación de Agenda', [
                         'etiqueta'     => 'Ocupación (%)',
                         'maxY'         => 100,
@@ -677,19 +673,19 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- Top medicamentos más recetados (tabla + botón Ver más) -->
     <div class="row">
         <div class="col-md-12">
-            <div class="box box-primary">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fa fa-pills"></i> Medicamentos Más Recetados</h3>
-                    <div class="box-tools pull-right">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><?= icono('pill') ?> Medicación registrada</h3>
+                    <div class="card-tools float-end">
                         <span class="badge badge-info">Top <?= count($medicamentos) ?></span>
-                        <button type="button" class="btn btn-sm btn-default" style="margin-left: 8px;" onclick="abrirMedicamentosCompletos()">
-                            <i class="fa fa-expand"></i> Ver más
+                        <button type="button" class="btn btn-sm btn-secondary" style="margin-left: 8px;" id="ver-medicamentos">
+                            Ver más
                         </button>
                     </div>
                 </div>
-                <div class="box-body">
+                <div class="card-body">
                     <?php if (empty($medicamentos)): ?>
-                        <div class="empty-state"><i class="fa fa-inbox"></i><p>No hay recetas registradas en el período</p></div>
+                        <div class="empty-state"><?= icono('inbox') ?><p>No hay medicamentos registrados en el período</p></div>
                     <?php else: ?>
                         <table class="treatments-table">
                             <thead>
@@ -697,7 +693,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                                     <th style="width: 60px;">#</th>
                                     <th>Medicamento</th>
                                     <th>Presentación</th>
-                                    <th style="text-align: right;">Recetas</th>
+                                    <th style="text-align: right;">Registros</th>
                                     <th style="text-align: right;">Atenciones</th>
                                 </tr>
                             </thead>
@@ -722,35 +718,35 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 </section>
 
 <!-- ==================== MODALES ==================== -->
-<div class="modal fade" id="modalRankingDoctores">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalRankingDoctores">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <button class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-trophy"></i> Ranking Completo de Doctores</h4>
+                <button class="close" data-bs-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><?= icono('chart-column') ?> Ranking Completo de Doctores</h4>
             </div>
             <div class="modal-body" id="bodyRankingDoctores"></div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modalRankingPacientes">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalRankingPacientes">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <button class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-users"></i> Ranking Completo de Pacientes</h4>
+                <button class="close" data-bs-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><?= icono('users-round') ?> Ranking Completo de Pacientes</h4>
             </div>
             <div class="modal-body" id="bodyRankingPacientes"></div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modalPerfilDoctor">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalPerfilDoctor">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <button class="close" data-dismiss="modal">&times;</button>
+                <button class="close" data-bs-dismiss="modal">&times;</button>
                 <h4 class="modal-title"><i class="fa fa-user-md"></i> Perfil del Doctor</h4>
             </div>
             <div class="modal-body" id="bodyPerfilDoctor"></div>
@@ -758,11 +754,11 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     </div>
 </div>
 
-<div class="modal fade" id="modalPerfilPaciente">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalPerfilPaciente">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <button class="close" data-dismiss="modal">&times;</button>
+                <button class="close" data-bs-dismiss="modal">&times;</button>
                 <h4 class="modal-title"><i class="fa fa-user"></i> Perfil del Paciente</h4>
             </div>
             <div class="modal-body" id="bodyPerfilPaciente"></div>
@@ -770,24 +766,24 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     </div>
 </div>
 
-<div class="modal fade" id="modalTratamientos">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalTratamientos">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <button class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-pills"></i> Tratamientos por Consultorio</h4>
+                <button class="close" data-bs-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><?= icono('pill') ?> Tratamientos por Consultorio</h4>
             </div>
             <div class="modal-body" id="bodyTratamientos"></div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modalMedicamentos">
+<div class="modal fade" tabindex="-1" aria-hidden="true" id="modalMedicamentos">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <button class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-pills"></i> Top Medicamentos Recetados</h4>
+                <button class="close" data-bs-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><?= icono('pill') ?> Medicación registrada</h4>
             </div>
             <div class="modal-body" id="bodyMedicamentos"></div>
         </div>

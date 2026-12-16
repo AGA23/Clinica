@@ -1,7 +1,7 @@
 <?php
 $hoy = date('Y-m-d');
-$fecha = $get->fecha('fecha',false) ?? $hoy;
 $inicio = $url==='inicio';
+$fecha = $inicio ? $hoy : ($get->fecha('fecha',false) ?? $hoy);
 $portal = $rol==='Paciente';
 $historial = $url==='historial';
 $turnos = $historial || ($portal && $inicio) ? $agenda->proximos($historial) : $agenda->dia($fecha);
@@ -9,8 +9,10 @@ $estados = array_count_values(array_column($turnos,'estado'));
 $edicion = $get->id('editar',false);
 $reserva = $edicion ? $agenda->turno($edicion) : null;
 $elegido = $portal ? $_SESSION['perfil'] : ($reserva['id_paciente'] ?? $get->id('paciente',false));
-$titulo = $inicio ? 'Hola, '.explode(' ',$_SESSION['nombre'])[0] : ($historial?'Mis turnos anteriores':'Agenda de turnos');
-$subtitulo = $inicio ? ($portal?'Estos son tus próximos turnos.':'Este es el resumen de tu jornada.') : ($historial?'Consultá tus últimas visitas.':larga($fecha));
+$iconosEstado = ['Pendiente'=>'clock-3','En Espera'=>'hourglass','En Curso'=>'stethoscope',
+    'Completada'=>'circle-check','Ausente'=>'user-round','Cancelada'=>'calendar-x'];
+$textoEstado = ['Pendiente'=>'Pendiente','En Espera'=>'En espera','En Curso'=>'En atención',
+    'Completada'=>'Completada','Ausente'=>'Ausente','Cancelada'=>'Cancelada'];
 $etiquetas = ['Pendiente'=>'ambar','En Espera'=>'azul','En Curso'=>'violeta','Completada'=>'verde','Ausente'=>'gris','Cancelada'=>'rojo'];
 $mes = new DateTimeImmutable(substr($fecha,0,7).'-01');
 $turnosPorCobertura = [];
@@ -20,30 +22,40 @@ foreach ($turnos as $t) {
     $turnosPorCobertura[$nombre] = ($turnosPorCobertura[$nombre]??0)+1;
 }
 arsort($turnosPorCobertura);
+$cantidadActivos = array_sum($turnosPorCobertura);
 ?>
+<?php if (!$inicio): ?>
 <div class="encabezado">
-    <div><h1><?= h($titulo) ?></h1><p><?= h($subtitulo) ?></p></div>
+    <div><h1><?= $historial?'Mis turnos anteriores':'Agenda de turnos' ?></h1><p><?= $historial?'Consultá tus últimas visitas.':larga($fecha) ?></p></div>
     <?php if ($recepcion || $portal): ?>
-        <button class="boton" data-abrir="reservar"><?= icono('plus') ?> <?= $edicion?'Reprogramar turno':'Nuevo turno' ?></button>
+        <button class="boton" data-abrir="reservar"><?= icono('calendar-plus') ?> <?= $edicion?'Reprogramar turno':'Nuevo turno' ?></button>
     <?php endif ?>
 </div>
+<?php endif ?>
 <?php if (!$historial && !$portal): ?>
-<div class="metricas">
+<div class="metricas" role="group" aria-label="Filtrar agenda por estado">
     <?php foreach ([
-        ['Turnos del día',count($turnos),'calendar-days','verde'],
-        ['En espera',$estados['En Espera']??0,'clock-3','azul'],
-        ['En atención',$estados['En Curso']??0,'activity','violeta'],
-        ['Completados',$estados['Completada']??0,'circle-check','menta']
-    ] as [$texto,$total,$dibujo,$color]): ?>
-    <div class="tarjeta metrica"><span class="insignia <?= $color ?>"><?= icono($dibujo) ?></span><div><span><?= $texto ?></span><strong><?= $total ?></strong></div></div>
+        ['Turnos del día','','calendar-days','info'],
+        ['En espera','En Espera','clock-3','espera'],
+        ['En atención','En Curso','stethoscope','violeta'],
+        ['Completados','Completada','circle-check','exito']
+    ] as [$texto,$filtro,$dibujo,$color]): ?>
+    <button type="button" class="metrica metrica-<?= $color ?>" data-resumen="<?= h($filtro) ?>"
+            aria-pressed="<?= $filtro===''?'true':'false' ?>" <?= !$turnos?'disabled':'' ?>>
+        <span class="simbolo"><?= icono($dibujo) ?></span>
+        <span><strong><?= $filtro===''?count($turnos):($estados[$filtro]??0) ?></strong><?= h($texto) ?></span>
+    </button>
     <?php endforeach ?>
 </div>
 <?php endif ?>
 <div class="columnas <?= $historial?'completo':'' ?>">
-<section class="tarjeta listado">
+<section class="tarjeta listado agenda<?= $portal?' portal-turnos':'' ?>">
     <div class="titulo-lista">
         <h2><?= $historial?'Historial':($inicio?($portal?'Próximos turnos':'Agenda de hoy'):'Turnos del día') ?></h2>
-        <?php if ($inicio): ?><a class="enlace" href="calendario">Ver agenda <?= icono('arrow-right') ?></a>
+        <?php if ($inicio && ($recepcion || $portal)): ?>
+            <button class="boton" data-abrir="reservar"><?= icono('calendar-plus') ?> <?= $edicion?'Reprogramar turno':'Nuevo turno' ?></button>
+        <?php elseif ($inicio): ?>
+            <a class="enlace" href="calendario">Ver agenda <?= icono('arrow-right') ?></a>
         <?php elseif (!$historial): ?>
         <div class="grupo">
             <a class="solo" aria-label="Día anterior" href="calendario?fecha=<?= date('Y-m-d',strtotime($fecha.' -1 day')) ?>"><?= icono('chevron-left') ?></a>
@@ -58,10 +70,15 @@ arsort($turnosPorCobertura);
             <?= busqueda($portal?'Buscar profesional o sede':'Buscar paciente o profesional') ?>
             <select data-estado aria-label="Filtrar estado">
                 <option value="">Todos los estados</option>
-                <?php foreach ($estados as $estado=>$cantidad): ?><option><?= h($estado) ?></option><?php endforeach ?>
+                <?php foreach ($textoEstado as $valor=>$texto): ?>
+                    <option value="<?= h($valor) ?>"><?= h($texto) ?></option>
+                <?php endforeach ?>
             </select>
         </div>
         <div class="filas">
+        <div class="guia-turnos" aria-hidden="true">
+            <span><?= $portal?'Turno':'Hora' ?></span><span><?= $portal?'Profesional':'Paciente' ?></span><span>Cobertura</span><span>Estado</span>
+        </div>
         <?php foreach ($turnos as $t):
             $id = $t['id']; $estado = $t['estado']; $dia = substr($t['inicio'],0,10);
             $nombre = $portal?$t['profesional']:$t['paciente'];
@@ -72,11 +89,11 @@ arsort($turnosPorCobertura);
             <span class="avatar tono<?= $t['id_paciente']%4 ?>"><?= iniciales($nombre) ?></span>
             <span class="datos"><strong><?= h($nombre) ?></strong><small><?= h($detalle) ?></small></span>
             <span class="cobertura"><?= h($t['obra_social_snapshot']??'Particular') ?></span>
-            <span class="estado <?= $etiquetas[$estado] ?>"><?= h($estado) ?></span><?= icono('chevron-right') ?>
+            <span class="estado <?= $etiquetas[$estado] ?>"><?= icono($iconosEstado[$estado]).h($textoEstado[$estado]) ?></span><?= icono('chevron-right') ?>
         </button>
         <?php require __DIR__.'/turno.php'; endforeach ?>
         </div>
-        <p class="vacio" hidden data-sin-resultados>Sin coincidencias para esos filtros.</p>
+        <p class="vacio" role="status" hidden data-sin-resultados>Sin coincidencias para esos filtros.</p>
     <?php else: ?>
         <div class="vacio"><span class="insignia"><?= icono('calendar-check') ?></span>
             <h3><?= $historial?'Todavía no hay turnos anteriores':($portal&&$inicio?'No tenés turnos próximos':'No hay turnos para este día') ?></h3>
@@ -84,10 +101,13 @@ arsort($turnosPorCobertura);
             <?php if ($recepcion||$portal): ?><button class="boton suave" data-abrir="reservar"><?= icono('calendar-plus') ?> Consultar horarios</button><?php endif ?>
         </div>
     <?php endif ?>
+    <?php if ($inicio && ($recepcion || $portal)): ?>
+        <a class="enlace pie-agenda" href="calendario">Ver agenda completa <?= icono('arrow-right') ?></a>
+    <?php endif ?>
 </section>
 <?php if (!$historial): ?>
 <div class="costado">
-    <section class="tarjeta calendario">
+    <section class="tarjeta calendario" aria-label="Calendario mensual">
         <div class="grupo">
             <h3><?= ucfirst(MESES[(int)$mes->format('n')]).' '.$mes->format('Y') ?></h3>
             <a class="solo" aria-label="Mes anterior" href="calendario?fecha=<?= $mes->modify('-1 month')->format('Y-m-d') ?>"><?= icono('chevron-left') ?></a>
@@ -104,12 +124,30 @@ arsort($turnosPorCobertura);
         </div>
     </section>
     <?php if ($recepcion): ?>
-    <section class="tarjeta distribucion"><h3>Turnos por cobertura</h3>
-        <?php if (!$turnosPorCobertura): ?><p>Sin turnos activos para esta fecha.</p><?php endif ?>
-        <?php foreach ($turnosPorCobertura as $nombre=>$total): ?>
-        <div class="separados"><span><?= h($nombre) ?></span><strong><?= $total ?></strong></div>
-        <progress value="<?= $total ?>" max="<?= array_sum($turnosPorCobertura) ?>"></progress>
-        <?php endforeach ?>
+    <section class="tarjeta distribucion">
+        <h3>Turnos por cobertura</h3>
+        <?php if (!$cantidadActivos): ?><p>Sin turnos activos para esta fecha.</p>
+        <?php else: ?>
+        <div class="mezcla">
+            <svg viewBox="0 0 100 100" class="anillo" aria-hidden="true">
+                <?php $avance=0; $indice=0; foreach ($turnosPorCobertura as $total):
+                    $porcentaje = 100*$total/$cantidadActivos; ?>
+                    <circle class="serie-<?= $indice++%6 ?>" cx="50" cy="50" r="41" pathLength="100" fill="none"
+                        transform="rotate(-90 50 50)" stroke-width="13" stroke="currentColor"
+                        stroke-dasharray="<?= $porcentaje ?> 100" stroke-dashoffset="<?= -$avance ?>"/>
+                <?php $avance+=$porcentaje; endforeach ?>
+                <text x="50" y="57" text-anchor="middle" fill="currentColor"><?= $cantidadActivos ?></text>
+            </svg>
+            <ul>
+                <?php $indice=0; foreach ($turnosPorCobertura as $nombre=>$total): ?>
+                <li><i class="serie-<?= $indice++%6 ?>" aria-hidden="true"></i><span><?= h($nombre) ?></span><strong><?= $total ?></strong></li>
+                <?php endforeach ?>
+            </ul>
+        </div>
+        <?php endif ?>
+        <?php if (count($turnos)>$cantidadActivos): ?>
+            <p class="leyenda">Se excluyen cancelaciones y ausencias.</p>
+        <?php endif ?>
         <a class="enlace" href="obras-sociales">Obras sociales <?= icono('arrow-right') ?></a>
     </section>
     <?php elseif ($portal): ?>

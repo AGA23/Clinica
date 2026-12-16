@@ -10,6 +10,7 @@ final class Coberturas
 
     public function catalogo(): array
     {
+        Sesion::exigir(Sesion::RECEPCION);
         $obras = $this->db->lista("SELECT o.*, (SELECT COUNT(DISTINCT pc.id_paciente)
             FROM paciente_cobertura pc LEFT JOIN planes_obras po ON pc.id_plan=po.id
             WHERE pc.id_obra_social=o.id AND pc.activa=1 AND o.activo=1 AND (pc.id_plan IS NULL OR po.activo=1)
@@ -63,6 +64,11 @@ final class Coberturas
 
     public function afiliaciones(int $paciente): array
     {
+        if ($_SESSION['rol']==='Paciente') {
+            if ($_SESSION['perfil']!==$paciente) Sesion::denegar();
+        } else {
+            Sesion::exigir(Sesion::RECEPCION);
+        }
         return $this->db->lista("SELECT pc.*,o.nombre,po.nombre_plan,
             (pc.activa=1 AND o.activo=1 AND (pc.id_plan IS NULL OR po.activo=1)) habilitada
             FROM paciente_cobertura pc JOIN obras_sociales o ON o.id=pc.id_obra_social
