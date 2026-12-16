@@ -168,7 +168,7 @@ class DoctoresC {
                 $datos_usuario = [
                     "usuario" => trim($_POST['usuario_editar']),
                     "email"   => trim($_POST['email_editar'] ?? ''),
-                    "clave"   => !empty(trim($_POST['clave_editar'])) ? password_hash(trim($_POST['clave_editar']), PASSWORD_DEFAULT) : null
+                    "clave"   => ($_POST['clave_editar'] ?? '') !== '' ? password_hash($_POST['clave_editar'], PASSWORD_DEFAULT) : null
                 ];
 
                 $datos_perfil = [

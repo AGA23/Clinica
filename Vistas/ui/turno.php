@@ -12,7 +12,28 @@
         <?php if ($t['coseguro']!==null): ?><dt>Coseguro</dt><dd>ARS <?= number_format((float)$t['coseguro'],2,',','.') ?></dd><?php endif ?>
         <?php endif ?>
     </dl>
-    <?php if ($recepcion && $t['id_cobertura_aplicada'] && in_array($estado,['Pendiente','En Espera'],true)): ?>
+    <?php if ($recepcion && in_array($estado,['Pendiente','En Espera'],true)): ?>
+        <?php if (!$t['vigente']): ?>
+            <div class="aviso mal" role="alert"><?= icono('shield-alert') ?> La afiliación no está vigente para esta fecha. Actualizá la cobertura del turno antes de registrar la llegada.</div>
+        <?php endif ?>
+        <details class="verificacion" data-cambiar-cobertura data-paciente="<?= $t['id_paciente'] ?>"
+            data-dia="<?= h($dia) ?>" data-actual="<?= h($t['id_cobertura_aplicada']??'particular') ?>">
+            <summary><?= icono('shield-plus') ?> Cambiar cobertura del turno</summary>
+            <p>Se conservan la fecha, el horario y el profesional. La autorización anterior queda en el historial.</p>
+            <form method="post" class="formulario" data-confirmar="¿Confirmás el cambio de cobertura para este turno? La autorización anterior dejará de aplicarse.">
+                <?= csrf('cambiarCobertura',$t) ?>
+                <label class="todo">Nueva cobertura
+                    <select name="cobertura" required disabled><option value="">Consultando…</option></select>
+                </label>
+                <small class="todo" data-resultado role="status"></small>
+                <div class="todo separados">
+                    <a class="enlace" href="pacientes?id=<?= $t['id_paciente'] ?>">Ver ficha</a>
+                    <button class="boton suave" disabled>Guardar cobertura</button>
+                </div>
+            </form>
+        </details>
+    <?php endif ?>
+    <?php if ($recepcion && $t['vigente'] && $t['id_cobertura_aplicada'] && in_array($estado,['Pendiente','En Espera'],true)): ?>
         <details class="verificacion"><summary>Registrar verificación de cobertura</summary>
             <p>Ingresá la respuesta obtenida de la entidad. Si cambia el turno, repetí la verificación.</p>
             <form class="formulario" method="post">
@@ -30,7 +51,7 @@
     <?php if ($estado==='Pendiente' && ($recepcion || ($portal && strtotime($t['inicio'])>time()))): ?>
         <a class="boton secundario" href="calendario?fecha=<?= $dia ?>&amp;editar=<?= $id ?>"><?= icono('calendar-clock') ?> Reprogramar</a>
     <?php endif ?>
-    <?php if ($dia===$hoy && $recepcion && $estado==='Pendiente'): ?>
+    <?php if ($dia===$hoy && $recepcion && $t['vigente'] && $estado==='Pendiente'): ?>
         <form method="post"><?= csrf('recibir',$t).oculto('fecha',$dia) ?><button class="boton">Registrar llegada</button></form>
     <?php endif ?>
     <?php if ($recepcion && $estado==='Pendiente' && strtotime($t['fin'])<=time()): ?>

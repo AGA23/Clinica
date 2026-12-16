@@ -64,9 +64,11 @@ Para una instalación manual vacía, el orden es [bd_clinica_fase1.sql](bd_clini
 | Profesional | Agenda propia, antecedentes durante la atención, evoluciones y anexos propios. |
 | Paciente | Sus turnos, coberturas, antecedentes informados, evoluciones cerradas, solicitud de copia y preferencia de correo. |
 
-La agenda usa la hora de Buenos Aires. El portal ofrece turnos nuevos de 30 minutos. Recepción puede definir otras duraciones. Las ausencias se registran manualmente. Las afiliaciones se renuevan dando de baja la anterior y agregando otra. Revisá los turnos pendientes después de cada cambio. Los datos de la cobertura de un turno se conservan. Reprogramar obliga a verificar nuevamente la autorización.
+La agenda usa la hora de Buenos Aires. El portal ofrece turnos nuevos de 30 minutos. Recepción puede definir otras duraciones. La disponibilidad cruza los horarios del profesional, del consultorio y del paciente, incluso si el paciente tiene otro turno en otra sede. Ante una falla de conexión usá **Reintentar consulta**. Si otra persona ocupó el horario mientras completabas el formulario, revisá los datos recuperados y elegí una nueva hora. Las ausencias se registran manualmente.
 
-Los recordatorios están desactivados por defecto. El paciente puede aceptarlos o revocarlos en **Mi cuenta**. `docker compose exec -T web php cron/enviar_recordatorios.php` solo cuenta pendientes. Para envío real, configurá las variables SMTP, STARTTLS en puerto 587, una plantilla sin datos clínicos y un programador externo con el argumento `--enviar`. Verificá destinatarios, fallas y posibles duplicados ante interrupciones. El servicio web no programa el envío.
+Las afiliaciones se renuevan dando de baja la anterior y agregando otra. Para corregir un turno pendiente o en espera, abrí **Cambiar cobertura del turno** y elegí una afiliación vigente o atención particular. Se conservan horario, profesional y llegada. La agenda señala los turnos que requieren revisar la cobertura antes de registrar la llegada. Cambiar de plan o reprogramar conserva las verificaciones anteriores en el historial y exige volver a verificar la autorización con la entidad.
+
+Los recordatorios están desactivados por defecto. El paciente puede aceptarlos o revocarlos en **Mi cuenta**. `docker compose exec -T web php cron/enviar_recordatorios.php` cuenta hasta 100 pendientes por lote. Para envío real, configurá las variables SMTP, STARTTLS en puerto 587, una plantilla sin datos clínicos y un programador externo con el argumento `--enviar`. El proceso vuelve a comprobar el turno y el consentimiento antes de cada entrega. Registra los avisos confirmados y omite turnos modificados mientras recorre el lote. Revisá los fallos antes de reintentar. Una interrupción entre la aceptación de SMTP y el registro en MariaDB puede causar un duplicado.
 
 ## Arquitectura y pruebas
 
@@ -76,26 +78,30 @@ El panel administrativo utiliza [AdminLTE 4.10.5](https://github.com/ColorlibHQ/
 
 Usá `node tests/arquitectura.cjs` para comprobar la separación de las vistas y servicios, las rutas de recursos, los atributos de Bootstrap y las sumas del panel. Esta prueba funciona sin servidor. Para comprobar las dependencias PHP, ejecutá `docker compose exec -T web composer audit --locked`. Si una red institucional utiliza una autoridad certificadora propia, Docker BuildKit admite el secreto de compilación opcional `ca` con el paquete de certificados de confianza.
 
-Ejecutá las siguientes comprobaciones **solo en una base de pruebas**.
+### Verificación aislada
 
-```bash
-docker compose exec -T -e CLINICA_PRUEBA=1 web php < tests/integracion.php
-docker compose exec -T web php cron/enviar_recordatorios.php
-```
-
-El primer comando revierte los registros creados. Los contadores de autoincremento pueden avanzar. Para probar la interfaz con Node.js y Chromium, partí del ejemplo de cuatro perfiles. Este recorrido **deja datos ficticios** en la base. Ingresá la clave de demostración cuando la solicite la terminal.
+Desde la raíz del repositorio, usá Bash, Docker con Compose v2 y BuildKit, Node.js, npm, OpenSSL, curl, cmp y awk. Para instalar Playwright y Chromium en el entorno de desarrollo y ejecutar la batería completa, corré lo siguiente.
 
 ```bash
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
-read -rs -p "Clave de demostración " CLAVE_DEMO
-CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/recorrido.cjs
-CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/temas.cjs
-CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/perfiles.cjs
-CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/atencion.cjs
-unset CLAVE_DEMO
+bash tests/verificar.sh
 ```
 
-El recorrido cubre controles de formulario, alta de entidad, plan y paciente, reserva, autorización, reprogramación, cancelación, descarga de Excel, acceso por rol, CSRF, solicitudes de copia y ancho móvil. La prueba de temas verifica los filtros, el teclado, los gráficos y la persistencia entre pestañas y sesiones. La de perfiles revisa las rutas visibles y prohibidas de cada rol, formularios y diálogos. Ejecutá la de atención el mismo día que cargaste la demostración. Consume un turno pendiente del ejemplo, carga un tratamiento y una presentación ficticios, registra la llegada, cierra la atención y agrega un anexo. También verifica que otro paciente no vea la atención y que pueda reservar y cancelar su propio turno.
+Si ya tenés Playwright y un ejecutable compatible, podés usar `CHROMIUM=/usr/bin/chromium bash tests/verificar.sh`. La variable opcional `CLINICA_CA` indica la ruta al paquete de certificados para la compilación.
+
+[El script](tests/verificar.sh) crea un proyecto de Compose con nombre, puerto local y contraseñas temporales. Omite el archivo `.env`, desactiva SMTP y prepara una [base en memoria](tests/compose.yaml) con el SQL de fase 1, la migración y los permisos. Genera pacientes y personal de ensayo. Revisa la arquitectura, la sintaxis, las extensiones PHP y los recursos de AdminLTE. Corre las pruebas de integración y siete recorridos en Chromium. Al salir, retira los contenedores, la red, la imagen web y los volúmenes de ese proyecto.
+
+El script ensaya además la migración en una segunda base temporal con datos ficticios previos. Usa por defecto el esquema del repositorio. Para comprobar otra copia del esquema vacío de fase 1, usá `CLINICA_FASE1=/ruta/bd_clinica_fase1.sql bash tests/verificar.sh`. Indicá únicamente un SQL de confianza, revisado y sin datos de pacientes. Se importa con permisos de administración dentro del contenedor de prueba.
+
+Para una prueba puntual, usá únicamente una instalación de demostración descartable. Las pruebas del navegador modifican sus datos. Atención necesita turnos pendientes del día y documentos necesita las transcripciones de [la demostración actual](tests/demo.php). La prueba de integración requiere una base sin avisos pendientes. Revierte sus escrituras dentro de la transacción, aunque los contadores de autoincremento pueden avanzar.
+
+```bash
+docker compose exec -T -e CLINICA_PRUEBA=1 web php < tests/integracion.php
+docker compose exec -T web php cron/enviar_recordatorios.php
+read -rs -p "Clave de demostración " CLAVE_DEMO
+CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/perfiles.cjs
+unset CLAVE_DEMO
+```
 
 El [registro de pruebas](docs/verificacion.md) detalla los resultados y límites de esta revisión. Las fuentes Manrope y Source Serif 4, Phosphor Icons y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).

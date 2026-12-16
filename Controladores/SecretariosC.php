@@ -160,7 +160,7 @@ class SecretariosC
         ];
 
         // Solo enviar clave si el admin escribió una nueva
-        $claveNueva = trim((string) ($_POST["claveE"] ?? ''));
+        $claveNueva = $_POST["claveE"] ?? '';
         if ($claveNueva !== '') {
             $datosC["clave"] = $claveNueva; // el modelo la hashea
         }

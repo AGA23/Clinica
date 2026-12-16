@@ -62,13 +62,32 @@ final class Coberturas
         return 'Catálogo actualizado.';
     }
 
-    public function afiliaciones(int $paciente): array
+    private function validarAcceso(int $paciente): void
     {
         if ($_SESSION['rol']==='Paciente') {
             if ($_SESSION['perfil']!==$paciente) Sesion::denegar();
         } else {
             Sesion::exigir(Sesion::RECEPCION);
         }
+    }
+
+    // La verificación definitiva se realiza al escribir el turno, dentro de la transacción.
+    public const HABILITADAS = " FROM paciente_cobertura pc
+        JOIN obras_sociales os ON os.id=pc.id_obra_social AND os.activo=1 AND os.tipo<>'particular'
+        LEFT JOIN planes_obras po ON po.id=pc.id_plan AND po.id_obra_social=os.id AND po.activo=1
+        WHERE pc.activa=1 AND (pc.id_plan IS NULL OR po.id IS NOT NULL)";
+
+    public function disponibles(int $paciente, string $fecha): array
+    {
+        $this->validarAcceso($paciente);
+        return $this->db->lista("SELECT pc.id,os.nombre,po.nombre_plan,pc.numero_afiliado".self::HABILITADAS.
+            " AND pc.id_paciente=? AND (pc.desde IS NULL OR pc.desde<=?) AND (pc.hasta IS NULL OR pc.hasta>=?)
+              ORDER BY os.nombre,po.nombre_plan,pc.id",[$paciente,$fecha,$fecha]);
+    }
+
+    public function afiliaciones(int $paciente): array
+    {
+        $this->validarAcceso($paciente);
         return $this->db->lista("SELECT pc.*,o.nombre,po.nombre_plan,
             (pc.activa=1 AND o.activo=1 AND (pc.id_plan IS NULL OR po.activo=1)) habilitada
             FROM paciente_cobertura pc JOIN obras_sociales o ON o.id=pc.id_obra_social

@@ -88,41 +88,86 @@ async function pedir(datos) {
     if (!respuesta.ok) throw new Error('No se pudo consultar la agenda.');
     return respuesta.json();
 }
+function cargarCoberturas(select, planes, seleccion, excluir = '') {
+    select.replaceChildren(new Option('Seleccioná la cobertura',''));
+    if (excluir !== 'particular') select.add(new Option('Particular','particular'));
+    for (const plan of planes) {
+        if (String(plan.id) === excluir) continue;
+        const texto = [plan.nombre,plan.nombre_plan,plan.numero_afiliado].filter(Boolean).join(' · ');
+        select.add(new Option(texto,plan.id));
+    }
+    if (seleccion && Array.from(select.options).some(o => o.value === seleccion)) select.value = seleccion;
+}
+
+document.querySelectorAll('[data-cambiar-cobertura]').forEach(detalle => {
+    const select = detalle.querySelector('select');
+    const guardar = detalle.querySelector('button');
+    const mensaje = detalle.querySelector('[data-resultado]');
+    let consulta = 0;
+    select.addEventListener('change', () => { guardar.disabled = !select.value; });
+    detalle.addEventListener('toggle', async () => {
+        const n = ++consulta;
+        if (!detalle.open) return;
+        const {paciente,dia,actual} = detalle.dataset;
+        guardar.disabled = select.disabled = true;
+        select.replaceChildren(new Option('Consultando…',''));
+        mensaje.textContent = '';
+        try {
+            const planes = await pedir({accion:'afiliaciones',paciente,fecha:dia});
+            if (consulta !== n) return;
+            cargarCoberturas(select,planes,'',actual);
+            select.disabled = select.options.length === 1;
+            mensaje.textContent = select.disabled ? 'No hay otras coberturas vigentes. Revisá las afiliaciones en la ficha.' :
+                'Confirmá la elección con el paciente antes de guardar.';
+        } catch {
+            if (consulta !== n) return;
+            select.replaceChildren(new Option('Sin conexión',''));
+            mensaje.textContent = 'No se pudo consultar la ficha. Cerrá y volvé a abrir esta sección.';
+        }
+    });
+});
 const reserva = document.getElementById('form-turno');
 let solicitud = 0;
 async function actualizarReserva() {
     if (!reserva) return;
     const n = ++solicitud;
+    reserva.querySelector('[data-reintentar]').hidden = true;
     const f = reserva.elements;
     const mensaje = reserva.querySelector('[data-resultado]');
-    const boton = reserva.querySelector('button');
+    const boton = reserva.querySelector('[type=submit]');
     boton.disabled = true;
     const cobertura = f.cobertura.value || reserva.dataset.previo;
     const hora = f.hora.value;
     f.hora.replaceChildren(new Option('Consultando horarios…',''));
     f.cobertura.replaceChildren(new Option('Elegí un paciente',''));
     f.sede.value = f.doctor.selectedOptions[0].dataset.sede;
-    if (!f.fecha.value) return;
+    if (!f.fecha.value) {
+        f.hora.replaceChildren(new Option('Elegí una fecha',''));
+        mensaje.textContent = 'Completá la fecha del turno.';
+        return;
+    }
     try {
         const [horarios,planes] = await Promise.all([
-            pedir({accion:'horarios',doctor:f.doctor.value,sede:f.sede.value,fecha:f.fecha.value,duracion:f.duracion.value,id:f.id?.value||''}),
+            pedir({accion:'horarios',paciente:f.paciente.value,doctor:f.doctor.value,sede:f.sede.value,fecha:f.fecha.value,duracion:f.duracion.value,id:f.id?.value||''}),
             f.paciente.value ? pedir({accion:'afiliaciones',paciente:f.paciente.value,fecha:f.fecha.value}) : []
         ]);
         if (solicitud !== n) return;
         f.hora.replaceChildren(new Option(horarios.length?'Elegí un horario':'Sin horarios disponibles',''));
         horarios.forEach(h => f.hora.add(new Option(h,h,false,h===hora)));
         if (f.paciente.value) {
-            f.cobertura.replaceChildren(new Option('Seleccioná la cobertura',''),new Option('Particular','particular'));
-            planes.forEach(p => f.cobertura.add(new Option([p.nombre,p.nombre_plan,p.numero_afiliado].filter(Boolean).join(' · '),p.id,false,String(p.id)===cobertura)));
-            if (cobertura==='particular' || (!cobertura && !planes.length)) f.cobertura.value='particular';
+            cargarCoberturas(f.cobertura,planes,cobertura || (planes.length ? '' : 'particular'));
         }
         mensaje.textContent = horarios.length ? 'Vigencia según la ficha local. Confirmá la autorización con la entidad.' : 'Probá otra fecha, profesional o duración.';
         boton.disabled = !horarios.length || !f.paciente.value;
     } catch {
-        if (n===solicitud) mensaje.textContent='No se pudieron cargar las opciones. Revisá tu conexión y la sesión.';
+        if (n!==solicitud) return;
+        f.hora.replaceChildren(new Option('Consulta no disponible',''));
+        mensaje.textContent = 'No se pudieron cargar las opciones. Revisá tu conexión y la sesión.';
+        reserva.querySelector('[data-reintentar]').hidden = false;
     }
 }
 if (reserva) {
+    reserva.querySelector('[data-reintentar]').addEventListener('click',actualizarReserva);
     for (const campo of ['paciente','doctor','fecha','duracion']) reserva.elements[campo].addEventListener('change',actualizarReserva);
     let espera, consulta=0;
     reserva.querySelector('[data-buscar]')?.addEventListener('input', e => {
@@ -132,7 +177,7 @@ if (reserva) {
         clearTimeout(espera);
         select.replaceChildren(new Option('Ingresá al menos dos caracteres',''));
         ++solicitud;
-        reserva.querySelector('button').disabled = true;
+        reserva.querySelector('[type=submit]').disabled = true;
         reserva.elements.cobertura.replaceChildren();
         if (texto.length<2) return;
         espera = setTimeout(async () => {
@@ -156,19 +201,35 @@ let restaurado = false;
 if (reintento) {
     const valores = JSON.parse(reintento.dataset.reintento);
     for (const form of document.querySelectorAll('form[method="post"]')) {
-        if (!valores.accion || valores.accion === 'reservar') break;
+        if (!valores.accion) break;
         if (!['accion','id','version','anterior'].every(k =>
             (form.elements.namedItem(k)?.value || '') === (valores[k] || ''))) continue;
-        for (const campo of form.elements) {
-            if (!Object.hasOwn(valores, campo.name) || ['hidden','password'].includes(campo.type)) continue;
-            campo.value = valores[campo.name];
-            if (campo.name === 'obra') campo.dispatchEvent(new Event('change'));
+        if (form === reserva) {
+            const f = form.elements;
+            const profesional = Array.from(f.doctor.options).find(o =>
+                o.value === valores.doctor && o.dataset.sede === valores.sede);
+            if (!profesional || f.paciente.value !== valores.paciente) continue;
+            profesional.selected = true;
+            if (valores.fecha >= f.fecha.min) f.fecha.value = valores.fecha;
+            if (Array.from(f.duracion.options).some(o => o.value === valores.duracion)) {
+                f.duracion.value = valores.duracion;
+            }
+            // Volver a consultar la vigencia y los horarios. La hora requiere una elección nueva.
+            form.dataset.previo = valores.cobertura || '';
+        } else {
+            for (const campo of form.elements) {
+                if (!Object.hasOwn(valores, campo.name) || ['hidden','password'].includes(campo.type)) continue;
+                campo.value = valores[campo.name];
+                if (campo.name === 'obra') campo.dispatchEvent(new Event('change'));
+            }
         }
         const detalle = form.closest('details');
         if (detalle) detalle.open = true;
         const dialogo = form.closest('dialog');
         if (dialogo) {
-            form.prepend(document.querySelector('.aviso.mal').cloneNode(true));
+            const alerta = document.querySelector('.aviso.mal').cloneNode(true);
+            alerta.classList.add('todo');
+            form.prepend(alerta);
             mostrar(dialogo);
         } else form.scrollIntoView({block:'center'});
         restaurado = true;

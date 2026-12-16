@@ -49,7 +49,12 @@ $db->transaccion(function () use ($db,$clave) {
         if ($i<5) $db->consulta("UPDATE citas SET estado='En Espera',hora_llegada=inicio WHERE id=?",[$cita]);
         if ($i<3) $db->consulta("UPDATE citas SET estado='En Curso',hora_atencion=inicio,modificado_por=? WHERE id=?",[$usuarios['doctor'],$cita]);
         if ($i<2) {
-            $db->consulta("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Consulta ficticia de demostración.')",[$cita]);
+            $atencion=$db->insertar("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Consulta ficticia de demostración.')",[$cita]);
+            // Documentos heredados de prueba sin indicaciones clínicas ni validez asistencial.
+            foreach (['receta','orden','certificado'] as $tipo) {
+                $db->consulta("INSERT INTO atencion_$tipo(id_atencion,texto_final,uuid) VALUES(?,?,UUID())",
+                    [$atencion,'<p>Documento ficticio de ensayo.</p><p>Sin validez.</p>']);
+            }
             $db->consulta("UPDATE citas SET estado='Completada',hora_fin_real=fin WHERE id=?",[$cita]);
         }
     }

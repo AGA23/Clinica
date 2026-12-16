@@ -28,6 +28,7 @@
             <div class="insignia"><?= icono('lock-keyhole') ?></div>
             <h2>Iniciar sesión</h2>
             <p>Ingresá con tu cuenta para continuar.</p>
+            <?php if ($claveActualizada): ?><div role="status" class="aviso">Contraseña actualizada. Ingresá con tu nueva clave.</div><?php endif ?>
             <?php if ($error): ?><div role="alert" class="aviso mal"><?= h($error) ?></div><?php endif ?>
             <label>Usuario
                 <span class="campo"><?= icono('user-round') ?><input name="usuario-Ing" maxlength="100" autocomplete="username" placeholder="Tu usuario" required></span>

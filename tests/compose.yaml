@@ -1,0 +1,11 @@
+# Volumen efímero solo para la base de datos sintética de verificar.sh.
+services:
+  db:
+    restart: "no"
+    volumes:
+      - type: tmpfs
+        target: /var/lib/mysql
+        tmpfs:
+          size: 536870912
+  web:
+    restart: "no"

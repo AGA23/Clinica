@@ -31,7 +31,7 @@ async function probar() {
         const profesional = await ingresar('doctor');
         const paciente = await ingresar('paciente');
         const pendiente = recepcion.locator('.turno[data-valor=Pendiente]')
-            .filter({hasText:/Andrés Ferreyra|Carolina Méndez|Manuel Ríos/}).first();
+            .filter({hasText:/Andrés Ferreyra|Manuel Ríos/}).first();
         assert.ok(await pendiente.count(),'Se requieren turnos pendientes de la demostración de hoy.');
         assert.match(await paciente.locator('.cuenta').innerText(),/Lucía Acosta/);
         const turno = await pendiente.getAttribute('data-abrir');
@@ -57,6 +57,22 @@ async function probar() {
         console.log('Administración de tratamientos, medicamentos y presentaciones verificada.');
 
         await pendiente.click();
+        const cambio = recepcion.locator('dialog[open] [data-cambiar-cobertura]');
+        const cobertura = await cambio.getAttribute('data-actual');
+        assert.notEqual(cobertura,'particular');
+        await cambio.locator('summary').click();
+        await cambio.locator('a[href^="pacientes"]').click();
+        await enviar(recepcion,'form:has([value=baja]) button');
+        await recepcion.goto(base+'inicio');
+        await pendiente.click();
+        await recepcion.locator('dialog[open] [role=alert]').filter({hasText:'no está vigente'}).waitFor();
+        assert.equal(await recepcion.locator('dialog[open] [value=recibir]').count(),0);
+        await cambio.locator('summary').click();
+        await cambio.locator('select').selectOption('particular');
+        await enviar(recepcion,'dialog[open] [data-cambiar-cobertura] button');
+        await pendiente.click();
+        assert.equal(await cambio.getAttribute('data-actual'),'particular');
+        console.log('Baja de afiliación y corrección antes de la llegada verificadas.');
         await enviar(recepcion,'dialog[open] form:has([value=recibir]) button');
         await profesional.reload();
         await profesional.click('[data-abrir="'+turno+'"]');
@@ -89,7 +105,7 @@ async function probar() {
         await f.locator('[name=hora] option:nth-child(2)').waitFor({state:'attached'});
         await f.locator('[name=hora]').selectOption({index:1});
         await f.locator('[name=cobertura]').selectOption('particular');
-        await enviar(paciente,'#form-turno button');
+        await enviar(paciente,'#form-turno button[type=submit]');
         const nuevo = paciente.locator('.turno[data-valor=Pendiente]').filter({hasText:'Particular'}).first();
         await nuevo.click();
         await paciente.click('dialog[open] .cancelacion summary');

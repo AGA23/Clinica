@@ -39,6 +39,8 @@ final class Aplicacion
         if (!is_string($url)) Sesion::denegar(404);
         if (empty($_SESSION['Ingresar'])) {
             $error = null;
+            $claveActualizada = $_SESSION['clave_actualizada'] ?? false;
+            unset($_SESSION['clave_actualizada']);
             if ($post && isset($_POST['usuario-Ing'])) {
                 if (is_string($_POST['usuario-Ing']) && is_string($_POST['clave-Ing']??null)
                     && Sesion::entrar($db,$_POST['usuario-Ing'],$_POST['clave-Ing'])) self::ir('inicio');
@@ -79,10 +81,12 @@ final class Aplicacion
         unset($_SESSION['aviso']);
         $error = null;
         if ($legacy && $post && in_array($url,['admins','secretarios','doctores'],true)) {
-            $clave = $_POST['clave'] ?? $_POST['clave_editar'] ?? $_POST['claveE'] ?? '';
             $alta = isset($_POST['crear_admin']) || isset($_POST['crear_doctor']) || isset($_POST['crearSecretario']);
-            if (!is_string($clave) || (($alta || $clave!=='') && (strlen(trim($clave))<12 || strlen($clave)>72))) {
-                $_SESSION['aviso'] = 'Ingresá una contraseña de 12 a 72 bytes.';
+            $campo = $alta ? 'clave' : ($url==='secretarios' ? 'claveE' : 'clave_editar');
+            try {
+                (new Entrada($_POST))->claveNueva($campo,!$alta);
+            } catch (DomainException $ex) {
+                $_SESSION['aviso'] = $ex->getMessage();
                 self::ir($url);
             }
         }
@@ -90,7 +94,12 @@ final class Aplicacion
             try {
                 $e = new Entrada($_POST);
                 [$mensaje,$destino] = $db->transaccion(fn()=> $this->procesar($url,$e));
-                $_SESSION['aviso'] = $mensaje;
+                if ($url==='perfil' && $e->texto('accion',40)==='clave') {
+                    Sesion::limpiar();
+                    $_SESSION['clave_actualizada'] = true;
+                } else {
+                    $_SESSION['aviso'] = $mensaje;
+                }
                 self::ir($destino);
             } catch (DomainException $ex) {
                 $error = $ex->getMessage();
@@ -126,10 +135,13 @@ final class Aplicacion
                 $id = $pacientes->guardar($e);
                 return ['Ficha guardada.','pacientes?id='.$id];
             case 'portal':
-                $pacientes->portal($e,is_string($_POST['clave']??null)?$_POST['clave']:'');
+                $pacientes->portal($e);
                 return ['Acceso habilitado.','pacientes?id='.$e->id()];
             case 'afiliar': case 'baja':
                 return [$obras->cambiar($e,$accion==='afiliar'),'pacientes?id='.$e->id('paciente')];
+            case 'cambiarCobertura':
+                $fecha = $agenda->cambiarCobertura($e);
+                return ['Cobertura actualizada. Revisá si requiere autorización.','calendario?fecha='.$fecha];
             case 'verificar':
                 return [$agenda->verificar($e),'calendario?fecha='.$e->fecha('fecha')];
             case 'reservar':
@@ -151,11 +163,11 @@ final class Aplicacion
                 $this->db->auditar($activar?'Aceptar correos':'Revocar correos','paciente',$_SESSION['perfil']);
                 return ['Preferencias de correo guardadas.','perfil'];
             case 'clave':
+                if ($url!=='perfil') Sesion::denegar();
                 $actual = $_POST['actual']??null;
-                $nueva = $_POST['nueva']??null;
+                $nueva = $e->claveNueva('nueva');
                 $datos = $this->db->fila('SELECT clave FROM usuarios WHERE id=? FOR UPDATE',[$_SESSION['id']]);
-                if (!is_string($actual) || !password_verify($actual,$datos['clave']) ||
-                    !is_string($nueva) || strlen($nueva)<12 || strlen($nueva)>72 || $actual===$nueva) {
+                if (!is_string($actual) || !password_verify($actual,$datos['clave']) || $actual===$nueva) {
                     throw new DomainException('Verificá tu clave actual y usá una nueva de 12 a 72 bytes.');
                 }
                 $this->db->consulta('UPDATE usuarios SET clave=? WHERE id=?',[password_hash($nueva,PASSWORD_DEFAULT),$_SESSION['id']]);
@@ -173,8 +185,8 @@ final class Aplicacion
             $accion = $e->opcion('accion',['horarios','afiliaciones','buscar']);
             if ($accion==='horarios') {
                 $id = $e->id('id',false);
-                if ($id) $agenda->turno($id);
-                $datos = $agenda->horarios($e->id('doctor'),$e->id('sede'),$e->fecha('fecha'),$e->id('duracion'),$id);
+                $paciente = $id ? $agenda->turno($id)['id_paciente'] : $e->id('paciente',false);
+                $datos = $agenda->horarios($e->id('doctor'),$e->id('sede'),$e->fecha('fecha'),$e->id('duracion'),$id,$paciente);
             } elseif ($accion==='buscar') {
                 Sesion::exigir(Sesion::RECEPCION);
                 $datos = (new Pacientes($this->db))->buscar($e->texto('buscar',100,true),1);
@@ -182,8 +194,7 @@ final class Aplicacion
             } else {
                 $id = $_SESSION['rol']==='Paciente' ? $_SESSION['perfil'] : $e->id('paciente');
                 $fecha = $e->fecha('fecha');
-                $datos = array_values(array_filter((new Coberturas($this->db))->afiliaciones($id),
-                    static fn($a)=>$a['habilitada'] && (!$a['desde']||$a['desde']<=$fecha) && (!$a['hasta']||$a['hasta']>=$fecha)));
+                $datos = (new Coberturas($this->db))->disponibles($id,$fecha);
                 $this->db->auditar('Coberturas disponibles','paciente',$id);
             }
             echo json_encode($datos,JSON_THROW_ON_ERROR);

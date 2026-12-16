@@ -98,7 +98,7 @@ class AdminC
                 'apellido' => trim($_POST['apellido'] ?? ''),
                 'usuario'  => trim($_POST['usuario']  ?? ''),
                 'email'    => trim($_POST['usuario']  ?? '') . '@clinic.local',
-                'clave'    => password_hash(trim($_POST['clave'] ?? ''), PASSWORD_DEFAULT),
+                'clave'    => password_hash($_POST['clave'], PASSWORD_DEFAULT),
             ];
 
             AdminM::CrearAdminM($datos);
@@ -142,8 +142,8 @@ class AdminC
             // Traer el perfil actual para conservar la foto
             $perfilActual = AdminM::ObtenerPerfilAdminPorUsuarioIdM((int) $idUsuario);
 
-            $clave = !empty(trim($_POST['clave_editar'] ?? ''))
-                ? password_hash(trim($_POST['clave_editar']), PASSWORD_DEFAULT)
+            $clave = ($_POST['clave_editar'] ?? '') !== ''
+                ? password_hash($_POST['clave_editar'], PASSWORD_DEFAULT)
                 : null;
 
             $datos = [

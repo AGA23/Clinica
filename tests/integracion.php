@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Clinica\{Agenda, Coberturas, Db, Entrada, Historia, Pacientes};
+use Clinica\{Agenda, Coberturas, Db, Entrada, Historia, Pacientes, Recordatorios};
 
 if (PHP_SAPI !== 'cli' || getenv('CLINICA_PRUEBA')!=='1') exit(2);
 require getcwd().'/loader.php';
@@ -47,6 +47,12 @@ try {
     comprobar(datos(['cuit'=>'30-50001091-2'])->cuit()==='30500010912','CUIT normalizado');
     rechaza(fn()=>datos(['cuit'=>'30-50001091-3'])->cuit(),'dígito de control incorrecto','dominio');
     rechaza(fn()=>datos(['fecha'=>'2025-02-29'])->fecha('fecha'),'fecha imposible','dominio');
+    $espacios = ' '.bin2hex(random_bytes(10)).' ';
+    comprobar(datos(['clave'=>$espacios])->claveNueva('clave')===$espacios,'la contraseña conserva sus espacios');
+    comprobar(datos([])->claveNueva('clave',true)==='','edición sin cambio de contraseña');
+    foreach (['corta'=>str_repeat('z',11),'larga'=>str_repeat('á',37),'vacía'=>str_repeat(' ',14),'con byte nulo'=>$espacios."\0"] as $caso=>$clave) {
+        rechaza(fn()=>datos(['clave'=>$clave])->claveNueva('clave'),'contraseña '.$caso,'dominio');
+    }
     foreach (['Administrador','Doctor','Paciente','Secretario'] as $rol) {
         $uid[$rol]=$db->insertar('INSERT INTO usuarios(usuario,clave,rol) VALUES(?,?,?)',[$rol.$nombre,'!', $rol]);
     }
@@ -80,12 +86,42 @@ try {
     $t=$agenda->dia($fecha)[0];
     comprobar($t['obra_social_snapshot']===$nombre && $t['plan_snapshot']==='Integral','cobertura y plan congelados');
     comprobar(!in_array('09:15',$agenda->horarios($doctor,$sede,$fecha,30,null),true),'exclusión de turnos superpuestos');
+    // Dos profesionales distintos y dos consultorios distintos en el mismo horario.
+    $uid2=$db->insertar("INSERT INTO usuarios(usuario,clave,rol) VALUES(?,'!','Doctor')",['Otro'.$nombre]);
+    $sede2=$db->insertar('INSERT INTO consultorios(nombre) VALUES(?)',[$nombre.' B']);
+    $prof2=$db->insertar("INSERT INTO doctores(id_usuario,nombre,apellido) VALUES(?,'Otro',?)",[$uid2,$nombre]);
+    $db->consulta('INSERT INTO doctor_consultorio(id_doctor,id_consultorio) VALUES(?,?)',[$prof2,$sede2]);
+    $db->consulta("INSERT INTO horarios_consultorios(id_consultorio,dia_semana,hora_apertura,hora_cierre) VALUES(?,?,'08:00','15:00')",[$sede2,$dia]);
+    $db->consulta("INSERT INTO horarios_doctores(id_doctor,id_consultorio,dia_semana,hora_inicio,hora_fin) VALUES(?,?,?,'08:00','13:00')",[$prof2,$sede2,$dia]);
+    $libres=$agenda->horarios($prof2,$sede2,$fecha,30,null,$id);
+    comprobar(!in_array('08:45',$libres,true) && !in_array('09:15',$libres,true),'paciente ocupado con otro profesional');
+    comprobar(in_array('09:30',$libres,true),'turnos consecutivos sin solaparse');
+    comprobar(in_array('09:00',$agenda->horarios($prof2,$sede2,$fecha,30,null,$otro),true),'otro paciente puede elegir el horario');
+    rechaza(fn()=>$agenda->reservar(datos(['doctor'=>$prof2,'sede'=>$sede2]+$reserva)),'doble reserva del mismo paciente','dominio');
+    $db->consulta("UPDATE usuarios SET estado='Inactivo' WHERE id=?",[$uid2]);
+    comprobar(!$agenda->horarios($prof2,$sede2,$fecha,30,null,$otro),'profesional inactivo sin horarios');
+    comprobar(count($obras->disponibles($id,$fecha))===2,'vigencia inclusiva hasta el último día');
+    comprobar(count($obras->disponibles($id,date('Y-m-d',strtotime($fecha.' +1 day'))))===1,'el selector excluye el plan vencido');
     $agenda->verificar(datos(['id'=>$t['id'],'version'=>1,'estado'=>'Autorizada','codigo'=>'T01','coseguro'=>'1220,50']));
     comprobar($agenda->turno($t['id'])['coseguro']==='1220.50','coseguro en pesos con precisión decimal');
     $agenda->reservar(datos(['id'=>$t['id'],'version'=>2,'hora'=>'09:30']+$reserva));
     comprobar($agenda->turno($t['id'])['autorizacion']==='Pendiente','reprogramación invalida autorización anterior');
+    $agenda->verificar(datos(['id'=>$t['id'],'version'=>3,'estado'=>'Autorizada','codigo'=>'T02']));
+    $cambio=['id'=>$t['id'],'version'=>4,'cobertura'=>'particular'];
+    rechaza(fn()=>$agenda->cambiarCobertura(datos(['cobertura'=>$afiliacion]+$cambio)),'repetir la afiliación actual','dominio');
+    $agenda->cambiarCobertura(datos($cambio));
+    $particular=$agenda->turno($t['id']);
+    comprobar($particular['inicio']==="$fecha 09:30:00" && $particular['obra_social_snapshot']===null
+        && $particular['autorizacion']===null,'pasar a particular sin mover el turno');
+    rechaza(fn()=>$agenda->cambiarCobertura(datos($cambio)),'cobertura editada desde otra sesión','dominio');
+    $agenda->cambiarCobertura(datos(['version'=>5,'cobertura'=>$afiliacion]+$cambio));
+    comprobar($agenda->turno($t['id'])['autorizacion']==='Pendiente','volver al plan no reactiva la autorización antigua');
+    comprobar((int)$db->fila("SELECT COUNT(*) n FROM autorizaciones WHERE id_cita=? AND estado='Autorizada'",[$t['id']])['n']===2,
+        'se conservan las verificaciones históricas');
     $db->consulta('UPDATE obras_sociales SET activo=0 WHERE id=?',[$obra]);
-    $agenda->cambiar(datos(['id'=>$t['id'],'version'=>3,'motivo'=>'Prueba']),'cancelar');
+    comprobar(!$agenda->turno($t['id'])['vigente'],'se detecta la baja de la entidad');
+    $agenda->cambiar(datos(['id'=>$t['id'],'version'=>6,'motivo'=>'Prueba']),'cancelar');
+    rechaza(fn()=>$agenda->cambiarCobertura(datos(['version'=>7]+$cambio)),'cobertura de turno cancelado','dominio');
     comprobar(!$db->fila('SELECT * FROM cita_ocupacion_minuto WHERE id_cita=?',[$t['id']]),'cancelar libera la disponibilidad');
     comprobar($agenda->turno($t['id'])['obra_social_snapshot']===$nombre,'baja conserva los datos históricos');
     $turno=$db->insertar("INSERT INTO citas(id_doctor,id_consultorio,id_paciente,inicio,fin,modificado_por)
@@ -94,10 +130,12 @@ try {
     rechaza(fn()=>$agenda->turno($turno),'recepción de otra sede','dominio');
     sesion($uid['Secretario'],'Secretario',1,$sede);
     $agenda->cambiar(datos(['id'=>$turno,'version'=>1]),'recibir');
+    $agenda->cambiarCobertura(datos(['id'=>$turno,'version'=>2,'cobertura'=>$obras->disponibles($id,$hoy)[0]['id']]));
+    comprobar($agenda->turno($turno)['estado']==='En Espera','recepción conserva la llegada al cambiar la cobertura');
     sesion($uid['Doctor'],'Doctor',$doctor);
-    $agenda->cambiar(datos(['id'=>$turno,'version'=>2]),'iniciar');
+    $agenda->cambiar(datos(['id'=>$turno,'version'=>3]),'iniciar');
     $db->consulta("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Observación previa')",[$turno]);
-    $cierre=['id'=>$turno,'version'=>3,'evolucion'=>'Consulta ficticia','peso'=>'70.12','talla'=>171,'presion'=>'120/80','indicaciones'=>'Texto ficticio'];
+    $cierre=['id'=>$turno,'version'=>4,'evolucion'=>'Consulta ficticia','peso'=>'70.12','talla'=>171,'presion'=>'120/80','indicaciones'=>'Texto ficticio'];
     rechaza(fn()=>$agenda->cambiar(datos($cierre),'finalizar'),'indicaciones sin medicamento','dominio');
     $trat=$db->insertar('INSERT INTO tratamientos(nombre) VALUES(?)',[$nombre]);
     $db->consulta('INSERT INTO doctor_tratamiento(id_doctor,id_tratamiento) VALUES(?,?)',[$doctor,$trat]);
@@ -128,6 +166,50 @@ try {
     rechaza(fn()=>$historia->copia(datos([]),false),'solicitud pendiente duplicada','23000');
     comprobar((bool)$db->fila('SELECT id FROM historial_cambios_citas WHERE id_cita=? AND hash_fila IS NOT NULL AND id_sesion IS NULL',[$turno]),'auditoría sin ID de sesión');
     rechaza(fn()=>$db->consulta('UPDATE auditoria SET actor=actor WHERE actor=?',[$uid['Doctor']]),'auditoría inmutable');
+
+    // Solo direcciones sintéticas y un transporte simulado dentro de la transacción.
+    $avisos = new Recordatorios($db);
+    if ($avisos->procesar(48)['pendientes'] !== 0) throw new RuntimeException('Usá una base de ensayo sin avisos pendientes.');
+    $correo = $nombre.'@example.invalid';
+    $db->consulta('UPDATE usuarios SET email=? WHERE id=?',[$correo,$uid['Paciente']]);
+    $manana = date('Y-m-d',strtotime('+1 day'));
+    $semana = date('N',strtotime($manana));
+    $db->consulta("INSERT INTO horarios_consultorios(id_consultorio,dia_semana,hora_apertura,hora_cierre) VALUES(?,?,'08:00','17:00')",[$sede,$semana]);
+    $db->consulta("INSERT INTO horarios_doctores(id_doctor,id_consultorio,dia_semana,hora_inicio,hora_fin) VALUES(?,?,?,'08:00','13:00')",[$doctor,$sede,$semana]);
+    sesion($uid['Administrador'],'Administrador',1);
+    foreach (['09:00','10:00','11:00'] as $hora) {
+        $agenda->reservar(datos(['fecha'=>$manana,'hora'=>$hora,'cobertura'=>'particular']+$reserva));
+    }
+    $citas = $db->lista("SELECT id FROM citas WHERE id_paciente=? AND DATE(inicio)=? ORDER BY inicio",[$id,$manana]);
+    comprobar($avisos->procesar(48)['pendientes']===0,'sin recordatorios por defecto');
+    $db->consulta('UPDATE pacientes SET recordatorios=1 WHERE id=?',[$id]);
+    comprobar($avisos->procesar(1)['pendientes']===0,'respeta la anticipación configurada');
+    comprobar($avisos->procesar(48)['pendientes']===3,'conteo de avisos sin envío');
+    $error = $avisos->procesar(48,static fn()=>throw new RuntimeException('Fallo simulado'));
+    comprobar($error['fallos']===3 && $avisos->procesar(48)['pendientes']===3,'fallo de transporte permite reintentar');
+    $enviados = [];
+    $lote = $avisos->procesar(48,static function(array $fila) use ($db,$id,&$enviados): bool {
+        $enviados[] = $fila['email'];
+        $db->consulta('UPDATE pacientes SET recordatorios=0 WHERE id=?',[$id]);
+        return true;
+    });
+    comprobar($enviados===[$correo] && $lote['enviados']===1 && $lote['omitidos']===2,'revocación durante el lote detiene los siguientes avisos');
+    $db->consulta('UPDATE pacientes SET recordatorios=1 WHERE id=?',[$id]);
+    $lote = $avisos->procesar(48,static function(array $fila) use ($agenda,$citas,&$enviados): bool {
+        $enviados[] = $fila['email'];
+        $agenda->cambiar(datos(['id'=>$citas[2]['id'],'version'=>1,'motivo'=>'Prueba']),'cancelar');
+        return true;
+    });
+    comprobar($lote['pendientes']===2 && $lote['enviados']===1 && $lote['omitidos']===1 && $enviados===[$correo,$correo],
+        'cancelación durante el lote evita el aviso de ese turno');
+    comprobar($avisos->procesar(48)['pendientes']===0,'sin duplicados al repetir el proceso');
+    $agenda->reservar(datos(['id'=>$citas[0]['id'],'version'=>2,'fecha'=>$manana,'hora'=>'12:00','cobertura'=>'particular']+$reserva));
+    comprobar($avisos->procesar(48)['pendientes']===1,'reprogramar habilita el aviso de la nueva fecha');
+    $lote = $avisos->procesar(48,static function(array $fila) use ($agenda,$citas,$manana,$reserva): bool {
+        $agenda->reservar(datos(['id'=>$citas[0]['id'],'version'=>3,'fecha'=>$manana,'hora'=>'12:30','cobertura'=>'particular']+$reserva));
+        return true;
+    });
+    comprobar($lote['fallos']===1 && $avisos->procesar(48)['pendientes']===1,'un traslado durante el envío no marca el horario nuevo');
 } finally {
     $pdo->rollBack();
 }

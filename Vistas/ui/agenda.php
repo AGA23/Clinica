@@ -88,7 +88,11 @@ $cantidadActivos = array_sum($turnosPorCobertura);
             <span class="hora"><strong><?= substr($t['inicio'],11,5) ?></strong><small><?= ($portal||$historial)?fechaAr($dia):substr($t['fin'],11,5) ?></small></span>
             <span class="avatar tono<?= $t['id_paciente']%4 ?>"><?= iniciales($nombre) ?></span>
             <span class="datos"><strong><?= h($nombre) ?></strong><small><?= h($detalle) ?></small></span>
-            <span class="cobertura"><?= h($t['obra_social_snapshot']??'Particular') ?></span>
+            <span class="cobertura"><?= h($t['obra_social_snapshot']??'Particular') ?>
+                <?php if ($recepcion && !$t['vigente'] && in_array($estado,['Pendiente','En Espera'],true)): ?>
+                    <small class="pendiente-cobertura"><?= icono('shield-alert') ?> Revisar cobertura</small>
+                <?php endif ?>
+            </span>
             <span class="estado <?= $etiquetas[$estado] ?>"><?= icono($iconosEstado[$estado]).h($textoEstado[$estado]) ?></span><?= icono('chevron-right') ?>
         </button>
         <?php require __DIR__.'/turno.php'; endforeach ?>

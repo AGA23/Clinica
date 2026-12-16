@@ -19,6 +19,18 @@ final class Entrada
         return $valor === '' ? null : $valor;
     }
 
+    // bcrypt admite hasta 72 bytes. No recortar espacios de la contraseña.
+    public function claveNueva(string $campo, bool $opcional = false): string
+    {
+        $valor = $this->datos[$campo] ?? '';
+        if ($opcional && $valor==='') return '';
+        if (!is_string($valor) || str_contains($valor,"\0") || trim($valor)==='' ||
+            strlen($valor)<12 || strlen($valor)>72) {
+            throw new DomainException('Ingresá una contraseña de 12 a 72 bytes.');
+        }
+        return $valor;
+    }
+
     public function id(string $campo = 'id', bool $obligatorio = true): ?int
     {
         $valor = $this->texto($campo,10,$obligatorio);

@@ -495,3 +495,8 @@ dl:not(.pares) dt{margin-top:16px}dl:not(.pares){margin-bottom:20px}
     .saludo time{color:var(--tinta);text-shadow:0 0 5px var(--papel)}
     .agenda .herramientas :is(.buscar,select:not([type=hidden])){max-width:100%;width:100%;flex-basis:100%}
 }
+
+.pendiente-cobertura{display:flex;gap:5px;align-items:center;margin-top:4px;color:var(--alerta);font-weight:750}
+.pendiente-cobertura .ico,.verificacion summary .ico{width:17px;height:17px;vertical-align:middle}
+.verificacion select{max-width:100%}
+.verificacion label{min-width:0}

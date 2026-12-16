@@ -33,6 +33,14 @@ final class Pacientes
             ORDER BY p.apellido,p.nombre,p.id LIMIT 21 OFFSET $offset",[$filtro,$filtro,$filtro]);
     }
 
+    public function opcionReserva(int $id): ?array
+    {
+        Sesion::exigir(Sesion::RECEPCION);
+        $this->db->auditar('Directorio','paciente',$id);
+        return $this->db->fila("SELECT id,nombre,apellido,numero_documento FROM pacientes
+            WHERE id=? AND eliminado_en IS NULL AND estado_historial='Activo'",[$id]);
+    }
+
     public function ficha(int $id): array
     {
         if ($_SESSION['rol']==='Paciente') {
@@ -75,11 +83,11 @@ final class Pacientes
         return $id;
     }
 
-    public function portal(Entrada $e, string $clave): void
+    public function portal(Entrada $e): void
     {
         Sesion::exigir(['Administrador']);
         $id = $e->id();
-        if (strlen($clave)<12 || strlen($clave)>72) throw new DomainException('La contraseña debe tener entre 12 y 72 bytes.');
+        $clave = $e->claveNueva('clave');
         $email = $e->texto('email',255,true);
         if (!filter_var($email,FILTER_VALIDATE_EMAIL)) throw new DomainException('Revisá el correo electrónico.');
         $uid = $this->db->insertar("INSERT INTO usuarios(usuario,clave,email,rol) VALUES(?,?,?,'Paciente')",

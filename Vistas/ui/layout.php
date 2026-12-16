@@ -62,6 +62,9 @@
             'nacimiento','telefono','direccion','obra','plan','afiliado','desde','hasta','sigla','tipo','cuit',
             'registro','estado','codigo','coseguro','motivo','evolucion','peso','talla','presion','tratamiento',
             'medicamento','presentacion','indicaciones','nota','comprobante'];
+        if (($_POST['accion']??null)==='reservar') {
+            $campos = ['accion','id','version','paciente','doctor','sede','fecha','duracion','cobertura'];
+        }
         $valores = array_filter(array_intersect_key($_POST,array_flip($campos)), 'is_string');
     ?>
         <span hidden data-reintento="<?= h(json_encode($valores,JSON_INVALID_UTF8_SUBSTITUTE)) ?>"></span>
