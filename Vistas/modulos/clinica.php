@@ -86,7 +86,7 @@ if (!$clinica) { $clinica = []; }
                         </div>
                     </div>
 
-                    <hr style="border-top: 1px solid #ddd; margin: 25px 0;">
+                    <hr style="border-top: 1px solid var(--borde); margin: 25px 0;">
 
                     <div class="row">
                         <div class="col-md-6">
@@ -103,7 +103,7 @@ if (!$clinica) { $clinica = []; }
                         
                         <div class="col-md-6 text-center">
                             <label>Vista Previa del Logotipo</label>
-                            <div style="border: 2px dashed #d2d6de; padding: 15px; background: #f4f4f4; border-radius: 5px; height: 120px; display: flex; align-items: center; justify-content: center;">
+                            <div style="border: 2px dashed var(--contorno); padding: 15px; background: var(--tenue); border-radius: 5px; height: 120px; display: flex; align-items: center; justify-content: center;">
                                 <?php if(!empty($clinica['logo_clinica'])): ?>
                                     <img src="<?= BASE_URL . htmlspecialchars($clinica['logo_clinica']) ?>" id="img-preview" class="img-responsive" style="max-height: 80px;" alt="Logo Actual">
                                 <?php else: ?>
@@ -115,7 +115,7 @@ if (!$clinica) { $clinica = []; }
                     </div>
                 </div>
 
-                <div class="box-footer" style="background-color: #f9f9f9; padding: 15px;">
+                <div class="box-footer" style="background-color: var(--tenue); padding: 15px;">
                     <button type="submit" class="btn btn-primary btn-lg pull-right btn-flat shadow-sm">
                         <i class="fa fa-save"></i> Guardar Configuración
                     </button>

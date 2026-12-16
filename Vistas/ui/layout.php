@@ -2,13 +2,15 @@
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%2308786e' d='M13 2h14v11h11v14H27v11H13V27H2V13h11z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%232260b4' d='M13 2h14v11h11v14H27v11H13V27H2V13h11z'/%3E%3C/svg%3E">
 <base href="<?= h(BASE_URL) ?>">
+<script src="Vistas/ui/tema.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="<?= h($_SESSION['csrf_token']) ?>">
 <title><?= h($menu[$url][0]??'Mi cuenta') ?> · <?= h($clinica) ?></title>
 <?php if ($legacy) require __DIR__.'/recursos.php' ?>
 <link rel="stylesheet" href="Vistas/ui/clinica.css">
+<?php if ($legacy): ?><link rel="stylesheet" href="Vistas/ui/administracion.css"><?php endif ?>
 <script defer src="Vistas/ui/clinica.js"></script>
 </head>
 <body class="panel-clinica">
@@ -36,6 +38,7 @@
         <button class="solo hamburguesa" data-menu aria-expanded="false" aria-label="Menú"><?= icono('menu') ?></button>
         <div class="ruta"><?= icono($menu[$url][1]??'user-round') ?> <?= h($menu[$url][0]??'Mi cuenta') ?></div>
         <span class="fecha"><?= icono('calendar-days').larga(date('Y-m-d')) ?></span>
+        <?= selectorTema() ?>
         <a class="solo" aria-label="Mi cuenta" href="perfil"><?= icono('circle-user-round') ?></a>
     </header>
     <div class="interior">

@@ -79,7 +79,7 @@ function abrirRankingCompleto(tipo) {
 function cargarRankingCompleto(tipo, bodyId) {
     const action = tipo === 'doctores' ? 'obtenerRankingDoctores' : 'obtenerRankingPacientes';
 
-    $(bodyId).html('<div class="text-center" style="padding:40px;"><div class="loading"></div><p style="margin-top: 15px; color: #999;">Cargando datos...</p></div>');
+    $(bodyId).html('<div class="text-center" style="padding:40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando datos...</p></div>');
 
     fetchJSON(action)
         .then(res => {
@@ -113,7 +113,7 @@ function construirHTMLRankingDoctores(data) {
                 </span>
                 <span class="rank-value">${parseFloat(d.eficiencia).toFixed(1)}%</span>
             </div>
-            <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 12px; color: #666;">
+            <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 12px; color: var(--muted);">
                 <div>📊 Ocupados: ${Number(d.minutos_ocupados) || 0} min</div>
                 <div>⏸️ Cancelados: ${Number(d.minutos_cancelados) || 0} min</div>
                 <div>⏱️ Disponibles: ${Number(d.minutos_disponibles) || 0} min</div>
@@ -135,13 +135,13 @@ function construirHTMLRankingPacientes(data) {
                 </span>
                 <span class="rank-value">${Number(p.total_citas) || 0} citas</span>
             </div>
-            <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 12px; color: #666;">
+            <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 12px; color: var(--muted);">
                 <div>📋 Total: ${Number(p.total_citas) || 0}</div>
                 <div>✅ Completadas: ${Number(p.completadas) || 0}</div>
                 <div>❌ Canceladas: ${Number(p.canceladas) || 0}</div>
                 <div>🚫 Ausentes: ${Number(p.ausentes) || 0}</div>
             </div>
-            <small style="color: #17a2b8; margin-top: 5px; display: block;">
+            <small style="color: var(--acento); margin-top: 5px; display: block;">
                 📱 ${escapeHTML(p.numero_documento || 'N/A')} • 🏥 ${escapeHTML(p.cobertura || 'Sin cobertura')}
             </small>
         </div>
@@ -152,7 +152,7 @@ function construirHTMLRankingPacientes(data) {
 
 function abrirPerfilDoctor(idDoctor, desde, hasta) {
     $('#modalPerfilDoctor').modal('show');
-    $('#bodyPerfilDoctor').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: #999;">Cargando perfil...</p></div>');
+    $('#bodyPerfilDoctor').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando perfil...</p></div>');
 
     fetchJSON('obtenerPerfilDoctor', { id_doctor: idDoctor })
         .then(res => {
@@ -189,11 +189,11 @@ function construirHTMLPerfilDoctor(data) {
 
         <div class="stats-grid">
             <div class="stat-card"><div class="label">Total de Citas</div><div class="value">${Number(stats.total_citas) || 0}</div></div>
-            <div class="stat-card"><div class="label">Completadas</div><div class="value" style="color: #28a745;">${Number(stats.completadas) || 0}</div></div>
-            <div class="stat-card"><div class="label">Canceladas</div><div class="value" style="color: #dc3545;">${Number(stats.canceladas) || 0}</div></div>
-            <div class="stat-card"><div class="label">Ausentes</div><div class="value" style="color: #ffc107;">${Number(stats.ausentes) || 0}</div></div>
+            <div class="stat-card"><div class="label">Completadas</div><div class="value" style="color: var(--exito);">${Number(stats.completadas) || 0}</div></div>
+            <div class="stat-card"><div class="label">Canceladas</div><div class="value" style="color: var(--error);">${Number(stats.canceladas) || 0}</div></div>
+            <div class="stat-card"><div class="label">Ausentes</div><div class="value" style="color: var(--alerta);">${Number(stats.ausentes) || 0}</div></div>
             <div class="stat-card"><div class="label">Pacientes Atendidos</div><div class="value">${Number(stats.pacientes_atendidos) || 0}</div></div>
-            <div class="stat-card"><div class="label">Asistencia</div><div class="value" style="color: #17a2b8;">${Number(stats.tasa_asistencia) || 0}%</div></div>
+            <div class="stat-card"><div class="label">Asistencia</div><div class="value" style="color: var(--acento);">${Number(stats.tasa_asistencia) || 0}%</div></div>
         </div>
 
         <hr>
@@ -208,7 +208,7 @@ function construirHTMLPerfilDoctor(data) {
 
 function abrirPerfilPaciente(idPaciente, desde, hasta) {
     $('#modalPerfilPaciente').modal('show');
-    $('#bodyPerfilPaciente').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: #999;">Cargando perfil...</p></div>');
+    $('#bodyPerfilPaciente').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando perfil...</p></div>');
 
     // La acción usa nombres distintos: id_paciente/desde/hasta
     const params = new URLSearchParams({
@@ -269,10 +269,10 @@ function construirHTMLPerfilPaciente(datos) {
 
         <div class="stats-grid">
             <div class="stat-card"><div class="label">Total de Citas</div><div class="value">${Number(stats.total_citas) || 0}</div></div>
-            <div class="stat-card"><div class="label">Completadas</div><div class="value" style="color: #28a745;">${Number(stats.completadas) || 0}</div></div>
-            <div class="stat-card"><div class="label">Canceladas</div><div class="value" style="color: #dc3545;">${Number(stats.canceladas) || 0}</div></div>
-            <div class="stat-card"><div class="label">Ausentes</div><div class="value" style="color: #ffc107;">${Number(stats.ausentes) || 0}</div></div>
-            <div class="stat-card"><div class="label">Asistencia</div><div class="value" style="color: #17a2b8;">${Number(stats.tasa_asistencia) || 0}%</div></div>
+            <div class="stat-card"><div class="label">Completadas</div><div class="value" style="color: var(--exito);">${Number(stats.completadas) || 0}</div></div>
+            <div class="stat-card"><div class="label">Canceladas</div><div class="value" style="color: var(--error);">${Number(stats.canceladas) || 0}</div></div>
+            <div class="stat-card"><div class="label">Ausentes</div><div class="value" style="color: var(--alerta);">${Number(stats.ausentes) || 0}</div></div>
+            <div class="stat-card"><div class="label">Asistencia</div><div class="value" style="color: var(--acento);">${Number(stats.tasa_asistencia) || 0}%</div></div>
         </div>
 
         <hr>
@@ -284,11 +284,11 @@ function construirHTMLPerfilPaciente(datos) {
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <div>
                                 <strong>${new Date(String(c.inicio).replace(/-/g, '/')).toLocaleDateString('es-AR')}</strong><br>
-                                <small style="color: #666;">👨‍⚕️ ${escapeHTML(c.doctor || 'Sin doctor')} | 🏥 ${escapeHTML(c.consultorio || 'Sin consultorio')}</small>
+                                <small style="color: var(--muted);">👨‍⚕️ ${escapeHTML(c.doctor || 'Sin doctor')} | 🏥 ${escapeHTML(c.consultorio || 'Sin consultorio')}</small>
                             </div>
                             <span class="badge badge-${badgePorEstado(c.estado)}">${escapeHTML(c.estado || '')}</span>
                         </div>
-                        ${c.tratamientos ? `<small style="display: block; margin-top: 5px; color: #17a2b8;">💊 ${escapeHTML(c.tratamientos)}</small>` : ''}
+                        ${c.tratamientos ? `<small style="display: block; margin-top: 5px; color: var(--acento);">💊 ${escapeHTML(c.tratamientos)}</small>` : ''}
                     </div>
                 `).join('')
                 : '<p class="text-muted">Sin citas en el período</p>'}
@@ -308,7 +308,7 @@ function construirHTMLPerfilPaciente(datos) {
  */
 function abrirTratamientosConsultorio(nombreConsultorio) {
     $('#modalTratamientos').modal('show');
-    $('#bodyTratamientos').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: #999;">Cargando datos...</p></div>');
+    $('#bodyTratamientos').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando datos...</p></div>');
 
     fetchJSON('obtenerTratamientosConsultorio')
         .then(res => {
@@ -332,22 +332,22 @@ function construirHTMLTratamientos(consultorios) {
     let html = '<div style="max-height: 600px; overflow-y: auto;">';
     consultorios.forEach(cons => {
         html += `
-            <div style="margin-bottom: 25px; border: 1px solid #ddd; border-radius: 6px; padding: 15px; background: white;">
-                <h5 style="margin-top: 0; color: #17a2b8; border-bottom: 2px solid #17a2b8; padding-bottom: 10px;">
+            <div style="margin-bottom: 25px; border: 1px solid var(--borde); border-radius: 6px; padding: 15px; background: var(--superficie);">
+                <h5 style="margin-top: 0; color: var(--acento); border-bottom: 2px solid var(--resalte); padding-bottom: 10px;">
                     🏥 ${escapeHTML(cons.nombre_consultorio)}
                 </h5>
                 <table class="treatments-table" style="margin-top: 10px; width: 100%;">
                     <thead>
                         <tr>
-                            <th style="background:#f5f5f5; padding:8px;">Tratamiento</th>
-                            <th style="background:#f5f5f5; padding:8px; text-align: right;">Pacientes</th>
+                            <th style="background:var(--tenue); padding:8px;">Tratamiento</th>
+                            <th style="background:var(--tenue); padding:8px; text-align: right;">Pacientes</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${(cons.tratamientos || []).map(t => `
                             <tr>
-                                <td style="padding:8px; border-bottom:1px solid #eee;">💊 ${escapeHTML(t.nombre)}</td>
-                                <td style="padding:8px; border-bottom:1px solid #eee; text-align: right; font-weight: bold; color: #17a2b8;">${Number(t.cantidad_pacientes) || 0}</td>
+                                <td style="padding:8px; border-bottom:1px solid var(--borde);">💊 ${escapeHTML(t.nombre)}</td>
+                                <td style="padding:8px; border-bottom:1px solid var(--borde); text-align: right; font-weight: bold; color: var(--acento);">${Number(t.cantidad_pacientes) || 0}</td>
                             </tr>
                         `).join('')}
                     </tbody>
@@ -373,7 +373,7 @@ function abrirMedicamentosCompletos() {
     }
 
     $modal.modal('show');
-    $('#bodyMedicamentos').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: #999;">Cargando medicamentos...</p></div>');
+    $('#bodyMedicamentos').html('<div class="text-center" style="padding: 40px;"><div class="loading"></div><p style="margin-top: 15px; color: var(--muted);">Cargando medicamentos...</p></div>');
 
     fetchJSON('obtenerMedicamentosRecetados', { limit: 100 })
         .then(res => {

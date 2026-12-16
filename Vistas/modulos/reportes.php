@@ -86,8 +86,8 @@ $ocupacionGlobal = $ocupacionAgenda['global'] ?? ['ocupacion_pct' => 0];
 function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 {
     $json         = json_encode($datos, JSON_UNESCAPED_UNICODE);
-    $colorBg      = $opciones['colorBg']    ?? 'rgba(23, 162, 184, 0.7)';
-    $colorBorde   = $opciones['colorBorde'] ?? '#17a2b8';
+    $colorBg      = $opciones['colorBg']    ?? 'rgba(67, 137, 222, 0.78)';
+    $colorBorde   = $opciones['colorBorde'] ?? '#4c8ad6';
     $maxY         = isset($opciones['maxY']) ? (int) $opciones['maxY'] : null;
     $permitirCero = (bool) ($opciones['permitirCero'] ?? false);
 
@@ -155,8 +155,8 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                         type: 'bar',
                         label: 'Espera promedio (min)',
                         data: d.promedio,
-                        backgroundColor: 'rgba(23, 162, 184, 0.7)',
-                        borderColor: '#17a2b8',
+                        backgroundColor: 'rgba(67, 137, 222, 0.78)',
+                        borderColor: '#4c8ad6',
                         borderWidth: 1,
                         yAxisID: 'y'
                     },
@@ -184,7 +184,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                 datasets: [{
                     data: d.data,
                     backgroundColor: [
-                        '#17a2b8', '#ffc107', '#28a745', '#dc3545',
+                        '#4c8ad6', '#ffc107', '#28a745', '#dc3545',
                         '#6f42c1', '#fd7e14', '#20c997', '#6c757d',
                         '#e83e8c', '#343a40'
                     ]
@@ -203,8 +203,8 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         <meta charset="utf-8">
         <script src="Vistas/ui/assets/chart.js"></script>
         <style>
-            body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-            .alerta { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #856404; background-color: #fff3cd; border: 1px dashed #ffeeba; border-radius: 5px; padding: 20px; text-align: center; box-sizing: border-box; }
+            body, html { background: var(--superficie); margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+            .alerta { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); background: var(--tenue); border: 1px dashed var(--borde); border-radius: 5px; padding: 20px; text-align: center; box-sizing: border-box; }
             .alerta h4 { margin: 0 0 10px 0; font-size: 16px; }
             .alerta p { margin: 0; font-size: 13px; }
         </style>
@@ -223,6 +223,20 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                 (Array.isArray(d.promedio) && d.promedio.length > 0)
             );
             const mostrar = hayDatos && (' . ($permitirCero ? 'true' : 'false') . ' || suma > 0);
+            const pagina = window.parent.document.documentElement;
+            const estilos = window.parent.getComputedStyle(pagina);
+            const color = nombre => estilos.getPropertyValue("--" + nombre).trim();
+            const aplicarTema = () => {
+                for (const nombre of ["muted", "tenue", "borde", "superficie"]) {
+                    document.documentElement.style.setProperty("--" + nombre, color(nombre));
+                }
+                Chart.defaults.color = color("detalle");
+                Chart.defaults.borderColor = color("borde");
+                Chart.defaults.elements.arc.borderColor = color("superficie");
+                Chart.getChart("miCanvas")?.update("none");
+            };
+            aplicarTema();
+            new MutationObserver(aplicarTema).observe(pagina, {attributes: true, attributeFilter: ["data-tema"]});
             if (mostrar) {
                 document.getElementById("miCanvas").style.display = "block";
                 new Chart(document.getElementById("miCanvas").getContext("2d"), ' . $configJS . ');
@@ -237,51 +251,10 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 }
 ?>
 
-<style>
-    /* ==================== ESTILOS PROFESIONALES ==================== */
-    .report-container { background: #f5f5f5; padding-bottom: 40px; }
-    .stat-box { border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transition: transform 0.3s ease; border: none; }
-    .stat-box:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-    .rank-item { padding: 15px; border-left: 4px solid #00a65a; background: white; margin-bottom: 10px; border-radius: 4px; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .rank-item:hover { background: #f9f9f9; box-shadow: 0 2px 6px rgba(0,0,0,0.1); transform: translateX(5px); }
-    .rank-item.top1 { border-left-color: #ffc107; background: linear-gradient(90deg, rgba(255,193,7,0.1), transparent); }
-    .rank-item.top2 { border-left-color: #17a2b8; background: linear-gradient(90deg, rgba(23,162,184,0.1), transparent); }
-    .rank-item.top3 { border-left-color: #28a745; background: linear-gradient(90deg, rgba(40,167,69,0.1), transparent); }
-    .rank-header { font-weight: bold; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-    .rank-value { background: #17a2b8; color: white; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
-    .rank-item.top1 .rank-value { background: #ffc107; color: #333; }
-    .rank-item.top2 .rank-value { background: #17a2b8; color: white; }
-    .filter-box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #17a2b8; }
-    .filter-box form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .filter-box input, .filter-box select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: white; }
-    .filter-box .btn-primary { padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; background: #17a2b8; color: white; transition: all 0.3s ease; }
-    .filter-box .btn-primary:hover { background: #138496; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
-    .chart-container { position: relative; height: 350px; width: 100%; margin-bottom: 20px; background: white; border-radius: 4px; padding: 10px; }
-    .box { box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #17a2b8; }
-    .box.box-success { border-top-color: #28a745; }
-    .box.box-warning { border-top-color: #ffc107; }
-    .box.box-info { border-top-color: #17a2b8; }
-    .box.box-danger { border-top-color: #dc3545; }
-    .treatments-table { width: 100%; border-collapse: collapse; }
-    .treatments-table th { background: #f5f5f5; padding: 12px; text-align: left; font-weight: bold; border-bottom: 2px solid #ddd; font-size: 13px; }
-    .treatments-table td { padding: 12px; border-bottom: 1px solid #eee; font-size: 13px; }
-    .treatments-table tbody tr:hover { background: #f9f9f9; }
-    .modal-lg { max-width: 900px; }
-    .modal-body { max-height: 75vh; overflow-y: auto; }
-    .empty-state { text-align: center; padding: 40px 20px; color: #999; }
-    .empty-state i { font-size: 48px; margin-bottom: 15px; opacity: 0.5; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 3px; font-size: 11px; font-weight: bold; margin-right: 5px; }
-    .badge-success { background: #d4edda; color: #155724; }
-    .badge-danger { background: #f8d7da; color: #721c24; }
-    .badge-warning { background: #fff3cd; color: #856404; }
-    .badge-info { background: #d1ecf1; color: #0c5460; }
-    .box-header.with-border { border-bottom: 1px solid #f4f4f4; }
-    .box-title { font-size: 16px; font-weight: 600; }
-    .content-header h1 { font-size: 32px; font-weight: 300; margin: 0; padding: 20px 0; color: #333; }
-</style>
+
 
 <section class="content-header">
-    <h1><i class="fa fa-chart-line"></i> Dashboard de Reportes</h1>
+    <h1>Reportes</h1>
     <ol class="breadcrumb">
         <li><a href="#"><i class="fa fa-dashboard"></i> Inicio</a></li>
         <li class="active">Reportes</li>
@@ -311,7 +284,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
             <?php endif; ?>
 
             <input type="date" name="fecha_desde" value="<?= htmlspecialchars($fecha_desde) ?>" class="form-control" style="max-width: 150px;">
-            <span style="color: #999; margin: 0 5px; font-weight: 600;">hasta</span>
+            <span style="color: var(--muted); margin: 0 5px; font-weight: 600;">hasta</span>
             <input type="date" name="fecha_hasta" value="<?= htmlspecialchars($fecha_hasta) ?>" class="form-control" style="max-width: 150px;">
 
             <button type="submit" class="btn btn-primary">
@@ -323,7 +296,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- ==================== WIDGETS BÁSICOS ==================== -->
     <div class="row">
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-aqua">
+            <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= htmlspecialchars($w['total_citas'] ?? 0) ?></h3>
                     <p><i class="fa fa-calendar"></i> Total de Citas</p>
@@ -332,7 +305,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
             </div>
         </div>
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-green">
+            <div class="small-box stat-box completadas">
                 <div class="inner">
                     <h3><?= htmlspecialchars($w['citas_completadas'] ?? 0) ?></h3>
                     <p><i class="fa fa-check"></i> Completadas</p>
@@ -341,7 +314,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
             </div>
         </div>
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-red">
+            <div class="small-box stat-box canceladas">
                 <div class="inner">
                     <h3><?= htmlspecialchars($w['citas_canceladas'] ?? 0) ?></h3>
                     <p><i class="fa fa-times"></i> Canceladas</p>
@@ -350,7 +323,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
             </div>
         </div>
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-yellow">
+            <div class="small-box stat-box tasa-cancelacion">
                 <div class="inner">
                     <h3><?= number_format($w['tasa_cancelacion'] ?? 0, 1) ?>%</h3>
                     <p><i class="fa fa-warning"></i> Tasa Cancelación</p>
@@ -363,7 +336,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- ==================== MÉTRICAS PERSONALIZADAS ==================== -->
     <div class="row" style="margin-top: 30px;">
         <div class="col-md-12">
-            <h4 style="margin-bottom: 20px; color: #333; border-bottom: 2px solid #17a2b8; padding-bottom: 10px;">
+            <h4 style="margin-bottom: 20px; color: var(--tinta); border-bottom: 2px solid var(--resalte); padding-bottom: 10px;">
                 <i class="fa fa-star"></i> Métricas Personalizadas
             </h4>
         </div>
@@ -371,7 +344,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 
     <div class="row">
         <div class="col-md-4 col-sm-6 col-xs-12">
-            <div class="small-box stat-box" style="background: linear-gradient(135deg, #4a90e2, #357abd); color: white;">
+            <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= number_format($kpis['eficiencia_promedio_doctores'] ?? 0, 1) ?>%</h3>
                     <p><i class="fa fa-heartbeat"></i> Eficiencia Promedio</p>
@@ -381,7 +354,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         </div>
 
         <div class="col-md-4 col-sm-6 col-xs-12">
-            <div class="small-box stat-box" style="background: linear-gradient(135deg, #1abc9c, #16a085); color: white;">
+            <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= number_format($kpis['ocupacion_agenda_pct'] ?? 0, 1) ?>%</h3>
                     <p><i class="fa fa-tasks"></i> Ocupación de Agenda</p>
@@ -391,13 +364,13 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         </div>
 
         <div class="col-md-4 col-sm-12 col-xs-12">
-            <div class="small-box stat-box" style="background: linear-gradient(135deg, #c0392b, #a93226); color: white;">
+            <div class="small-box stat-box">
                 <div class="inner">
-                    <h3 style="font-size: 20px; margin-top: 15px;"><?= htmlspecialchars(substr($kpis['doctor_mas_eficiente'] ?? 'N/A', 0, 20)) ?></h3>
+                    <h3 class="profesional"><?= htmlspecialchars(substr($kpis['doctor_mas_eficiente'] ?? 'N/A', 0, 20)) ?></h3>
                     <p><i class="fa fa-user-md"></i> Doctor Top</p>
                 </div>
-                <div class="icon"><i class="fa fa-award"></i></div>
-                <span style="font-size: 11px; color: rgba(255,255,255,0.8); display: block; margin-top: 5px; padding: 0 10px;">
+                <div class="icon"><i class="fa fa-trophy"></i></div>
+                <span class="detalle-metrica">
                     Eficiencia: <?= number_format($kpis['eficiencia_doctor_top'] ?? 0, 1) ?>%
                 </span>
             </div>
@@ -407,30 +380,30 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- ==================== NUEVAS MÉTRICAS ==================== -->
     <div class="row" style="margin-top: 20px;">
         <div class="col-md-4 col-sm-6 col-xs-12">
-            <div class="small-box stat-box" style="background: linear-gradient(135deg, #e67e22, #d35400); color: white;">
+            <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= number_format($kpis['tasa_ausentismo'] ?? 0, 1) ?>%</h3>
                     <p><i class="fa fa-user-times"></i> Tasa de Ausentismo</p>
                 </div>
-                <div class="icon"><i class="fa fa-user-slash"></i></div>
+                <div class="icon"><i class="fa fa-user-times"></i></div>
             </div>
         </div>
 
         <div class="col-md-4 col-sm-6 col-xs-12">
-            <div class="small-box stat-box" style="background: linear-gradient(135deg, #8e44ad, #6f42c1); color: white;">
+            <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= number_format($kpis['espera_promedio_min'] ?? 0, 1) ?> min</h3>
                     <p><i class="fa fa-clock-o"></i> Espera Promedio en Sala</p>
                 </div>
                 <div class="icon"><i class="fa fa-hourglass-half"></i></div>
-                <span style="font-size: 11px; color: rgba(255,255,255,0.85); display: block; margin-top: 5px; padding: 0 10px;">
+                <span class="detalle-metrica">
                     P90: <?= (int) ($kpis['espera_p90_min'] ?? 0) ?> min
                 </span>
             </div>
         </div>
 
         <div class="col-md-4 col-sm-12 col-xs-12">
-            <div class="small-box stat-box" style="background: linear-gradient(135deg, #34495e, #2c3e50); color: white;">
+            <div class="small-box stat-box">
                 <div class="inner">
                     <h3><?= number_format($kpis['pct_particular'] ?? 0, 1) ?>%</h3>
                     <p><i class="fa fa-money"></i> Citas Particulares</p>
@@ -443,24 +416,24 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <!-- ==================== INFORMACIÓN ADICIONAL ==================== -->
     <div class="row" style="margin-top: 30px;">
         <div class="col-md-12">
-            <div class="box box-widget" style="border-top: 4px solid #17a2b8; background: #f9f9f9; padding: 20px;">
+            <div class="box box-widget" style="border-top: 4px solid var(--resalte); background: var(--tenue); padding: 20px;">
                 <div class="row">
                     <div class="col-md-6">
                         <div style="text-align: center; padding: 15px;">
-                            <h4 style="color: #17a2b8; margin: 0 0 10px 0;">📊 Tasa de Completación</h4>
-                            <div style="font-size: 24px; font-weight: bold; color: #333;">
+                            <h4 style="color: var(--acento); margin: 0 0 10px 0;">📊 Tasa de Completación</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: var(--tinta);">
                                 <?= number_format($kpis['tasa_completacion'] ?? 0, 1) ?>%
                             </div>
-                            <small style="color: #999;">Objetivo: ≥ 85%</small>
+                            <small style="color: var(--muted);">Objetivo: ≥ 85%</small>
                         </div>
                     </div>
-                    <div class="col-md-6" style="border-left: 1px solid #ddd;">
+                    <div class="col-md-6" style="border-left: 1px solid var(--borde);">
                         <div style="text-align: center; padding: 15px;">
-                            <h4 style="color: #e67e22; margin: 0 0 10px 0;">⏳ Tasa de Ausentismo</h4>
-                            <div style="font-size: 24px; font-weight: bold; color: #333;">
+                            <h4 style="color: var(--alerta); margin: 0 0 10px 0;">⏳ Tasa de Ausentismo</h4>
+                            <div style="font-size: 24px; font-weight: bold; color: var(--tinta);">
                                 <?= number_format($kpis['tasa_ausentismo'] ?? 0, 1) ?>%
                             </div>
-                            <small style="color: #999;">Objetivo: ≤ 10%</small>
+                            <small style="color: var(--muted);">Objetivo: ≤ 10%</small>
                         </div>
                     </div>
                 </div>
@@ -487,19 +460,19 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
             </div>
         </div>
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-green">
+            <div class="small-box stat-box completadas">
                 <div class="inner"><h3><?= $tasaCompP ?>%</h3><p><i class="fa fa-check"></i> Asistencia</p></div>
                 <div class="icon"><i class="fa fa-thumbs-up"></i></div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-yellow">
+            <div class="small-box stat-box tasa-cancelacion">
                 <div class="inner"><h3><?= $tasaAusP ?>%</h3><p><i class="fa fa-user-times"></i> Ausencias</p></div>
                 <div class="icon"><i class="fa fa-times"></i></div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6 col-xs-12">
-            <div class="small-box stat-box bg-red">
+            <div class="small-box stat-box canceladas">
                 <div class="inner"><h3><?= $tasaCanP ?>%</h3><p><i class="fa fa-ban"></i> Cancelaciones</p></div>
                 <div class="icon"><i class="fa fa-ban"></i></div>
             </div>
@@ -514,7 +487,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                     <h3 class="box-title"><i class="fa fa-trophy"></i> Ranking de Doctores</h3>
                     <div class="box-tools pull-right">
                         <span class="badge badge-success"><?= count($ranking) ?> Doctores</span>
-                        <small style="display: block; margin-top: 8px; color: #999;">👆 Click para ver todos</small>
+                        <small style="display: block; margin-top: 8px; color: var(--muted);">👆 Click para ver todos</small>
                     </div>
                 </div>
                 <div class="box-body">
@@ -525,12 +498,12 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                             <div class="rank-item top<?= $index + 1 ?>">
                                 <div class="rank-header">
                                     <span>
-                                        <i class="fa fa-medal" style="margin-right: 8px; color: <?= $index === 0 ? '#ffc107' : ($index === 1 ? '#c0c0c0' : '#cd7f32') ?>"></i>
+                                        <i class="fa fa-star" style="margin-right: 8px; color: <?= $index === 0 ? '#ffc107' : ($index === 1 ? '#c0c0c0' : '#cd7f32') ?>"></i>
                                         <strong><?= htmlspecialchars($d['doctor']) ?></strong>
                                     </span>
                                     <span class="rank-value"><?= round($d['eficiencia'], 1) ?>%</span>
                                 </div>
-                                <small style="color: #999; display: block; margin-top: 5px;">
+                                <small style="color: var(--muted); display: block; margin-top: 5px;">
                                     📊 <?= htmlspecialchars($d['minutos_ocupados']) ?> min | 🏥 <?= htmlspecialchars($d['consultorio'] ?? 'N/A') ?>
                                 </small>
                             </div>
@@ -546,7 +519,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                     <h3 class="box-title"><i class="fa fa-users"></i> Pacientes Frecuentes</h3>
                     <div class="box-tools pull-right">
                         <span class="badge badge-warning"><?= count($pacientes) ?> Pacientes</span>
-                        <small style="display: block; margin-top: 8px; color: #999;">👆 Click para ver todos</small>
+                        <small style="display: block; margin-top: 8px; color: var(--muted);">👆 Click para ver todos</small>
                     </div>
                 </div>
                 <div class="box-body">
@@ -562,7 +535,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                                     </span>
                                     <span class="rank-value"><?= htmlspecialchars($p['total_citas']) ?> citas</span>
                                 </div>
-                                <small style="color: #999; display: block; margin-top: 5px;">
+                                <small style="color: var(--muted); display: block; margin-top: 5px;">
                                     ✅ <?= htmlspecialchars($p['completadas']) ?> | ❌ <?= htmlspecialchars($p['canceladas']) ?> | 🚫 <?= htmlspecialchars($p['ausentes']) ?>
                                 </small>
                             </div>
@@ -582,7 +555,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                 <div class="box-header with-border">
                     <h3 class="box-title"><i class="fa fa-hospital-o"></i> Eficiencia por Consultorio</h3>
                     <div class="box-tools pull-right">
-                        <small style="color: #999;">👆 Click en cada barra para ver tratamientos</small>
+                        <small style="color: var(--muted);">👆 Click en cada barra para ver tratamientos</small>
                     </div>
                 </div>
                 <div class="box-body" style="min-height: 350px; padding: 0;">
@@ -619,7 +592,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                     <h3 class="box-title">
                         <i class="fa fa-pie-chart"></i> Mix de Cobertura
                         <?php if ($mixChart['anio']): ?>
-                            <small style="color: #999; font-weight: normal;">(<?= (int) $mixChart['anio'] ?>)</small>
+                            <small style="color: var(--muted); font-weight: normal;">(<?= (int) $mixChart['anio'] ?>)</small>
                         <?php endif; ?>
                     </h3>
                 </div>
@@ -752,9 +725,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 <div class="modal fade" id="modalRankingDoctores">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #28a745, #20c997);">
-                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
-                <h4 class="modal-title" style="color: white;"><i class="fa fa-trophy"></i> Ranking Completo de Doctores</h4>
+            <div class="modal-header">
+                <button class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-trophy"></i> Ranking Completo de Doctores</h4>
             </div>
             <div class="modal-body" id="bodyRankingDoctores"></div>
         </div>
@@ -764,9 +737,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 <div class="modal fade" id="modalRankingPacientes">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #ffc107, #ff9800);">
-                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
-                <h4 class="modal-title" style="color: white;"><i class="fa fa-users"></i> Ranking Completo de Pacientes</h4>
+            <div class="modal-header">
+                <button class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-users"></i> Ranking Completo de Pacientes</h4>
             </div>
             <div class="modal-body" id="bodyRankingPacientes"></div>
         </div>
@@ -776,9 +749,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 <div class="modal fade" id="modalPerfilDoctor">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
-                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
-                <h4 class="modal-title" style="color: white;"><i class="fa fa-user-md"></i> Perfil del Doctor</h4>
+            <div class="modal-header">
+                <button class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-user-md"></i> Perfil del Doctor</h4>
             </div>
             <div class="modal-body" id="bodyPerfilDoctor"></div>
         </div>
@@ -788,9 +761,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 <div class="modal fade" id="modalPerfilPaciente">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
-                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
-                <h4 class="modal-title" style="color: white;"><i class="fa fa-user"></i> Perfil del Paciente</h4>
+            <div class="modal-header">
+                <button class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-user"></i> Perfil del Paciente</h4>
             </div>
             <div class="modal-body" id="bodyPerfilPaciente"></div>
         </div>
@@ -800,9 +773,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 <div class="modal fade" id="modalTratamientos">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
-                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
-                <h4 class="modal-title" style="color: white;"><i class="fa fa-pills"></i> Tratamientos por Consultorio</h4>
+            <div class="modal-header">
+                <button class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-pills"></i> Tratamientos por Consultorio</h4>
             </div>
             <div class="modal-body" id="bodyTratamientos"></div>
         </div>
@@ -812,9 +785,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 <div class="modal fade" id="modalMedicamentos">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header" style="background: linear-gradient(135deg, #17a2b8, #138496);">
-                <button class="close" data-dismiss="modal" style="color: white;">&times;</button>
-                <h4 class="modal-title" style="color: white;"><i class="fa fa-pills"></i> Top Medicamentos Recetados</h4>
+            <div class="modal-header">
+                <button class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-pills"></i> Top Medicamentos Recetados</h4>
             </div>
             <div class="modal-body" id="bodyMedicamentos"></div>
         </div>

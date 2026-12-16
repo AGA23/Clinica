@@ -8,7 +8,7 @@ function icono(string $nombre): string {
     return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">'.($dibujos[$nombre]??'').'</svg>';
 }
 function marca(): string {
-    return '<span class="marca" aria-hidden="true"><svg viewBox="0 0 38 38"><path d="M15 3h8a3 3 0 0 1 3 3v6h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6v6a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-6H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h6V6a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M3 19h9l3-5 5 11 3-6h12" stroke="white" fill="none" stroke-width="2.5" stroke-linejoin="round"/></svg></span>';
+    return '<span class="marca" aria-hidden="true"><svg viewBox="0 0 38 38"><path d="M15 3h8a3 3 0 0 1 3 3v6h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6v6a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-6H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h6V6a3 3 0 0 1 3-3Z" fill="currentColor"/><path d="M3 19h9l3-5 5 11 3-6h12" stroke="var(--sobre-primario)" fill="none" stroke-width="2.5" stroke-linejoin="round"/></svg></span>';
 }
 function oculto(string $campo, mixed $valor): string {
     return '<input type="hidden" name="'.h($campo).'" value="'.h($valor).'">';
@@ -37,4 +37,11 @@ function busqueda(string $texto): string {
 }
 function cerrar(): string {
     return '<button type="button" class="solo" aria-label="Cerrar" data-cerrar>'.icono('x').'</button>';
+}
+
+function selectorTema(): string {
+    return '<div class="temas" role="group" aria-label="Apariencia">
+        <button type="button" data-elegir-tema="claro" aria-label="Modo claro" title="Modo claro">'.icono('sun').'</button>
+        <button type="button" data-elegir-tema="oscuro" aria-label="Modo oscuro" title="Modo oscuro">'.icono('moon').'</button>
+    </div>';
 }

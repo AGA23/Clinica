@@ -1,0 +1,126 @@
+/* Adaptación de los componentes de administración de Bootstrap y AdminLTE. */
+.heredado .content,.heredado .content-header{padding:0}.heredado .content-header{margin-bottom:24px}
+.heredado .content-wrapper{margin:0;background:transparent}
+.heredado .box{border:1px solid var(--borde);box-shadow:none;border-radius:16px}
+.heredado .btn{border-radius:8px;padding:9px 14px}.heredado .btn-xs,.heredado .btn-sm{padding:6px 10px}
+.heredado .btn-primary,.heredado .bg-primary{background:var(--primario);border-color:var(--primario);color:var(--sobre-primario)}
+.heredado .box-header,.heredado .box-body{padding:18px;overflow-x:auto}
+.heredado .form-control{border-radius:7px}.heredado .modal-content{border-radius:14px;overflow:hidden}
+.heredado .content-header>h1{font-weight:800;font-size:27px}
+.heredado .table>thead>tr>th{background:var(--tenue);color:var(--detalle)}
+.heredado .table>tbody>tr>td{vertical-align:middle}
+.heredado .table-striped>tbody>tr:nth-of-type(odd){background:var(--tenue)}
+.heredado :is(.box,.box-footer,.modal-content,.panel,.well,.list-group-item,.dropdown-menu,.input-group-addon,.nav-tabs-custom),
+.heredado .nav-tabs-custom>.tab-content,
+.heredado .nav-tabs-custom>.nav-tabs>li.active>a{
+    background:var(--superficie);color:var(--tinta);border-color:var(--borde)
+}
+.heredado :is(.modal-footer,.modal-header,.box-header.with-border,.nav-tabs,hr){border-color:var(--borde)}
+.heredado :is(.box-header,.box-title,.modal-title,.control-label,.nav-tabs a,.dropdown-menu>li>a){color:var(--tinta)}
+.heredado .content-header>.breadcrumb{background:none}
+.heredado .content-header>.breadcrumb>li>a,
+.heredado :is(.breadcrumb>.active,.help-block,.text-muted,.content-header small){color:var(--muted)!important}
+.heredado .table,.heredado .table>*>tr>:is(td,th){border-color:var(--borde)}
+.heredado .table-hover>tbody>tr:hover,.heredado .table>tbody>tr.active>td,
+.heredado .dropdown-menu>li>a:hover,.heredado .nav-tabs>li>a:hover{background:var(--suave);color:var(--tinta)}
+.heredado .form-control,.heredado .form-control[readonly],
+.panel-clinica .select2-container--default .select2-selection,
+.panel-clinica .select2-dropdown,.panel-clinica .select2-search__field,.panel-clinica .swal2-input{
+    color:var(--tinta);background:var(--campo);border-color:var(--contorno)
+}
+.heredado .form-control::placeholder{color:var(--muted)}
+.heredado .form-control:disabled{color:var(--muted);background:var(--fondo-neutro)}
+.heredado .form-control:focus,.panel-clinica .select2-container--focus .select2-selection{border-color:var(--foco)}
+.heredado .btn-default,.heredado .pagination>li>a,.heredado .pagination>li>span{
+    background:var(--tenue);border-color:var(--borde);color:var(--detalle)
+}
+.heredado .btn-default:hover,.heredado .pagination>li>a:hover{background:var(--suave);color:var(--acento)}
+.heredado .btn-primary:hover,.heredado .btn-primary:focus{
+    background:var(--hover);color:var(--sobre-primario);border-color:var(--hover)
+}
+.heredado .pagination>.active>a,.heredado .pagination>.active>a:hover,
+.panel-clinica .select2-container--default .select2-results__option--highlighted[aria-selected]{
+    background:var(--primario);border-color:var(--primario);color:var(--sobre-primario)
+}
+.heredado .pagination>.disabled>a{color:var(--muted)}
+.heredado .btn-info,.heredado .btn-success,.heredado .btn-warning,.heredado .btn-danger{
+    background:var(--fondo-accion);border-color:transparent;color:var(--accion)
+}
+.heredado .btn-info{--fondo-accion:var(--fondo-info);--accion:var(--info)}
+.heredado .btn-success{--fondo-accion:var(--fondo-exito);--accion:var(--exito)}
+.heredado .btn-warning{--fondo-accion:var(--fondo-alerta);--accion:var(--alerta)}
+.heredado .btn-danger{--fondo-accion:var(--fondo-error);--accion:var(--error)}
+.heredado :is(.btn-success,.btn-danger,.btn-info,.btn-warning):is(:hover,:focus){border-color:currentColor}
+.heredado .close{color:inherit!important;opacity:.85;text-shadow:none}
+.heredado .modal-header,.heredado .modal-header .modal-title{
+    color:var(--tinta)!important;background:var(--suave)!important
+}
+.heredado :is(.alert-info,.label-info,.label-primary,.badge-info,.estado-Disponible-Sin-Doctores){
+    background:var(--fondo-info)!important;color:var(--info)!important;border-color:var(--borde)
+}
+.heredado :is(.alert-success,.label-success,.badge-success,.estado-Abierto,.estado-disponible){
+    background:var(--fondo-exito)!important;color:var(--exito)!important;border-color:var(--borde)
+}
+.heredado :is(.alert-warning,.label-warning,.badge-warning,.estado-Cerrado,.estado-ocupado){
+    background:var(--fondo-alerta)!important;color:var(--alerta)!important;border-color:var(--borde)
+}
+.heredado :is(.alert-danger,.label-danger,.badge-danger){
+    background:var(--fondo-error)!important;color:var(--error)!important;border-color:var(--borde)
+}
+.heredado :is(.bg-gray,.label-default,.estado-inactivo){background:var(--fondo-neutro)!important;color:var(--neutro)!important}
+.heredado :is(.text-blue,.text-primary,.text-info,.btn-link){color:var(--acento)!important}
+.heredado :is(.text-green,.text-success){color:var(--exito)!important}
+.heredado :is(.text-red,.text-danger){color:var(--error)!important}
+.heredado .text-purple{color:var(--violeta)!important}
+.heredado .text-warning{color:var(--alerta)!important}
+.panel-clinica .select2-container--default .select2-selection__rendered,
+.panel-clinica .select2-container--default .select2-selection__choice__remove{color:var(--tinta)}
+.panel-clinica .select2-container--default .select2-selection__choice,
+.panel-clinica .select2-container--default .select2-results__option[aria-selected=true]{
+    background:var(--suave);color:var(--acento);border-color:var(--borde)
+}
+.panel-clinica .swal2-popup{background:var(--superficie);color:var(--tinta)}
+.panel-clinica .swal2-popup :is(.swal2-title,.swal2-content,.swal2-html-container){color:var(--tinta)}
+.panel-clinica .swal2-popup .swal2-validation-message{color:var(--error);background:var(--fondo-error)}
+@media(max-width:700px){
+    .interior:has(>.heredado){padding-inline:15px}
+    .heredado .box-body{padding:10px}
+    .heredado .content-header>.breadcrumb{margin-bottom:0}
+}
+
+/* Reportes */
+.heredado .report-container{background:transparent;padding-bottom:40px}
+.heredado .stat-box{
+    --indicador:var(--acento);background:var(--superficie);color:var(--tinta);
+    border:1px solid var(--borde);box-shadow:var(--sombra);border-radius:14px;
+    padding:18px 20px;min-height:123px
+}
+.heredado .stat-box .inner{padding:0}
+.heredado .stat-box h3{font-size:29px;margin:0 0 6px;white-space:normal;overflow-wrap:anywhere}
+.heredado .stat-box p{font-size:13px;color:var(--detalle);margin:0;font-weight:650}
+.heredado .stat-box .icon{font-size:30px;top:14px;right:18px;color:var(--indicador)}
+.heredado .stat-box p .fa{color:var(--indicador);margin-right:4px}
+.heredado .stat-box.completadas{--indicador:var(--exito)}
+.heredado .stat-box.canceladas{--indicador:var(--error)}
+.heredado .stat-box.tasa-cancelacion{--indicador:var(--alerta);margin-top:0}
+.heredado .stat-box .detalle-metrica{color:var(--muted);display:block;font-size:12px;margin-top:4px}
+.heredado .stat-box .profesional{font-size:21px;margin-top:8px}
+.heredado .filter-box{background:var(--superficie);border:1px solid var(--borde);border-radius:14px;padding:18px;margin-bottom:20px}
+.heredado .filter-box form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.heredado .filter-box .form-control{height:40px}
+.heredado .rank-value{background:var(--suave);color:var(--acento);padding:5px 12px;border-radius:20px;font-size:12px;font-weight:bold}
+.heredado .rank-item{padding:15px;margin-bottom:10px;border-radius:10px;cursor:pointer;background:var(--tenue)}
+.heredado .rank-item:hover{background:var(--suave)}
+.heredado .rank-header{font-weight:bold;display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.heredado .treatments-table{width:100%;border-collapse:collapse}
+.heredado .treatments-table th{background:var(--tenue);text-align:left}
+.heredado .treatments-table :is(td,th){padding:12px;border-bottom:1px solid var(--borde);font-size:13px}
+.heredado .treatments-table tbody tr:hover{background:var(--tenue)}
+.heredado .empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+.heredado .empty-state i{font-size:36px;margin-bottom:15px}
+.heredado .badge{display:inline-block;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:bold;margin-right:5px}
+.heredado .stat-card .label{color:var(--detalle)}
+.heredado .box-title{font-size:16px;font-weight:650}
+.heredado .modal-body{max-height:75vh;overflow-y:auto}
+.heredado :is(.box-header.bg-info,code){background:var(--suave);color:var(--acento)}
+@media(max-width:767px){.heredado .stat-box{min-height:0;padding:14px;margin-bottom:12px}}

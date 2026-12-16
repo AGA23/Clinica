@@ -2,9 +2,16 @@
 
 Turnos, recepción, pacientes, obras sociales y seguimiento de atenciones en español de Argentina. Esta versión está preparada para **pruebas con datos ficticios**. Antes de usar datos de salud, revisar el [alcance normativo y operativo](docs/argentina.md) con dirección médica, seguridad y asesoría legal de la jurisdicción.
 
-![Inicio de administración con ocho turnos ficticios](docs/inicio.png)
+## Apariencia
 
-[Ingreso](docs/login.png) · [Vista móvil](docs/inicio-movil.png) · [Obras sociales](docs/obras-sociales.png) · [Migración de fase 1](database/002_gestion.sql)
+Elegí el sol para el modo claro en azules suaves o la luna para el modo oscuro. El selector está en el ingreso y en la barra superior de todos los perfiles. Podés usar Tab y Enter. Cuando accedés por primera vez, la interfaz toma el tema del dispositivo. Al elegir otro, el navegador guarda tu preferencia localmente, incluso después de salir, y la comparte con las demás pestañas de la misma instalación. En equipos compartidos, la elección se aplica a quienes usan el mismo perfil del navegador.
+
+| Modo claro | Modo oscuro |
+| --- | --- |
+| [![Agenda en modo claro](docs/inicio.png)](docs/inicio.png) | [![Agenda en modo oscuro](docs/inicio-oscuro.png)](docs/inicio-oscuro.png) |
+| [Ingreso](docs/login.png) · [Celular](docs/inicio-movil.png) · [Obras sociales](docs/obras-sociales.png) | [Ingreso](docs/login-oscuro.png) · [Celular](docs/inicio-movil-oscuro.png) · [Obras sociales](docs/obras-sociales-oscuro.png) |
+
+Las capturas usan datos ficticios. Cambiar la apariencia no requiere una migración de base de datos.
 
 ## Probar en una instalación nueva
 
@@ -73,7 +80,8 @@ npm install --no-save --no-package-lock playwright
 npx playwright install chromium
 read -rs -p "Clave de demostración " CLAVE_DEMO
 CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/recorrido.cjs
+CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/temas.cjs
 unset CLAVE_DEMO
 ```
 
-El recorrido cubre controles de formulario, alta de entidad, plan y paciente, reserva, autorización, reprogramación, cancelación, descarga de Excel, acceso por rol, CSRF, solicitudes de copia y ancho móvil. Los recursos de Manrope, Lucide y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).
+El recorrido cubre controles de formulario, alta de entidad, plan y paciente, reserva, autorización, reprogramación, cancelación, descarga de Excel, acceso por rol, CSRF, solicitudes de copia y ancho móvil. La segunda prueba verifica los temas, el cambio por teclado, los gráficos y la persistencia entre pestañas y sesiones. Los recursos de Manrope, Lucide y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).
