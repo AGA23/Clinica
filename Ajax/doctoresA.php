@@ -221,7 +221,8 @@ try {
             // Pero si el JSON era basura (formato incorrecto), también es [].
             // Para distinguir: si el raw no era '[]' pero el decoded falló, rechazar.
             $raw = $_POST['horarios'] ?? '';
-            $decodedOk = ($raw === '[]') || (is_string($raw) && json_decode($raw, true) !== null);
+            $decoded = is_string($raw) ? json_decode($raw) : null;
+            $decodedOk = is_array($decoded) && count($decoded) === count($horarios);
             if (!$decodedOk) {
                 responder(400, ['success' => false, 'error' => 'Formato de horarios inválido.']);
             }

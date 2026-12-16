@@ -339,7 +339,12 @@ class ReportesC
                 ['options' => ['min_range' => 1]]
             ) ?: null;
 
-            if (!$this->validarFecha($fecha_desde) || !$this->validarFecha($fecha_hasta)) {
+            $mes = filter_input(INPUT_GET, 'mes');
+            if (is_string($mes) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $mes)) {
+                $fecha_desde = $mes.'-01';
+                $fecha_hasta = date('Y-m-t',strtotime($fecha_desde));
+            }
+            if (!$this->validarFecha($fecha_desde) || !$this->validarFecha($fecha_hasta) || $fecha_desde>$fecha_hasta) {
                 http_response_code(400);
                 exit('Parámetros de fecha inválidos.');
             }
@@ -351,6 +356,8 @@ class ReportesC
                 exit('Sin datos para exportar.');
             }
 
+            (new Clinica\Db(ConexionBD::getInstancia()))->auditar('Exportar Excel','reportes');
+            $datos['periodo'] = date('d/m/Y',strtotime($fecha_desde)).' – '.date('d/m/Y',strtotime($fecha_hasta));
             ExcelHelper::exportarReporteEjecutivo($datos, 'reporte');
         } catch (ReporteNoAutorizadoException $e) {
             http_response_code(403);

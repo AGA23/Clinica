@@ -27,7 +27,9 @@ class ConexionBD {
             $this->bd->exec("SET time_zone = '-03:00'; SET SQL_MODE = 'STRICT_ALL_TABLES,NO_AUTO_VALUE_ON_ZERO';");
             
         } catch (PDOException $e) {
-            error_log("Error crítico de conexión a la base de datos: " . $e->getMessage());
+            if (PHP_SAPI === 'cli') throw $e;
+            error_log('Conexión no disponible: '.$e->getCode());
+            http_response_code(503);
             die("Error interno del servidor. No se pudo establecer conexión con la base de datos.");
         }
     }

@@ -27,12 +27,9 @@ class PlantillasCorreoM {
     // =========================================================================
     public static function ActualizarPlantillaM($datos) {
         try {
-            $sql = "UPDATE plantillas_correo SET 
-                        asunto = :asunto, 
-                        cuerpo_html = :cuerpo_html, 
-                        tiempo_envio_horas = :tiempo_envio_horas 
-                    WHERE identificador = :identificador";
-            
+            $sql = "INSERT INTO plantillas_correo(identificador,asunto,cuerpo_html,tiempo_envio_horas)
+                    VALUES(:identificador,:asunto,:cuerpo_html,:tiempo_envio_horas) ON DUPLICATE KEY UPDATE
+                    asunto=VALUES(asunto), cuerpo_html=VALUES(cuerpo_html), tiempo_envio_horas=VALUES(tiempo_envio_horas)";
             $stmt = ConexionBD::getInstancia()->prepare($sql);
             
             return $stmt->execute([

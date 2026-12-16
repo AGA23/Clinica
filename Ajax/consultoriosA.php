@@ -180,7 +180,7 @@ if (is_string($csrfSession) && $csrfSession !== '') {
 //  ACCIÓN
 // =====================================================================
 
-$accion = $_POST['action'] ?? $_POST['accion'] ?? '';
+$accion = $_POST['action'] ?? $_POST['accion'] ?? $_GET['action'] ?? '';
 if (!is_string($accion) || $accion === '') {
     responder(400, ['success' => false, 'error' => 'Acción no especificada.']);
 }

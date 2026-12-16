@@ -93,7 +93,7 @@ $meses_espanol = [
 
     <div class="box-body">
 
-        <form method="post" class="form-inline" style="margin-bottom:20px;">
+        <form method="post" class="form-inline" style="margin-bottom:20px;"><?= csrf() ?>
             <div class="form-group" style="margin-right: 15px;">
                 <label>Generar/Actualizar Reporte para el Mes:</label>
                 <input type="month" id="mes_anio" name="mes_anio" class="form-control" value="<?= date('Y-m') ?>" required>
@@ -216,9 +216,6 @@ $(document).ready(function() {
     // =========================
     try {
         $('.dt-responsive').DataTable({
-            language: {
-                url: BASE_URL + "Vistas/plugins/datatables/Spanish.json"
-            },
             order: [[0, "desc"], [1, "asc"]], // Ordenar por mes y luego por consultorio
             responsive: true
         });

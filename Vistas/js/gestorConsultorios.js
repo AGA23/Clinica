@@ -6,7 +6,7 @@ $(document).ready(function() {
     /* Inicializacion de DataTables */
     if ($('#tabla-consultorios').length > 0) {
         $('#tabla-consultorios').DataTable({ 
-            "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" }
+            "language": {  }
         });
     }
 

@@ -1,0 +1,40 @@
+<?php
+$opciones = $agenda->profesionales();
+$ficha = $elegido ? $pacientes->ficha($elegido) : null;
+?>
+<dialog id="reservar" aria-label="Reserva de turno" <?= ($elegido && !$portal)||$edicion||isset($_GET['nuevo'])?'data-auto':'' ?>>
+    <div class="encabezado"><h2><?= $edicion?'Reprogramar turno':'Nuevo turno' ?></h2><?= cerrar() ?></div>
+    <?php if (!$opciones): ?>
+        <p>No hay profesionales con consultorio activo. Revisá la asignación y los horarios.</p>
+    <?php else: ?>
+    <form method="post" id="form-turno" class="formulario" data-previo="<?= h($reserva['id_cobertura_aplicada']??'') ?>">
+        <?= csrf('reservar',$reserva) ?>
+        <?php if ($ficha): ?>
+            <?= oculto('paciente',$elegido) ?>
+            <div class="todo destacado"><?= icono('user-round').h($ficha['apellido'].', '.$ficha['nombre'].' · '.$ficha['numero_documento']) ?></div>
+        <?php else: ?>
+            <label class="todo">Buscar paciente<input type="search" data-buscar placeholder="Nombre, apellido o documento" autocomplete="off"></label>
+            <label class="todo">Paciente<select name="paciente" required><option value="">Ingresá al menos dos caracteres</option></select></label>
+        <?php endif ?>
+        <label class="todo">Profesional y consultorio
+            <select name="doctor" required>
+                <?php foreach ($opciones as $op): ?>
+                <option value="<?= $op['id'] ?>" data-sede="<?= $op['sede'] ?>" <?= $reserva && $reserva['id_doctor']===$op['id']&&$reserva['id_consultorio']===$op['sede']?'selected':'' ?>><?= h($op['profesional'].' · '.$op['consultorio']) ?></option>
+                <?php endforeach ?>
+            </select>
+        </label>
+        <?= oculto('sede','') ?>
+        <label>Fecha<input type="date" name="fecha" value="<?= max($hoy,$fecha) ?>" min="<?= $hoy ?>" required></label>
+        <label>Duración<select name="duracion">
+            <?php $minutos = $reserva?(strtotime($reserva['fin'])-strtotime($reserva['inicio']))/60:30;
+            foreach ($portal?[$minutos]:array_unique([15,30,45,60,90,120,$minutos]) as $duracion): ?>
+                <option value="<?= $duracion ?>" <?= $duracion==$minutos?'selected':'' ?>><?= $duracion ?> minutos</option>
+            <?php endforeach ?>
+        </select></label>
+        <label class="todo">Horario disponible<select name="hora" required></select></label>
+        <label class="todo">Cobertura del turno<select name="cobertura" required></select></label>
+        <small class="todo" aria-live="polite" data-resultado>La vigencia se consulta en la ficha local. Confirmá la autorización con la entidad.</small>
+        <button class="boton todo" disabled><?= icono('calendar-check') ?> Guardar turno</button>
+    </form>
+    <?php endif ?>
+</dialog>

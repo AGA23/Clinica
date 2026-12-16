@@ -42,7 +42,7 @@ if (!$clinica) { $clinica = []; }
                 <h3 class="box-title"><i class="fa fa-building-o"></i> Datos Generales de la Empresa</h3>
             </div>
             
-            <form method="post" enctype="multipart/form-data" id="formClinica">
+            <form method="post" enctype="multipart/form-data" id="formClinica"><?= csrf() ?>
                 <input type="hidden" name="actualizar_clinica" value="ok">
                 
                 <div class="box-body">

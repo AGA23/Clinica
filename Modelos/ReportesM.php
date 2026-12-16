@@ -76,11 +76,13 @@ final class ReportesM
 
     private static function subqueryCobertura(string $aliasPaciente = 'p'): string
     {
-        return "(SELECT os.nombre
+        return "(SELECT GROUP_CONCAT(DISTINCT os.nombre ORDER BY os.nombre)
                    FROM paciente_cobertura pc
                    JOIN obras_sociales os ON pc.id_obra_social = os.id
-                  WHERE pc.id_paciente = {$aliasPaciente}.id AND pc.activa = 1
-                  ORDER BY pc.id ASC LIMIT 1)";
+                  LEFT JOIN planes_obras po ON po.id=pc.id_plan
+                  WHERE pc.id_paciente = {$aliasPaciente}.id AND pc.activa=1 AND os.activo=1
+                    AND (pc.id_plan IS NULL OR po.activo=1)
+                    AND (pc.desde IS NULL OR pc.desde<=CURDATE()) AND (pc.hasta IS NULL OR pc.hasta>=CURDATE()))";
     }
 
     /** Semanas fraccionarias del período (para extrapolar horarios semanales). */
@@ -380,7 +382,7 @@ final class ReportesM
 
         $semanas = self::semanasDelPeriodo($desde, $hasta);
 
-        $filtroCons = '';
+        $filtroCons = $sedeHora = $sedeBloqueo = $sedeCita = '';
         $params = [':desde' => $desde, ':hasta' => $hasta,
                    ':desde2' => $desde, ':hasta2' => $hasta,
                    ':desde3' => $desde, ':hasta3' => $hasta];
@@ -392,6 +394,10 @@ final class ReportesM
                    AND dc.estado = 'Activo'
             )";
             $params[':id_consultorio'] = $id_consultorio;
+            $sedeHora = ' AND h.id_consultorio=:sede_hora';
+            $sedeBloqueo = ' AND (b.id_consultorio IS NULL OR b.id_consultorio=:sede_bloqueo)';
+            $sedeCita = ' AND c.id_consultorio=:sede_cita';
+            $params[':sede_hora'] = $params[':sede_bloqueo'] = $params[':sede_cita'] = $id_consultorio;
         }
 
         $sql = "SELECT d.id,
@@ -399,7 +405,7 @@ final class ReportesM
                        COALESCE((
                            SELECT SUM(TIMESTAMPDIFF(MINUTE, h.hora_inicio, h.hora_fin))
                              FROM horarios_doctores h
-                            WHERE h.id_doctor = d.id
+                            WHERE h.id_doctor = d.id {$sedeHora}
                        ), 0) AS minutos_teoricos_semanal,
                        COALESCE((
                            SELECT SUM(TIMESTAMPDIFF(
@@ -408,9 +414,9 @@ final class ReportesM
                                       LEAST(b.fin, DATE_ADD(:hasta2, INTERVAL 1 DAY))
                                   ))
                              FROM bloqueos_doctor b
-                            WHERE b.id_doctor = d.id
-                              AND b.inicio < DATE_ADD(:hasta2, INTERVAL 1 DAY)
-                              AND b.fin    > :desde2
+                            WHERE b.id_doctor = d.id {$sedeBloqueo}
+                              AND b.inicio < DATE_ADD(:hasta, INTERVAL 1 DAY)
+                              AND b.fin    > :desde
                        ), 0) AS minutos_bloqueados,
                        COALESCE(SUM(CASE
                            WHEN c.estado IN ('Completada', 'En Curso')
@@ -418,7 +424,7 @@ final class ReportesM
                            ELSE 0 END), 0) AS minutos_usados
                   FROM doctores d
                   LEFT JOIN citas c
-                         ON c.id_doctor = d.id
+                         ON c.id_doctor = d.id AND c.eliminado_en IS NULL {$sedeCita}
                         AND c.inicio >= :desde3
                         AND c.inicio <  DATE_ADD(:hasta3, INTERVAL 1 DAY)
                  WHERE 1=1 {$filtroCons}
@@ -616,7 +622,7 @@ final class ReportesM
         self::validarConsultorioOpcional($id_consultorio);
 
         $sql = "SELECT p.id, p.nombre, p.apellido, p.numero_documento,
-                       " . self::subqueryCobertura('p') . " AS cobertura,
+                       GROUP_CONCAT(DISTINCT COALESCE(c.obra_social_snapshot,'Particular')) AS cobertura,
                        COUNT(c.id) AS total_citas,
                        COALESCE(SUM(CASE WHEN c.estado = 'Completada' THEN 1 ELSE 0 END), 0) AS completadas,
                        COALESCE(SUM(CASE WHEN c.estado = 'Cancelada'  THEN 1 ELSE 0 END), 0) AS canceladas,

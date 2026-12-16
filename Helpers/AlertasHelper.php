@@ -10,11 +10,13 @@ class AlertasHelper {
      * @param string $nombreVariableSesion El nombre base de la variable de sesión (ej: "mensaje_admins")
      */
     public static function redirigir($ruta, $mensaje, $tipo, $nombreVariableSesion) {
+        if (preg_match('/SQLSTATE|PDOException|Stack trace/i', $mensaje)) {
+            $mensaje = 'No se pudo completar la operación. Revisá los datos o contactá al administrador.';
+        }
         $_SESSION[$nombreVariableSesion] = $mensaje;
         $_SESSION["tipo_" . $nombreVariableSesion] = $tipo;
-        
-        // Redirección por JS (como lo tienes en tu sistema actual)
-        echo '<script>window.location = "' . BASE_URL . $ruta . '";</script>';
-        exit();
+        if (!preg_match('/^[a-zA-Z0-9-]+$/D', $ruta)) $ruta = 'inicio';
+        header('Location: ' . BASE_URL . $ruta, true, 303);
+        exit;
     }
 }

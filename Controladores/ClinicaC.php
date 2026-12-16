@@ -27,7 +27,7 @@ class ClinicaC {
                     $_FILES['logoNuevo'] ?? [], 
                     "Vistas/img/plantilla/", 
                     "logo_" . time(), 
-                    $_POST['logoActual'], 
+                    ClinicaM::ObtenerDatosGlobalesM()['logo_clinica'] ?? '',
                     ArchivosHelper::MAX_FOTO_MB 
                 );
 

@@ -1,3 +1,4 @@
+-- Instalación nueva, paso 1 de 2. Continuar con database/002_gestion.sql.
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -26,7 +27,7 @@ CREATE TABLE cita_ocupacion_minuto (
  KEY idx_ocupacion_cita (id_cita)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-DELIMITER $
+DELIMITER $$
 CREATE TRIGGER `trg_rol_admin` BEFORE INSERT ON `administradores` FOR EACH ROW BEGIN
     DECLARE v_rol VARCHAR(50);
     SELECT COALESCE((SELECT rol FROM usuarios WHERE id = NEW.id_usuario), '') INTO v_rol;
@@ -472,7 +473,7 @@ CREATE TRIGGER `trg_citas_audit_after_update` AFTER UPDATE ON `citas` FOR EACH R
        OR NEW.inicio != OLD.inicio 
        OR NEW.fin != OLD.fin THEN
 
-        SET v_user_id = COALESCE(NEW.modificado_por, NEW.eliminado_por, 1);
+        SET v_user_id = COALESCE(NEW.modificado_por, NEW.eliminado_por);
 
         -- Snapshot de identidad
         SELECT 
@@ -521,7 +522,7 @@ CREATE TRIGGER `trg_citas_audit_after_update` AFTER UPDATE ON `citas` FOR EACH R
         END IF;
     END IF;
 END
-$
+$$
 DELIMITER ;
 DELIMITER $$
 CREATE TRIGGER `trg_citas_prevent_hard_delete` BEFORE DELETE ON `citas` FOR EACH ROW BEGIN
@@ -892,7 +893,7 @@ BEGIN
     SET NEW.id_sesion = NULL;
     SET NEW.hash_fila = SHA2(JSON_ARRAY(NEW.id_cita,NEW.id_usuario,NEW.usuario_modifico,NEW.rol_usuario,NEW.campo_modificado,NEW.motivo_cambio,NEW.origen,NEW.valor_anterior,NEW.valor_nuevo,NEW.fecha_cambio,NEW.ip_usuario,NEW.navegador,NEW.hash_anterior),256);
 END
-$
+$$
 
 CREATE TRIGGER `trg_historial_no_delete` BEFORE DELETE ON `historial_cambios_citas` FOR EACH ROW BEGIN
     SIGNAL SQLSTATE '45000' 
@@ -1021,7 +1022,7 @@ CREATE TABLE `inicio` (
   `correo` text NOT NULL,
   `logo` text NOT NULL,
   `favicon` text NOT NULL
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `medicamento_presentaciones` (
   `id` int(11) NOT NULL,

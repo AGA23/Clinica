@@ -1,0 +1,79 @@
+# Clínica · Gestión ambulatoria
+
+Turnos, recepción, pacientes, obras sociales y seguimiento de atenciones en español de Argentina. Esta versión está preparada para **pruebas con datos ficticios**. Antes de usar datos de salud, revisar el [alcance normativo y operativo](docs/argentina.md) con dirección médica, seguridad y asesoría legal de la jurisdicción.
+
+![Inicio de administración con ocho turnos ficticios](docs/inicio.png)
+
+[Ingreso](docs/login.png) · [Vista móvil](docs/inicio-movil.png) · [Obras sociales](docs/obras-sociales.png) · [Migración de fase 1](database/002_gestion.sql)
+
+## Probar en una instalación nueva
+
+Usar Docker con Compose v2, Git, Bash y OpenSSL. Los comandos se ejecutan desde la raíz de esta versión, en una carpeta y un proyecto Compose **sin volúmenes existentes**. Si ya tenés una instalación, leé primero la sección de actualización.
+
+```bash
+if [ ! -e .env ]; then
+    (umask 077 && printf 'DB_PASS=%s\nDB_ROOT_PASS=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
+fi
+chmod 644 bd_clinica_fase1.sql database/*.sql
+docker compose up --build -d --wait
+docker compose exec -T -e CLINICA_PRUEBA=1 web php < tests/demo.php
+```
+
+Abrí [http://127.0.0.1:3000/clinica/](http://127.0.0.1:3000/clinica/). La última orden muestra una clave aleatoria para `admin`, `secretario`, `doctor` y `paciente`. El ejemplo carga ocho turnos ficticios de hoy, con distintos estados para explorar los perfiles. Usá otra fecha para reservar. El script se niega a poblar una base con datos de gestión. Evitá el antiguo `seed_demo.sql`, que usa credenciales fijas.
+
+**Para empezar con la agenda vacía**, omití el comando de demostración y ejecutá `docker compose exec web php bin/admin.php miadmin`. El programa solicita la contraseña por terminal y crea el primer administrador. Conservá los secretos fuera del repositorio. Consultá [.env.example](.env.example) para cambiar el puerto o configurar HTTPS y SMTP.
+
+1. En **Consultorios**, creá una sede y editá sus horarios de apertura. Cada consultorio admite una atención simultánea.
+2. En **Profesionales**, creá una cuenta, asignale al menos un consultorio y configurá sus horarios con el botón de reloj. En **Recepción**, asigná cada cuenta a su sede.
+3. Cargá obras sociales y prepagas con sus planes. Comprobá el convenio y el padrón correspondiente fuera del sistema. **Particular** está disponible sin crear una entidad.
+4. En **Pacientes**, registrá la ficha y las afiliaciones. El acceso al portal es opcional. Administración debe verificar la identidad antes de habilitarlo.
+5. Reservá un turno desde la ficha o la agenda. Desde el detalle, recepción registra la verificación de cobertura y la llegada. El profesional inicia la atención, carga la evolución y la cierra. Para aclaraciones posteriores, agregá un anexo.
+
+## Actualizar una base de fase 1
+
+**No importes el esquema inicial sobre datos existentes.** El cambio de versión del motor, los permisos y la migración son operaciones separadas. Compose ejecuta los archivos de inicialización una sola vez al crear el volumen. Cambiar las claves del archivo de entorno tampoco cambia las cuentas ya creadas en MariaDB.
+
+1. Detené las escrituras, incluidos los trabajos de correo. Conservá una copia cifrada del código anterior, configuración, imágenes y base completa, con eventos, rutinas, triggers y sus definidores. Ensayá la restauración en un entorno aislado. Registrá los totales de pacientes, usuarios, afiliaciones, citas y atenciones.
+2. Restaurá la copia en **MariaDB 11.4**, en un volumen independiente. Evitá montar un volumen antiguo directamente con la versión nueva del motor. Revisá cotejamientos, zona horaria, definidores, duplicados y diferencias con el esquema de fase 1.
+3. Aplicá **solo** [database/002_gestion.sql](database/002_gestion.sql) una vez a esa base. Usá una cuenta de migración con privilegios para tablas, rutinas y triggers que seguirá disponible como definidor. Por ejemplo, con credenciales solicitadas en la terminal y el cliente MariaDB local, ejecutá `mariadb -u operador -p bd_clinica < database/002_gestion.sql`. Evitá `--force`.
+4. La migración verifica CUIT y afiliaciones activas repetidas, duración y superposición de turnos. Reconstruye la ocupación por minuto de profesional, paciente y consultorio. Reservá espacio adicional para las tablas temporales e índices. Ante cualquier error, detené el proceso. El DDL hace confirmaciones implícitas. Restaurá la copia antes de repetir.
+5. Usá una cuenta independiente de privilegios limitados para la web. [003_permisos.sql](database/003_permisos.sql) es exclusivo de la instalación nueva dedicada de Compose. **Revoca todos los privilegios de la cuenta clinica@%** antes de otorgar los necesarios. En un servidor compartido prepará permisos específicos con el DBA.
+6. Compará totales, revisá citas históricas, datos faltantes de vigencia, afiliaciones, permisos y acceso con cada rol. Probá dos reservas simultáneas y la recuperación ante fallas. Recién después de la aceptación de la clínica, repetí el procedimiento sobre una copia actualizada durante una ventana de mantenimiento. Para volver atrás, detené la web, recuperá la versión y respaldo anteriores y conciliá cualquier movimiento posterior.
+
+Para una instalación manual vacía, el orden es [bd_clinica_fase1.sql](bd_clinica_fase1.sql) y después [002_gestion.sql](database/002_gestion.sql). Usá UTF-8 de cuatro bytes, InnoDB, PHP 8.4 y las extensiones del [Dockerfile](Dockerfile). El servicio web espera la ruta `/clinica/`, Apache con mod_rewrite y las restricciones de [.htaccess](.htaccess). No expongas el árbol del proyecto con un servidor que ignore estas reglas.
+
+## Roles y funcionamiento
+
+| Perfil | Alcance |
+| --- | --- |
+| Administración | Configuración, cuentas, agenda general, catálogo de coberturas, fichas, informes, auditoría y seguimiento de solicitudes. |
+| Recepción | Agenda del consultorio asignado, directorio de pacientes y afiliaciones compartido por la clínica. Sin acceso a evoluciones. |
+| Profesional | Agenda propia, antecedentes durante la atención, evoluciones y anexos propios. |
+| Paciente | Sus turnos, coberturas, antecedentes informados, evoluciones cerradas, solicitud de copia y preferencia de correo. |
+
+La agenda usa la hora de Buenos Aires. El portal ofrece turnos nuevos de 30 minutos. Recepción puede definir otras duraciones. Las ausencias se registran manualmente. Las afiliaciones se renuevan dando de baja la anterior y agregando otra. Revisá los turnos pendientes después de cada cambio. Los datos de la cobertura de un turno se conservan. Reprogramar obliga a verificar nuevamente la autorización.
+
+Los recordatorios están desactivados por defecto. El paciente puede aceptarlos o revocarlos en **Mi cuenta**. `docker compose exec -T web php cron/enviar_recordatorios.php` solo cuenta pendientes. Para envío real, configurá las variables SMTP, STARTTLS en puerto 587, una plantilla sin datos clínicos y un programador externo con el argumento `--enviar`. Verificá destinatarios, fallas y posibles duplicados ante interrupciones. El servicio web no programa el envío.
+
+## Arquitectura y pruebas
+
+El controlador frontal despacha los módulos nuevos hacia [src](src). La validación, la sesión y las operaciones de agenda, personas, coberturas e historia están separadas de [las vistas](Vistas/ui). Las escrituras usan transacciones, controles de versión para cambios concurrentes y restricciones en MariaDB. Los catálogos y reportes conservan componentes MVC anteriores, con acceso restringido a administración. La aplicación limita las rutas AJAX antiguas y deja de publicar documentos por UUID.
+
+Ejecutá las comprobaciones **solo en una base de pruebas**.
+
+```bash
+docker compose exec -T -e CLINICA_PRUEBA=1 web php < tests/integracion.php
+docker compose exec -T web php cron/enviar_recordatorios.php
+```
+
+El primer comando revierte los registros creados. Los contadores de autoincremento pueden avanzar. Para probar la interfaz con Node.js y Chromium, partí del ejemplo de cuatro perfiles. Este recorrido **deja datos ficticios** en la base. Ingresá la clave de demostración cuando la solicite la terminal.
+
+```bash
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+read -rs -p "Clave de demostración " CLAVE_DEMO
+CLINICA_PRUEBA=1 CLAVE_DEMO="$CLAVE_DEMO" PUERTO=3000 node tests/recorrido.cjs
+unset CLAVE_DEMO
+```
+
+El recorrido cubre controles de formulario, alta de entidad, plan y paciente, reserva, autorización, reprogramación, cancelación, descarga de Excel, acceso por rol, CSRF, solicitudes de copia y ancho móvil. Los recursos de Manrope, Lucide y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).

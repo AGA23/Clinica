@@ -180,7 +180,7 @@ class SecretariosC
 
     public function BorrarSecretarioC(): void
     {
-        if (!isset($_GET["borrar_id"])) {
+        if (!isset($_POST["borrar_id"])) {
             return;
         }
         if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'Administrador') {
@@ -188,7 +188,7 @@ class SecretariosC
             return;
         }
 
-        $id = filter_input(INPUT_GET, 'borrar_id', FILTER_VALIDATE_INT);
+        $id = filter_input(INPUT_POST, 'borrar_id', FILTER_VALIDATE_INT);
         if ($id === false || $id === null || $id <= 0) {
             AlertasHelper::redirigir("secretarios", "ID inválido.", "danger", "mensaje_secretarios");
             return;

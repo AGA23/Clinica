@@ -9,7 +9,7 @@ $(document).ready(function () {
     // 1. Inicializar DataTable
     if (!$.fn.DataTable.isDataTable('#tabla-doctores')) {
         $('#tabla-doctores').DataTable({
-            "language": { "url": PATH + "Vistas/plugins/datatables/Spanish.json" },
+            "language": {  },
             "responsive": true,
             "autoWidth": false
         });

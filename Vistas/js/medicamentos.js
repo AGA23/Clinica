@@ -46,8 +46,8 @@ $(document).ready(function() {
                     
                     tabla += `
                     <tr>
-                        <td>${p.presentacion}</td>
-                        <td>${p.observaciones || ''}</td>
+                        <td>${$('<span>').text(p.presentacion).html()}</td>
+                        <td>${$('<span>').text(p.observaciones || '').html()}</td>
                         <td>${cronicoLabel}</td>
                         <td>
                             <button type="button" class="btn btn-danger btn-xs btn-eliminar-presentacion" data-id-presentacion="${p.id}">

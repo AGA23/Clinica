@@ -110,7 +110,7 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
     <div class="modal fade" id="modal-nuevo-consultorio">
         <div class="modal-dialog">
             <div class="modal-content">
-                <form method="post" action="">
+                <form method="post" action=""><?= csrf() ?>
                     <div class="modal-header bg-primary text-white">
                         <button type="button" class="close" data-dismiss="modal">&times;</button>
                         <h4 class="modal-title">Nueva Sede</h4>
@@ -188,7 +188,7 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
 <div class="modal fade" id="modal-editar-consultorio">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form method="post" action="">
+            <form method="post" action=""><?= csrf() ?>
                 <div class="modal-header bg-info text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Editar Sede y Horarios</h4>

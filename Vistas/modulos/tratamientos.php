@@ -84,7 +84,7 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
 <div class="modal fade" id="modal-nuevo-tratamiento">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post" action="">
+            <form method="post" action=""><?= csrf() ?>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
                 
                 <div class="modal-header bg-primary text-white">
@@ -109,7 +109,7 @@ $tratamientos = $tratamientosControlador->ListarTratamientosC();
 <div class="modal fade" id="modal-editar-tratamiento">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post" action="">
+            <form method="post" action=""><?= csrf() ?>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
                 <input type="hidden" name="id_tratamiento_editar" id="id_tratamiento_editar">
                 
@@ -138,7 +138,7 @@ $(document).ready(function() {
     
     // Inicializar DataTable
     var tabla = $('#tabla-tratamientos').DataTable({ 
-        "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" }
+        "language": {  }
     });
 
     // Cargar datos en Modal Editar

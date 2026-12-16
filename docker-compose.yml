@@ -2,41 +2,44 @@ services:
   web:
     build: .
     ports:
-      - "80:80"
+      - "127.0.0.1:${PUERTO:-3000}:80"
     environment:
-      # Sincroniza el motor de PHP con Argentina
-      - TZ=America/Argentina/Buenos_Aires
+      DB_HOST: db
+      DB_NAME: bd_clinica
+      DB_USER: clinica
+      DB_PASS: ${DB_PASS:?Defina DB_PASS en .env}
+      APP_HTTPS: ${APP_HTTPS:-0}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      TZ: America/Argentina/Buenos_Aires
     volumes:
-      - ./:/var/www/html/clinica/
-      # Mapea el reloj del sistema operativo host al contenedor
-      - /etc/localtime:/etc/localtime:ro
-      - /etc/timezone:/etc/timezone:ro
+      - imagenes:/var/www/localhost/htdocs/clinica/Vistas/img
     depends_on:
-      - db
-
+      db:
+        condition: service_healthy
+    restart: unless-stopped
   db:
-    image: mariadb:10.4
+    image: mariadb:11.4
     environment:
-      - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_DATABASE=bd_clinica
-      # Sincroniza el motor de MariaDB con Argentina
-      - TZ=America/Argentina/Buenos_Aires
-    ports:
-      - "3306:3306"
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASS:?Defina DB_ROOT_PASS en .env}
+      MARIADB_DATABASE: bd_clinica
+      MARIADB_USER: clinica
+      MARIADB_PASSWORD: ${DB_PASS:?Defina DB_PASS en .env}
+      TZ: America/Argentina/Buenos_Aires
     volumes:
       - db_data:/var/lib/mysql
-      - /etc/localtime:/etc/localtime:ro
-      - /etc/timezone:/etc/timezone:ro
-
-  phpmyadmin:
-    image: phpmyadmin/phpmyadmin
-    ports:
-      - "8080:80"
-    environment:
-      - PMA_HOST=db
-      - TZ=America/Argentina/Buenos_Aires
-    depends_on:
-      - db
-
+      - ./bd_clinica_fase1.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ./database/002_gestion.sql:/docker-entrypoint-initdb.d/02.sql:ro
+      - ./database/003_permisos.sql:/docker-entrypoint-initdb.d/03.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized && MYSQL_PWD=$$MARIADB_PASSWORD mariadb -u$$MARIADB_USER $$MARIADB_DATABASE -e 'SELECT 1 FROM autorizaciones LIMIT 1'"]
+      start_period: 30s
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
 volumes:
   db_data:
+  imagenes:

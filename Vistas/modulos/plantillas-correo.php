@@ -28,7 +28,7 @@ $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
         <div class="alert alert-<?= $_SESSION['tipo_mensaje_plantillas'] ?> alert-dismissible">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
             <h4><i class="icon fa fa-<?= $_SESSION['tipo_mensaje_plantillas'] == 'success' ? 'check' : 'ban' ?>"></i> Notificación</h4>
-            <?= $_SESSION['mensaje_plantillas'] ?>
+            <?= h($_SESSION['mensaje_plantillas']) ?>
         </div>
         <?php unset($_SESSION['mensaje_plantillas'], $_SESSION['tipo_mensaje_plantillas']); ?>
     <?php endif; ?>
@@ -40,7 +40,7 @@ $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
                     <h3 class="box-title"><i class="fa fa-pencil-square-o"></i> Editar Plantilla: Recordatorio de Cita</h3>
                 </div>
                 
-                <form method="post" action="">
+                <form method="post" action=""><?= csrf() ?>
                     <div class="box-body">
                         <input type="hidden" name="identificador" value="recordatorio_cita">
                         <div class="row">
@@ -83,7 +83,6 @@ $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
                 <div class="box-body">
                     <p class="text-light" style="font-size: 13px;">Use estas etiquetas en su plantilla:</p>
                     <ul class="placeholder-list">
-                        <li><code class="bg-warning text-dark">{URL_LOGO_CLINICA}</code></li>
                         <li><code class="bg-warning text-dark">{CLINICA_NOMBRE}</code></li>
                         <li><code class="bg-warning text-dark">{PACIENTE_NOMBRE}</code></li>
                         <li><code class="bg-warning text-dark">{DOCTOR_NOMBRE}</code></li>
@@ -93,91 +92,7 @@ $plantilla = PlantillasCorreoC::ObtenerPlantillaC('recordatorio_cita');
                 </div>
             </div>
 
-            <div class="box box-warning shadow-lg">
-                <div class="box-header with-border bg-gradient-warning text-dark">
-                    <h3 class="box-title"><i class="fa fa-paper-plane"></i> Envío Manual</h3>
-                </div>
-                <div class="box-body">
-                    <p class="text-dark">Ejecute el proceso de envío de recordatorios.</p>
-                    <button id="btn-enviar-recordatorios" class="btn btn-danger btn-block btn-flat shadow-sm"><i class="fa fa-cogs"></i> Ejecutar Ahora</button>
-                </div>
-            </div>
+            <p>Los recordatorios se procesan por tarea programada solo para cuentas que aceptaron recibirlos.</p>
         </div>
     </div>
 </section>
-
-<div class="modal fade" id="modal-resultado-envio">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-gradient-secondary text-white">
-                <h4 class="modal-title">Resultado del Proceso de Envío</h4>
-            </div>
-            <div class="modal-body">
-                <div id="log-salida" style="background-color:#1e282c;color:#fff;padding:15px;border-radius:5px;font-family:monospace;max-height:400px;overflow-y:auto;white-space:pre-wrap;font-size:12px;"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-primary btn-flat" data-dismiss="modal">Cerrar</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<style>
-.content-wrapper { background-color:#e6f2ff; }
-.box { border-radius:8px; }
-.placeholder-list li { margin-bottom:10px; }
-.placeholder-list code { padding:6px 10px; border-radius:6px; font-weight:600; font-size:14px; }
-</style>
-
-<?php ob_start(); ?>
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-<script>
-$(function(){
-    // Solo inicializamos CKEditor si la librería se cargó correctamente
-    if (typeof CKEDITOR !== 'undefined') {
-        CKEDITOR.replace('cuerpo_html', {
-            allowedContent: true, 
-            height: 400,
-            removePlugins: 'elementspath',
-            resize_enabled: false
-        });
-    }
-
-    // Botón de Envío Manual
-    $('#btn-enviar-recordatorios').on('click', function(e){
-        e.preventDefault();
-        
-        var btn = $(this);
-        var logContainer = $('#log-salida');
-        var modal = $('#modal-resultado-envio');
-
-        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Ejecutando...');
-        logContainer.html('Iniciando proceso...');
-        modal.modal('show');
-
-        // Petición AJAX
-        $.post('<?= BASE_URL ?>index.php?url=Ajax/ejecutar_envios')
-        .done(function(response){
-            if(response.success){
-                logContainer.html(response.log);
-                Swal.fire('¡Proceso completado!', response.message, 'success');
-            } else {
-                logContainer.html('<span style="color:#ff8b8b;">ERROR: '+(response.error||'Desconocido')+'</span><br>' + (response.log||''));
-                Swal.fire('Error', response.error || 'Error desconocido', 'error');
-            }
-        })
-        .fail(function(jqXHR){
-            logContainer.html('<span style="color:#ff8b8b;">Error de comunicación. Código: '+jqXHR.status+'</span>');
-            Swal.fire('Error de Conexión','No se pudo conectar con el servidor.','error');
-        })
-        .always(function(){
-            btn.prop('disabled', false).html('<i class="fa fa-cogs"></i> Ejecutar Ahora');
-        });
-    });
-});
-</script>
-<?php 
-global $scriptDinamico; 
-if (!isset($scriptDinamico)) { $scriptDinamico = ''; }
-$scriptDinamico .= ob_get_clean(); 
-?>

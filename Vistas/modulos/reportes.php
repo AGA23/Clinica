@@ -201,7 +201,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
     <html>
     <head>
         <meta charset="utf-8">
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script src="Vistas/ui/assets/chart.js"></script>
         <style>
             body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
             .alerta { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #856404; background-color: #fff3cd; border: 1px dashed #ffeeba; border-radius: 5px; padding: 20px; text-align: center; box-sizing: border-box; }

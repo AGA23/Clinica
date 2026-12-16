@@ -23,7 +23,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
         <?php if (isset($_SESSION['mensaje_doctores'])): ?>
             <div class="alert alert-<?= $_SESSION['tipo_mensaje_doctores'] ?> alert-dismissible">
                 <button type="button" class="close" data-dismiss="alert">×</button>
-                <?= $_SESSION['mensaje_doctores'] ?>
+                <?= h($_SESSION['mensaje_doctores']) ?>
             </div>
             <?php unset($_SESSION['mensaje_doctores'], $_SESSION['tipo_mensaje_doctores']); ?>
         <?php endif; ?>
@@ -111,7 +111,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <div class="modal fade" id="modal-nuevo-doctor">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-primary"><h4>Nuevo Doctor</h4></div>
                 <div class="modal-body">
                     <div class="row">
@@ -133,7 +133,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                         <!-- Columna Derecha: Sistema y Consultorios -->
                         <div class="col-md-6">
                             <div class="form-group"><label>Usuario de Acceso</label><input type="text" name="usuario" class="form-control" required></div>
-                            <div class="form-group"><label>Contraseña</label><input type="password" name="clave" class="form-control" required></div>
+                            <div class="form-group"><label>Contraseña</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave" class="form-control" required></div>
                             <div class="form-group"><label>Correo Electrónico</label><input type="email" name="email" class="form-control"></div>
                             
                             <div class="form-group">
@@ -162,7 +162,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <div class="modal fade" id="modal-editar-doctor">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-info"><h4>Editar Doctor</h4></div>
                 <div class="modal-body">
                     <input type="hidden" name="id_doctor_editar" id="id_doctor_editar">
@@ -186,7 +186,7 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                         <!-- Columna Derecha: Sistema y Consultorios -->
                         <div class="col-md-6">
                             <div class="form-group"><label>Usuario de Acceso</label><input type="text" name="usuario_editar" id="usuario_editar" class="form-control" required></div>
-                            <div class="form-group"><label>Nueva Contraseña <small>(Dejar vacío para no cambiar)</small></label><input type="password" name="clave_editar" id="clave_editar" class="form-control"></div>
+                            <div class="form-group"><label>Nueva Contraseña <small>(Dejar vacío para no cambiar)</small></label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave_editar" id="clave_editar" class="form-control"></div>
                             <div class="form-group"><label>Correo Electrónico</label><input type="email" name="email_editar" id="email_editar" class="form-control"></div>
                             
                             <div class="form-group">

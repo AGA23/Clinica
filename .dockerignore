@@ -1,0 +1,10 @@
+.git
+.env*
+config.php
+vendor
+node_modules
+Vistas/img
+*.sql
+docs
+tests
+*.log

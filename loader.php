@@ -1,79 +1,41 @@
 <?php
+declare(strict_types=1);
 
-// --- PASO 1: AUTOLOADER DE COMPOSER ---
-$autoloaderPath = __DIR__ . '/vendor/autoload.php';
-if (file_exists($autoloaderPath)) {
-    require_once $autoloaderPath;
-    
-    // --> INICIO DEL CÓDIGO AÑADIDO PARA LA BASE DE DATOS <--
-    // Cargar las variables de entorno desde el archivo .env para TODA la aplicación
-    try {
-        $dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
-        $dotenv->load();
-    } catch (Exception $e) {
-        // Si no hay archivo .env (ej. en producción), fallará silenciosamente
-    }
-    // --> FIN DEL CÓDIGO AÑADIDO <--
+use Clinica\Sesion;
 
-} else {
-    die("Error crítico: No se encontró vendor/autoload.php");
+ini_set('display_errors', '0');
+date_default_timezone_set('America/Argentina/Buenos_Aires');
+require_once __DIR__ . '/vendor/autoload.php';
+Dotenv\Dotenv::createImmutable(__DIR__)->safeLoad();
+
+foreach (['DB_HOST','DB_NAME','DB_USER','DB_PASS','APP_HTTPS'] as $key) {
+    $_ENV[$key] ??= getenv($key) ?: '';
 }
-
-// --- PASO 2: CONFIGURACION GLOBAL ---
-require_once __DIR__ . '/config.php';
-
-// --- PASO 3: INICIALIZACION DE SESION ---
-// Previene el error de 'Headers already sent'
-if (!headers_sent() && session_status() === PHP_SESSION_NONE) {
-    session_start();
+if (is_file(__DIR__.'/config.php')) {
+    require_once __DIR__.'/config.php';
 }
+defined('BASE_URL') || define('BASE_URL', '/clinica/');
+defined('ROOT_PATH') || define('ROOT_PATH', __DIR__.'/');
+defined('VIEWS_PATH') || define('VIEWS_PATH', ROOT_PATH.'Vistas/');
 
-// --- PASO 4: AUTOLOADER MVC Y HELPERS ---
-// ARQUITECTURA: Reemplaza completamente las cargas explicitas.
-// Condicion estricta: El nombre del archivo DEBE coincidir con el nombre de la clase.
-spl_autoload_register(function ($nombreClase) {
-    $paths = [
-        __DIR__ . "/Modelos/$nombreClase.php",
-        __DIR__ . "/Controladores/$nombreClase.php",
-        __DIR__ . "/Helpers/$nombreClase.php" 
-    ];
-
-    foreach ($paths as $archivo) {
-        if (file_exists($archivo)) {
-            require_once $archivo;
+spl_autoload_register(static function (string $name): void {
+    if (!preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $name)) return;
+    foreach (['Modelos','Controladores','Helpers'] as $dir) {
+        $file = __DIR__."/$dir/$name.php";
+        if (is_file($file)) {
+            require_once $file;
             return;
         }
     }
 });
 
-// --- DETECCION DE ENTORNO (Capa de protección API) ---
-// Identifica si la petición actual es AJAX (XMLHttpRequest) o espera JSON
-$esPeticionAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') || 
-                  (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) ||
-                  (strpos($_SERVER['REQUEST_URI'], 'Ajax/') !== false);
-
-// --- PASO 5: SEGURIDAD Y TAREAS PROGRAMADAS ---
-// ARQUITECTURA: Solo ejecutamos redirecciones y procesos pesados si NO es una peticion AJAX.
-// Las peticiones AJAX manejan su propia seguridad y respuestas de error (HTTP 403).
-if (!$esPeticionAjax && !empty($_SESSION['Ingresar']) && $_SESSION['Ingresar'] === true) {
-
-    // Validacion de roles del sistema
-    $rolesPermitidos = ['Administrador', 'Doctor', 'Paciente', 'Secretario'];
-
-    if (empty($_SESSION['rol']) || !in_array($_SESSION['rol'], $rolesPermitidos)) {
-        session_destroy();
-        header("Location: " . BASE_URL . "index.php?error=3");
-        exit();
-    }
-
-    // Tarea en segundo plano: Marcar Citas Ausentes (cada 5 min)
-    if (!isset($_SESSION['last_run_ausentes']) || time() - $_SESSION['last_run_ausentes'] > 300) {
-        
-        // Verificamos que la clase exista a traves del autoloader antes de llamarla
-        if (class_exists('ControladorGlobal')) {
-            ControladorGlobal::MarcarCitasAusentesAutomatico();
-        }
-        
-        $_SESSION['last_run_ausentes'] = time();
-    }
+if (PHP_SAPI !== 'cli') {
+    ob_start();
+    set_exception_handler(static function (Throwable $error): void {
+        error_log(sprintf('Clínica %s (%s) %s:%d', get_class($error), $error->getCode(), basename($error->getFile()), $error->getLine()));
+        while (ob_get_level()) ob_end_clean();
+        http_response_code(500);
+        echo 'No se pudo completar la operación. Volvé a intentarlo o contactá al administrador.';
+    });
+    Sesion::iniciar();
 }

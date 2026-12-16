@@ -122,10 +122,10 @@ class DoctoresM {
         }
     }
 
-         public static function GuardarConsultoriosAsignadosM(int $id_doctor, array $ids_consultorios) {
+    private static function GuardarConsultoriosAsignadosM(int $id_doctor, array $ids_consultorios) {
         $pdo = ConexionBD::getInstancia();
         try {
-            $pdo->beginTransaction();
+
             
             // 1. Validar que el doctor exista
             $stmtDoc = $pdo->prepare("SELECT id FROM doctores WHERE id = :id_doctor AND eliminado_en IS NULL");
@@ -170,19 +170,19 @@ class DoctoresM {
 
             // 6. Insertar solo las sedes nuevas
             if (!empty($a_insertar)) {
-                $stmt_ins = $pdo->prepare("INSERT IGNORE INTO doctor_consultorio (id_doctor, id_consultorio, estado) VALUES (:id_doctor, :id_con, 'Activo')");
+                $stmt_ins = $pdo->prepare("INSERT INTO doctor_consultorio (id_doctor, id_consultorio, estado) VALUES (:id_doctor, :id_con, 'Activo')");
                 foreach ($a_insertar as $id_con) {
                     $stmt_ins->execute([':id_doctor' => $id_doctor, ':id_con' => $id_con]);
                 }
             }
 
-            $pdo->commit();
+
             return true;
             
         } catch (Exception $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
+
             error_log("Error en GuardarConsultoriosAsignadosM: " . $e->getMessage());
-            throw new Exception($e->getMessage());
+            throw $e;
         }
     }
 
@@ -260,7 +260,7 @@ class DoctoresM {
     // 3. ESCRITURA (TRANSACCIONAL Y CON SOFT-DELETE)
     // =========================================================================
 
-    public static function CrearDoctorM(array $datos_usuario, array $datos_perfil) {
+    public static function CrearDoctorM(array $datos_usuario, array $datos_perfil, array $sedes) {
         $pdo = ConexionBD::getInstancia();
         $pdo->beginTransaction();
         try {
@@ -276,9 +276,10 @@ class DoctoresM {
             $stmt_doctor->execute($datos_perfil);
             $id_doctor = $pdo->lastInsertId();
 
+            self::GuardarConsultoriosAsignadosM((int)$id_doctor, $sedes);
             $pdo->commit();
             return $id_doctor;
-        } catch (PDOException $e) {
+        } catch (Throwable $e) {
             $pdo->rollBack();
             error_log("Error en CrearDoctorM: " . $e->getMessage());
             if ($e->getCode() == '23000') throw new Exception("No se pudo registrar. El usuario o las matrículas ya existen.");
@@ -286,7 +287,7 @@ class DoctoresM {
         }
     }
 
-    public static function ActualizarDoctorM(int $id_doctor, array $datos_usuario, array $datos_perfil) {
+    public static function ActualizarDoctorM(int $id_doctor, array $datos_usuario, array $datos_perfil, array $sedes) {
         $pdo = ConexionBD::getInstancia();
         $pdo->beginTransaction();
         try {
@@ -310,9 +311,10 @@ class DoctoresM {
             $stmt_user = $pdo->prepare($sql_user);
             $stmt_user->execute($params_user);
 
+            self::GuardarConsultoriosAsignadosM((int)$id_doctor, $sedes);
             $pdo->commit();
             return true;
-        } catch (PDOException $e) {
+        } catch (Throwable $e) {
             $pdo->rollBack();
             error_log("Error en ActualizarDoctorM: " . $e->getMessage());
             if ($e->getCode() == '23000') throw new Exception("No se pudo actualizar. El usuario o las matrículas ya están en uso.");

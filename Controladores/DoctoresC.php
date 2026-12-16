@@ -126,12 +126,12 @@ class DoctoresC {
                     "matricula_provincial" => trim($_POST["matricula_provincial"])
                 ];
 
-                $id_doctor_nuevo = DoctoresM::CrearDoctorM($datos_usuario, $datos_perfil);
-
-                if ($id_doctor_nuevo) {
-                    DoctoresM::GuardarConsultoriosAsignadosM($id_doctor_nuevo, $ids_consultorios);
-                    AlertasHelper::redirigir("doctores", "Doctor creado correctamente.", "success", "mensaje_doctores");
-                }
+                if (!$ids_consultorios || !is_array($ids_consultorios)) throw new Exception('Seleccioná una sede.');
+                $datos_usuario['email'] = $datos_usuario['email'] ?: null;
+                $datos_perfil['matricula_nacional'] = $datos_perfil['matricula_nacional'] ?: null;
+                $datos_perfil['matricula_provincial'] = $datos_perfil['matricula_provincial'] ?: null;
+                DoctoresM::CrearDoctorM($datos_usuario, $datos_perfil, $ids_consultorios);
+                AlertasHelper::redirigir("doctores", "Profesional creado correctamente.", "success", "mensaje_doctores");
             } catch (Exception $e) {
                 AlertasHelper::redirigir("doctores", $e->getMessage(), "danger", "mensaje_doctores");
             }
@@ -179,8 +179,11 @@ class DoctoresC {
                     "matricula_provincial" => trim($_POST["matricula_provincial_editar"])
                 ];
 
-                DoctoresM::ActualizarDoctorM($id_doctor, $datos_usuario, $datos_perfil);
-                DoctoresM::GuardarConsultoriosAsignadosM($id_doctor, $ids_consultorios);
+                if (!$ids_consultorios || !is_array($ids_consultorios)) throw new Exception('Seleccioná una sede.');
+                $datos_usuario['email'] = $datos_usuario['email'] ?: null;
+                $datos_perfil['matricula_nacional'] = $datos_perfil['matricula_nacional'] ?: null;
+                $datos_perfil['matricula_provincial'] = $datos_perfil['matricula_provincial'] ?: null;
+                DoctoresM::ActualizarDoctorM($id_doctor, $datos_usuario, $datos_perfil, $ids_consultorios);
 
                 AlertasHelper::redirigir("doctores", "Información actualizada correctamente.", "success", "mensaje_doctores");
                 

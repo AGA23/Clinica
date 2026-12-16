@@ -300,11 +300,12 @@ class ConsultoriosM {
         }
     }
 
-    public static function ActualizarHorariosM($id_consultorio, $horarios) {
+    public static function ActualizarHorariosM($id_consultorio, $horarios, array $sede = []) {
         $conexion = ConexionBD::getInstancia();
         try {
             $conexion->beginTransaction();
 
+            if ($sede) self::ActualizarConsultorioM($sede);
             $stmt_delete = $conexion->prepare("DELETE FROM horarios_consultorios WHERE id_consultorio = :id");
             $stmt_delete->execute([":id" => $id_consultorio]);
 

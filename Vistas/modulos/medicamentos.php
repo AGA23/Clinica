@@ -73,7 +73,7 @@ $farmacos = MedicamentosM::ListarFarmacosM() ?: [];
 <div class="modal fade" id="modal-nuevo-farmaco">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Crear Nuevo Fármaco Genérico</h4>

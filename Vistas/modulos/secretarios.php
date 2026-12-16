@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (isset($_GET["borrar_id"])) { 
+if (isset($_POST["borrar_id"])) {
     $secretariosControlador->BorrarSecretarioC(); 
 }
 
@@ -43,7 +43,7 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
         <div class="alert alert-<?= $_SESSION['tipo_mensaje_secretarios'] ?> alert-dismissible shadow-sm">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
             <h4><i class="icon fa fa-info"></i> Notificación</h4>
-            <?= $_SESSION['mensaje_secretarios'] ?>
+            <?= h($_SESSION['mensaje_secretarios']) ?>
         </div>
         <?php unset($_SESSION['mensaje_secretarios'], $_SESSION['tipo_mensaje_secretarios']); ?>
     <?php endif; ?>
@@ -109,7 +109,7 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <div class="modal fade" id="modalCrearSecretario">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-primary text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Crear Perfil de Recepción</h4>
@@ -129,8 +129,17 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                             <div class="form-group"><label>Usuario:</label><input type="text" class="form-control" name="usuario" required></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Contraseña:</label><input type="password" class="form-control" name="clave" required></div>
+                            <div class="form-group"><label>Contraseña:</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" class="form-control" name="clave" required></div>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Asignar a Sede:</label>
+                        <select class="form-control" name="consultorio" required>
+                            <option value="">Seleccioná un consultorio</option>
+                            <?php foreach ($consultorios as $consultorio): ?>
+                                <option value="<?= $consultorio["id"] ?>"><?= htmlspecialchars($consultorio["nombre"]) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -145,7 +154,7 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 <div class="modal fade" id="modalEditarSecretario">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-warning text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Editar Perfil de Recepción</h4>
@@ -166,7 +175,7 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                             <div class="form-group"><label>Usuario:</label><input type="text" class="form-control" name="usuarioE" id="usuarioE" required></div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group"><label>Nueva Contraseña:</label><input type="password" class="form-control" name="claveE" placeholder="(Dejar en blanco para no cambiar)"></div>
+                            <div class="form-group"><label>Nueva Contraseña:</label><input type="password" minlength="12" maxlength="72" autocomplete="new-password" class="form-control" name="claveE" placeholder="(Dejar en blanco para no cambiar)"></div>
                         </div>
                     </div>
                     <div class="form-group">
@@ -193,7 +202,7 @@ $consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
 $(document).ready(function() {
     
     $('#tablaSecretarios').DataTable({
-        "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" }
+        "language": {  }
     });
 
     $('#tablaSecretarios tbody').on('click', '.btnEliminarSecretario', function() {
@@ -211,7 +220,10 @@ $(document).ready(function() {
             cancelButtonText: 'Cancelar'
         }).then((result) => {
             if (result.isConfirmed) {
-                window.location.href = BASE_URL + 'index.php?url=secretarios&borrar_id=' + idSecretario;
+                const form = $('<form method="post"></form>').appendTo('body');
+                $('<input type="hidden" name="borrar_id">').val(idSecretario).appendTo(form);
+                $('<input type="hidden" name="csrf_token">').val($('meta[name=csrf-token]').attr('content')).appendTo(form);
+                form.trigger('submit');
             }
         });
     });

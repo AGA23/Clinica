@@ -49,14 +49,13 @@ class ArchivosHelper {
             mkdir($dirDestino, 0755, true);
         }
 
-        // 5. Borrar el archivo viejo si existía físicamente
-        if (!empty($archivoViejo) && file_exists($archivoViejo)) {
-            unlink($archivoViejo);
+        // Derivar la extensión del contenido. La ruta anterior se conserva hasta confirmar la escritura en BD.
+        $info = getimagesize($archivo['tmp_name']);
+        if (!$info || $info[0]*$info[1] > 16000000 || !is_uploaded_file($archivo['tmp_name'])) {
+            throw new Exception('El archivo no es una imagen válida o supera los 16 megapíxeles.');
         }
-
-        // 6. Crear nombre único y mover el archivo
-        $extension = pathinfo($archivo["name"], PATHINFO_EXTENSION);
-        $nombreFinal = $prefijoNombre . "_" . time() . "." . strtolower($extension);
+        $extension = $tipo === 'image/png' ? 'png' : 'jpg';
+        $nombreFinal = bin2hex(random_bytes(20)).'.'.$extension;
         $rutaFinal = $dirDestino . $nombreFinal;
 
         if (!move_uploaded_file($archivo["tmp_name"], $rutaFinal)) {

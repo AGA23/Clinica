@@ -114,8 +114,7 @@ class ConsultoriosC {
             $horarios = $_POST["horario"] ?? [];
 
             try {
-                ConsultoriosM::ActualizarConsultorioM($datos);
-                ConsultoriosM::ActualizarHorariosM($id, $horarios);
+                ConsultoriosM::ActualizarHorariosM($id, $horarios, $datos);
 
                 AlertasHelper::redirigir("consultorios", "Sede actualizada correctamente.", "success", "mensaje_consultorios");
             } catch (Exception $e) {

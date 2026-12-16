@@ -61,9 +61,7 @@ if (isset($_POST["tituloEditar"])) {
 <div id="modalCrearPlantilla" class="modal fade" role="dialog">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form method="post" action="">
-                <!-- CSRF TOKEN -->
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+            <form method="post" action=""><?= csrf() ?>
                 
                 <div class="modal-header bg-primary" style="color:white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
@@ -121,9 +119,7 @@ if (isset($_POST["tituloEditar"])) {
 <div id="modalEditarPlantilla" class="modal fade" role="dialog">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form method="post" action="">
-                <!-- CSRF TOKEN -->
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+            <form method="post" action=""><?= csrf() ?>
                 
                 <div class="modal-header bg-yellow" style="color:white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
@@ -178,7 +174,7 @@ if (isset($_POST["tituloEditar"])) {
 </div>
 
 <?php ob_start(); ?>
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+
 <script>
 $(document).ready(function(){
 
@@ -197,20 +193,6 @@ $(document).ready(function(){
             }[tag] || tag)
         );
     };
-
-    if (typeof CKEDITOR !== 'undefined') {
-        let ckConfig = { 
-            fullPage: true,          
-            allowedContent: true,    
-            height: 400,             
-            removePlugins: 'elementspath', 
-            resize_enabled: false 
-        };
-        CKEDITOR.replace('contenidoCrear', ckConfig);
-        CKEDITOR.replace('contenidoEditar', ckConfig);
-    } else {
-        console.warn("CKEditor no se pudo cargar desde el CDN.");
-    }
 
     var tablaPlantillas = $('.tablaPlantillas').DataTable({
         "ajax":{
@@ -277,8 +259,8 @@ $(document).ready(function(){
     $('#btnEjemploCrear').on('click', function(){
         var tipo = $(this).data('tipo');
         $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtenerEjemplo', tipo:tipo}, function(res){
-            if(res.success && typeof CKEDITOR !== 'undefined') {
-                CKEDITOR.instances.contenidoCrear.setData(res.ejemplo);
+            if(res.success) {
+                $('#contenidoCrear').val(res.ejemplo);
             }
         },'json');
     });
@@ -308,8 +290,8 @@ $(document).ready(function(){
         }).then((result) => {
             if (result.isConfirmed) {
                 $.post(PATH + 'Ajax/plantillas-documentosA.php', {action:'obtenerEjemplo', tipo:tipo}, function(res){
-                    if(res.success && typeof CKEDITOR !== 'undefined') {
-                        CKEDITOR.instances.contenidoEditar.setData(res.ejemplo);
+                    if(res.success) {
+                        $('#contenidoEditar').val(res.ejemplo);
                     }
                 },'json');
             }
@@ -330,7 +312,7 @@ $(document).ready(function(){
                 $('#idPlantillaEditar').val(res.id);
                 $('#tituloEditar').val(res.titulo);
                 $('#tipoEditar').val(res.tipo).trigger('change');
-                if(typeof CKEDITOR !== 'undefined') CKEDITOR.instances.contenidoEditar.setData(res.contenido);
+                $('#contenidoEditar').val(res.contenido);
             }
         },'json');
     });
@@ -349,7 +331,7 @@ $(document).ready(function(){
                 $('#idPlantillaEditar').val(res.id);
                 $('#tituloEditar').val(res.titulo);
                 $('#tipoEditar').prop('disabled', false).val(res.tipo).trigger('change').prop('disabled', true);
-                if(typeof CKEDITOR !== 'undefined') CKEDITOR.instances.contenidoEditar.setData(res.contenido);
+                $('#contenidoEditar').val(res.contenido);
             }
         },'json');
     });

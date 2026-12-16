@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+
+use Clinica\{Agenda, Coberturas, Db, Entrada, Historia, Pacientes};
+
+if (PHP_SAPI !== 'cli' || getenv('CLINICA_PRUEBA')!=='1') exit(2);
+require getcwd().'/loader.php';
+$pdo = ConexionBD::getInstancia();
+$db = new Db($pdo);
+$ok = 0;
+function comprobar(bool $resultado, string $caso): void {
+    global $ok;
+    if (!$resultado) throw new RuntimeException("Falló $caso");
+    echo 'OK '.(++$ok)." · $caso\n";
+}
+function rechaza(callable $prueba, string $caso, string $codigo='45000'): void {
+    try {
+        $prueba();
+    } catch (PDOException $ex) {
+        if ($ex->getCode()!==$codigo) throw $ex;
+        comprobar(true,$caso);
+        return;
+    } catch (DomainException $ex) {
+        if ($codigo!=='dominio') throw $ex;
+        comprobar(true,$caso);
+        return;
+    }
+    throw new RuntimeException("Se aceptó $caso");
+}
+function datos(array $datos): Entrada {
+    return new Entrada(array_map('strval',$datos));
+}
+function sesion(int $id,string $rol,int $perfil,int $sede=0): void {
+    $_SESSION=['Ingresar'=>true,'rol'=>$rol,'id'=>$id,'perfil'=>$perfil,'id_consultorio'=>$sede];
+}
+
+$nombre='Test'.bin2hex(random_bytes(6));
+$agenda=new Agenda($db);
+$obras=new Coberturas($db);
+$pacientes=new Pacientes($db);
+$historia=new Historia($db);
+$hoy=date('Y-m-d');
+$dia=date('N');
+$fecha=date('Y-m-d',strtotime('+7 days'));
+$pdo->beginTransaction();
+try {
+    comprobar(datos(['cuit'=>'30-50001091-2'])->cuit()==='30500010912','CUIT normalizado');
+    rechaza(fn()=>datos(['cuit'=>'30-50001091-3'])->cuit(),'dígito de control incorrecto','dominio');
+    rechaza(fn()=>datos(['fecha'=>'2025-02-29'])->fecha('fecha'),'fecha imposible','dominio');
+    foreach (['Administrador','Doctor','Paciente','Secretario'] as $rol) {
+        $uid[$rol]=$db->insertar('INSERT INTO usuarios(usuario,clave,rol) VALUES(?,?,?)',[$rol.$nombre,'!', $rol]);
+    }
+    $sede=$db->insertar('INSERT INTO consultorios(nombre) VALUES(?)',[$nombre]);
+    $doctor=$db->insertar("INSERT INTO doctores(id_usuario,nombre,apellido) VALUES(?,'Profesional',?)",[$uid['Doctor'],$nombre]);
+    $db->consulta('INSERT INTO doctor_consultorio(id_doctor,id_consultorio) VALUES(?,?)',[$doctor,$sede]);
+    $db->consulta("INSERT INTO horarios_consultorios(id_consultorio,dia_semana,hora_apertura,hora_cierre) VALUES(?,?,'08:00','17:00')",[$sede,$dia]);
+    $db->consulta("INSERT INTO horarios_doctores(id_doctor,id_consultorio,dia_semana,hora_inicio,hora_fin) VALUES(?,?,?,'08:00','13:00')",[$doctor,$sede,$dia]);
+    sesion($uid['Administrador'],'Administrador',1);
+    $obra=$db->insertar('INSERT INTO obras_sociales(nombre) VALUES(?)',[$nombre]);
+    $otra=$db->insertar('INSERT INTO obras_sociales(nombre) VALUES(?)',[$nombre.'Otra']);
+    $plan=$db->insertar("INSERT INTO planes_obras(id_obra_social,nombre_plan) VALUES(?,'Integral')",[$obra]);
+    $persona=['nombre'=>'María','apellido'=>'Prueba','tipo_documento'=>'Otro','numero_documento'=>$nombre];
+    $id=$pacientes->guardar(datos($persona));
+    $db->consulta('UPDATE pacientes SET id_usuario=? WHERE id=?',[$uid['Paciente'],$id]);
+    $otro=$pacientes->guardar(datos(['numero_documento'=>$nombre.'x']+$persona));
+    $valida=['obra'=>$obra,'plan'=>$plan,'afiliado'=>'0001/02','desde'=>$hoy,'hasta'=>$fecha];
+    rechaza(fn()=>$obras->afiliar($id,datos(['obra'=>$otra]+$valida)),'plan ajeno');
+    $obras->afiliar($id,datos($valida));
+    $afiliacion=$obras->afiliaciones($id)[0]['id'];
+    $obras->afiliar($id,datos(['obra'=>$otra,'afiliado'=>'002']));
+    rechaza(fn()=>$obras->afiliar($id,datos(['obra'=>$otra,'afiliado'=>'003'])),'duplicado sin plan','23000');
+    $edicion=datos($persona+['id'=>$id,'version'=>1,'telefono'=>'1111']);
+    $pacientes->guardar($edicion);
+    comprobar(count($obras->afiliaciones($id))===2,'editar datos conserva ambas afiliaciones');
+    rechaza(fn()=>$pacientes->guardar($edicion),'edición obsoleta','dominio');
+    $reserva=['paciente'=>$id,'sede'=>$sede,'doctor'=>$doctor,'duracion'=>30,'fecha'=>$fecha,'hora'=>'09:00','cobertura'=>$afiliacion];
+    rechaza(fn()=>$agenda->reservar(datos(['paciente'=>$otro]+$reserva)),'afiliación de tercero');
+    rechaza(fn()=>$agenda->reservar(datos(['fecha'=>date('Y-m-d',strtotime('+14 days'))]+$reserva)),'vigencia vencida');
+    $agenda->reservar(datos($reserva));
+    $t=$agenda->dia($fecha)[0];
+    comprobar($t['obra_social_snapshot']===$nombre && $t['plan_snapshot']==='Integral','cobertura y plan congelados');
+    comprobar(!in_array('09:15',$agenda->horarios($doctor,$sede,$fecha,30,null),true),'exclusión de turnos superpuestos');
+    $agenda->verificar(datos(['id'=>$t['id'],'version'=>1,'estado'=>'Autorizada','codigo'=>'T01','coseguro'=>'1220,50']));
+    comprobar($agenda->turno($t['id'])['coseguro']==='1220.50','coseguro en pesos con precisión decimal');
+    $agenda->reservar(datos(['id'=>$t['id'],'version'=>2,'hora'=>'09:30']+$reserva));
+    comprobar($agenda->turno($t['id'])['autorizacion']==='Pendiente','reprogramación invalida autorización anterior');
+    $db->consulta('UPDATE obras_sociales SET activo=0 WHERE id=?',[$obra]);
+    $agenda->cambiar(datos(['id'=>$t['id'],'version'=>3,'motivo'=>'Prueba']),'cancelar');
+    comprobar(!$db->fila('SELECT * FROM cita_ocupacion_minuto WHERE id_cita=?',[$t['id']]),'cancelar libera la disponibilidad');
+    comprobar($agenda->turno($t['id'])['obra_social_snapshot']===$nombre,'baja conserva los datos históricos');
+    $turno=$db->insertar("INSERT INTO citas(id_doctor,id_consultorio,id_paciente,inicio,fin,modificado_por)
+        VALUES(?,?,?,TIMESTAMP(CURDATE(),'09:00:00'),TIMESTAMP(CURDATE(),'09:30:00'),?)",[$doctor,$sede,$id,$uid['Administrador']]);
+    sesion($uid['Secretario'],'Secretario',1,$sede+1);
+    rechaza(fn()=>$agenda->turno($turno),'recepción de otra sede','dominio');
+    sesion($uid['Secretario'],'Secretario',1,$sede);
+    $agenda->cambiar(datos(['id'=>$turno,'version'=>1]),'recibir');
+    sesion($uid['Doctor'],'Doctor',$doctor);
+    $agenda->cambiar(datos(['id'=>$turno,'version'=>2]),'iniciar');
+    $db->consulta("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Observación previa')",[$turno]);
+    $cierre=['id'=>$turno,'version'=>3,'evolucion'=>'Consulta ficticia','peso'=>'70.12','talla'=>171,'presion'=>'120/80','indicaciones'=>'Texto ficticio'];
+    rechaza(fn()=>$agenda->cambiar(datos($cierre),'finalizar'),'indicaciones sin medicamento','dominio');
+    $agenda->cambiar(datos($cierre+['medicamento'=>'Ejemplo']),'finalizar');
+    $visita=$historia->consultar()[0];
+    comprobar($visita['observaciones']==="Observación previa\nConsulta ficticia",'conserva observaciones preexistentes');
+    comprobar(str_contains($visita['medicamentos'],'Texto ficticio'),'conserva indicaciones');
+    $historia->anexo(datos(['id'=>$visita['id'],'nota'=>'Aclaración de prueba']));
+    rechaza(fn()=>$db->consulta("UPDATE atenciones_medicas SET observaciones='otro' WHERE id=?",[$visita['id']]),'evolución sellada');
+    sesion($uid['Paciente'],'Paciente',$otro);
+    comprobar($historia->consultar()===[],'el perfil de otro paciente no ve la atención');
+    sesion($uid['Paciente'],'Paciente',$id);
+    comprobar(count($historia->consultar()[0]['anexos'])===1,'el titular ve el anexo');
+    $historia->copia(datos([]),false);
+    rechaza(fn()=>$historia->copia(datos([]),false),'solicitud pendiente duplicada','23000');
+    comprobar((bool)$db->fila('SELECT id FROM historial_cambios_citas WHERE id_cita=? AND hash_fila IS NOT NULL AND id_sesion IS NULL',[$turno]),'auditoría sin ID de sesión');
+    rechaza(fn()=>$db->consulta('UPDATE auditoria SET actor=actor WHERE actor=?',[$uid['Doctor']]),'auditoría inmutable');
+} finally {
+    $pdo->rollBack();
+}
+echo "$ok comprobaciones completadas. Cambios revertidos.\n";

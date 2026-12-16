@@ -1,37 +1,8 @@
-
-// =======================================================================
-// 0. CSRF: INYECTAR TOKEN EN TODAS LAS LLAMADAS AJAX DE JQUERY
-// (Debe estar FUERA del document.ready para que calendario.js lo tenga
-// disponible desde el primer milisegundo)
-// =======================================================================
-(function() {
-    var csrfToken = $('meta[name="csrf-token"]').attr('content') || '';
-    if (!csrfToken) return;
-
-    // 1) Header en todas las llamadas jQuery (incluye $.ajax directo)
-    $.ajaxSetup({
-        beforeSend: function(xhr) {
-            xhr.setRequestHeader('X-CSRF-Token', csrfToken);
-        }
-    });
-
-    // 2) Body/query en $.post y $.get (por si el endpoint lo lee de $_POST)
-    var origPost = $.post;
-    $.post = function(url, data, success, dataType) {
-        if (data && typeof data === 'object' && !data.csrf_token) {
-            data.csrf_token = csrfToken;
-        }
-        return origPost.call(this, url, data, success, dataType);
-    };
-
-    var origGet = $.get;
-    $.get = function(url, data, success, dataType) {
-        if (data && typeof data === 'object' && !data.csrf_token) {
-            data.csrf_token = csrfToken;
-        }
-        return origGet.call(this, url, data, success, dataType);
-    };
-})();
+$.ajaxPrefilter(function(options, original, xhr) {
+    if (!options.crossDomain && options.type.toUpperCase() === 'POST') {
+        xhr.setRequestHeader('X-CSRF-Token', $('meta[name="csrf-token"]').attr('content'));
+    }
+});
 
 $(document).ready(function() {
 

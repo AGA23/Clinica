@@ -1,107 +1,40 @@
 <?php
-// 1. INICIAR BUFFER: Evita errores de cabeceras y PDFs corruptos
-ob_start();
+declare(strict_types=1);
 
-require_once __DIR__ . '/loader.php';
-
-// 2. VALIDACION DE SESION BASICA
-if (!isset($_SESSION["rol"])) {
-    if (ob_get_length()) ob_end_clean();
-    die("Acceso denegado. Por favor, inicie sesion.");
-}
-
-// Validar roles permitidos
-$roles_permitidos = ["Secretario", "Doctor", "Administrador", "Paciente"];
-if (!in_array($_SESSION["rol"], $roles_permitidos)) {
-    if (ob_get_length()) ob_end_clean();
-    die("Acceso denegado. Rol no autorizado.");
-}
-
-// 3. CAPTURA DE PARAMETROS
-$tipo = filter_input(INPUT_GET, 'tipo', FILTER_SANITIZE_SPECIAL_CHARS);
-$uuid = filter_input(INPUT_GET, 'uuid', FILTER_SANITIZE_SPECIAL_CHARS);
-
-if (!$tipo || !$uuid) {
-    if (ob_get_length()) ob_end_clean();
-    die("Error: Faltan parametros para generar el documento.");
-}
-
-// 4. MAPEO DE COLUMNAS SEGUN TIPO DE DOCUMENTO (Integracion de orden medica)
-$columnas_por_tipo = [
-    'receta' => [
-        'busqueda' => 'receta_uuid',
-        'texto'    => 'receta_texto_final'
-    ],
-    'certificado' => [
-        'busqueda' => 'certificado_uuid',
-        'texto'    => 'certificado_texto_final'
-    ],
-    'orden' => [
-        'busqueda' => 'orden_uuid',
-        'texto'    => 'orden_texto_final'
-    ]
-];
-
-if (!array_key_exists($tipo, $columnas_por_tipo)) {
-    if (ob_get_length()) ob_end_clean();
-    die("Error: Tipo de documento no valido.");
-}
-
-$columna_busqueda = $columnas_por_tipo[$tipo]['busqueda'];
-$columna_texto    = $columnas_por_tipo[$tipo]['texto'];
-
-// 5. CONSULTA A LA BASE DE DATOS (Delegada al Modelo CitasM)
-// Definir validacion estricta para pacientes
-$id_paciente_validacion = ($_SESSION['rol'] === 'Paciente') ? $_SESSION['id'] : null;
-
-$documento = CitasM::mdlObtenerDocumentoPorUuid($columna_busqueda, $columna_texto, $uuid, $id_paciente_validacion);
-
-if (!$documento) {
-    if (ob_get_length()) ob_end_clean();
-    if ($_SESSION['rol'] === 'Paciente') {
-        die("Acceso denegado: El documento solicitado no pertenece a su historial clinico o no existe.");
-    } else {
-        die("Error: El documento solicitado no existe en la base de datos.");
-    }
-}
-
-// 6. VALIDACION DEL CONTENIDO HTML
-$html_contenido = $documento[$columna_texto];
-
-if (empty($html_contenido)) {
-    if (ob_get_length()) ob_end_clean();
-    die("Error: El documento se encontro, pero su contenido esta vacio.");
-}
-
-// 7. LIMPIEZA FINAL DEL BUFFER ANTES DE RENDERIZAR EL PDF
-if (ob_get_length()) {
-    ob_end_clean();
-}
-
-// 8. GENERACION DEL PDF (Usando Dompdf)
+use Clinica\Db;
+use Clinica\Sesion;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
-try {
-    $options = new Options();
-    $options->set('isRemoteEnabled', true); // Permite cargar imagenes externas o en base64
-    $options->set('isHtml5ParserEnabled', true);
-    
-    $dompdf = new Dompdf($options);
-    $dompdf->loadHtml($html_contenido);
-    
-    // Configurar tamano de papel
-    $dompdf->setPaper('A4', 'portrait');
-    
-    $dompdf->render();
-    
-    $nombre_archivo = ucfirst($tipo) . "_" . date("d-m-Y") . ".pdf";
-    
-    // Descargar o mostrar en el navegador
-    $dompdf->stream($nombre_archivo, ["Attachment" => false]);
-    
-} catch (Exception $e) {
-    // Se registra el error internamente y se muestra un mensaje generico al usuario
-    error_log("Error al compilar el PDF con Dompdf: " . $e->getMessage());
-    die("Error interno al compilar el documento PDF.");
-}
+require_once __DIR__.'/loader.php';
+Sesion::exigir(['Doctor','Paciente']);
+$tabla = match ($_GET['tipo']??null) {
+    'receta'=>'atencion_receta', 'orden'=>'atencion_orden', 'certificado'=>'atencion_certificado',
+    default=>Sesion::denegar(404),
+};
+$uuid = $_GET['uuid']??null;
+if (!is_string($uuid) || !preg_match('/^[a-f0-9-]{36}$/iD',$uuid)) Sesion::denegar(404);
+$campo = $_SESSION['rol']==='Doctor' ? 'id_doctor' : 'id_paciente';
+$db = new Db(ConexionBD::getInstancia());
+$doc = $db->fila("SELECT doc.texto_final,doc.id FROM $tabla doc
+    JOIN atenciones_medicas am ON am.id=doc.id_atencion JOIN citas c ON c.id=am.id_cita
+    WHERE c.estado='Completada' AND c.$campo=? AND doc.uuid=?",[$_SESSION['perfil'],$uuid]);
+if (!$doc) Sesion::denegar(404);
+$db->auditar('Consulta documental',$tabla,$doc['id']);
+
+// Para no ejecutar HTML de plantillas antiguas, entregar una transcripción de consulta.
+$texto = preg_replace('~<(style|script)\b[^>]*>.*?</\1>~is','',$doc['texto_final']??'');
+$texto = html_entity_decode(strip_tags(preg_replace('~<(br|/p|/div|/tr)\b[^>]*>~i',"\n",$texto)),ENT_QUOTES|ENT_HTML5);
+$opciones = new Options();
+$opciones->setIsRemoteEnabled(false);
+$opciones->setIsPhpEnabled(false);
+$opciones->setIsJavascriptEnabled(false);
+$pdf = new Dompdf($opciones);
+$pdf->loadHtml('<meta charset="utf-8"><body style="font-family:DejaVu Sans;font-size:11pt">'.
+    '<b>Transcripción para consulta. Sin validez como receta ni copia autenticada.</b><hr>'.
+    nl2br(htmlspecialchars($texto,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')).'</body>', 'UTF-8');
+$pdf->setPaper('A4');
+$pdf->render();
+header('Content-Type: application/pdf');
+header('Content-Disposition: attachment; filename="consulta.pdf"');
+echo $pdf->output();

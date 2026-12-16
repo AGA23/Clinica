@@ -94,7 +94,7 @@ $admins = $adminController->ListarAdminsC();
 <div class="modal fade" id="modal-nuevo-admin">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-primary text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Registrar Nuevo Administrador</h4>
@@ -120,7 +120,7 @@ $admins = $adminController->ListarAdminsC();
                     </div>
                     <div class="form-group">
                         <label>Contraseña:</label>
-                        <input type="password" name="clave" class="form-control" required>
+                        <input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave" class="form-control" required>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -135,7 +135,7 @@ $admins = $adminController->ListarAdminsC();
 <div class="modal fade" id="modal-editar-admin">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post">
+            <form method="post"><?= csrf() ?>
                 <div class="modal-header bg-info text-white">
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                     <h4 class="modal-title">Editar Administrador</h4>
@@ -162,7 +162,7 @@ $admins = $adminController->ListarAdminsC();
                     </div>
                     <div class="form-group">
                         <label>Nueva Contraseña:</label>
-                        <input type="password" name="clave_editar" class="form-control" placeholder="(Dejar en blanco para no cambiarla)">
+                        <input type="password" minlength="12" maxlength="72" autocomplete="new-password" name="clave_editar" class="form-control" placeholder="(Dejar en blanco para no cambiarla)">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -179,7 +179,7 @@ $admins = $adminController->ListarAdminsC();
 $(document).ready(function() {
 
     $('#tabla-admins').DataTable({
-        "language": { "url": BASE_URL + "Vistas/plugins/datatables/Spanish.json" }
+        "language": {  }
     });
 
     $('#tabla-admins tbody').on('click', '.btn-editar-admin', function() {

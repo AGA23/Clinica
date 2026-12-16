@@ -28,6 +28,9 @@ class ExcelHelper {
     public static function exportarReporteEjecutivo($datos, $label) {
         try {
             $spreadsheet = new Spreadsheet();
+            $binder = new \PhpOffice\PhpSpreadsheet\Cell\StringValueBinder();
+            $binder->setNumericConversion(false)->setNullConversion(false)->setBooleanConversion(false)->setFormulaConversion(true);
+            $spreadsheet->setValueBinder($binder);
             $spreadsheet->getProperties()
                 ->setCreator("Sistema Clínico")
                 ->setTitle("Reporte Ejecutivo");
@@ -52,8 +55,8 @@ class ExcelHelper {
             
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
             header("Content-Disposition: attachment;filename=\"{$filename}\"");
-            header('Cache-Control: max-age=0');
-            header('Pragma: public');
+            header('Cache-Control: no-store, private');
+            header('Pragma: no-cache');
 
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
@@ -63,7 +66,7 @@ class ExcelHelper {
             error_log("ExcelHelper Error: " . $e->getMessage());
             if (ob_get_length()) ob_end_clean();
             http_response_code(500);
-            die("Error al generar reporte: " . $e->getMessage());
+            die("No se pudo generar el reporte.");
         }
     }
 
@@ -77,7 +80,7 @@ class ExcelHelper {
 
         self::agregarTitulo($sheet, 'REPORTE EJECUTIVO CLÍNICO', $fila);
 
-        $sheet->setCellValue("A{$fila}", "Período: " . date('d/m/Y'));
+        $sheet->setCellValue("A{$fila}", "Período: " . ($datos['periodo'] ?? date('d/m/Y')));
         $sheet->getStyle("A{$fila}")->getFont()->setSize(10)->setItalic(true);
         $fila += 2;
 
