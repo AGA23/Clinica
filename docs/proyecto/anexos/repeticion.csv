@@ -1,0 +1,16 @@
+Medición,Ensayo con SQL original para migración,Repetición con SQL actual para migración
+Controles de integración conformes,94,94
+Casos de caja blanca conformes,33,33
+Recorridos en Chromium completados,8,8
+Visitas permitidas,39,39
+Accesos denegados esperados,53,53
+Diálogos en la prueba de perfiles,12,12
+Mediciones de pantalla,160,160
+Pantallas con desborde global,0,0
+Imágenes rotas visibles,0,0
+Altas revisadas para accesibilidad,6,6
+Rótulos sin asociación nativa,24,24
+Cuadros de texto sin nombre accesible,16,16
+Áreas con tabla desplazable a 375 px,7,7
+Tablas comparadas con su restauración sin diferencias,44,44
+Claves foráneas sin referencias huérfanas,60,60

@@ -1,0 +1,153 @@
+Sistema de Gestión Clínica
+Revisión de la aplicación 3f59d716702d8fc6485f745c106aba4b8b3d8f1c
+Pruebas adicionales en tests/caminos.php. Fecha de ejecución 18/12/2026.
+Se utilizó un entorno descartable. Salida seleccionada sin credenciales.
+
+29 vistas, 5 scripts de administración y 21 recursos verificados.
+Migración, preservación de datos previos, ocupación y rechazo de una segunda aplicación verificados.
+OK 1 · CUIT normalizado
+OK 2 · dígito de control incorrecto
+OK 3 · fecha imposible
+OK 4 · la contraseña conserva sus espacios
+OK 5 · edición sin cambio de contraseña
+OK 6 · contraseña corta
+OK 7 · contraseña larga
+OK 8 · contraseña vacía
+OK 9 · contraseña con byte nulo
+OK 10 · plan ajeno
+OK 11 · duplicado sin plan
+OK 12 · editar datos conserva ambas afiliaciones
+OK 13 · edición obsoleta
+OK 14 · afiliación de tercero
+OK 15 · vigencia vencida
+OK 16 · cobertura y plan congelados
+OK 17 · exclusión de turnos superpuestos
+OK 18 · paciente ocupado con otro profesional
+OK 19 · turnos consecutivos sin solaparse
+OK 20 · otro paciente puede elegir el horario
+OK 21 · doble reserva del mismo paciente
+OK 22 · profesional inactivo sin horarios
+OK 23 · vigencia inclusiva hasta el último día
+OK 24 · el selector excluye el plan vencido
+OK 25 · coseguro en pesos con precisión decimal
+OK 26 · reprogramación invalida autorización anterior
+OK 27 · repetir la afiliación actual
+OK 28 · pasar a particular sin mover el turno
+OK 29 · cobertura editada desde otra sesión
+OK 30 · volver al plan no reactiva la autorización antigua
+OK 31 · se conservan las verificaciones históricas
+OK 32 · no anticipar la baja de una cobertura vigente
+OK 33 · desactivar un plan invalida la cobertura
+OK 34 · aviso de turnos afectados por la baja
+OK 35 · reactivar el plan no restablece la autorización
+OK 36 · se detecta la baja de la entidad
+OK 37 · reactivar la entidad exige una verificación nueva
+OK 38 · cobertura de turno cancelado
+OK 39 · cancelar libera la disponibilidad
+OK 40 · baja conserva los datos históricos
+OK 41 · recepción de otra sede
+OK 42 · recepción conserva la llegada al cambiar la cobertura
+OK 43 · indicaciones sin medicamento
+OK 44 · tratamiento asignado al profesional y sede
+OK 45 · autoaprobación del catálogo
+OK 46 · dos propuestas pendientes iguales
+OK 47 · la propuesta pendiente queda fuera del catálogo
+OK 48 · rechazo de catálogo sin motivo
+OK 49 · segunda decisión sobre una propuesta
+OK 50 · decisión sellada en MariaDB
+OK 51 · alta duplicada de presentación existente
+OK 52 · presentación del catálogo
+OK 53 · origen de medicación ambiguo
+OK 54 · medicación de baja
+OK 55 · conserva observaciones preexistentes
+OK 56 · conserva indicaciones
+OK 57 · historia con presentación registrada
+OK 58 · historia con tratamiento
+OK 59 · gestión limitada a presentaciones y afiliaciones vigentes
+OK 60 · gestión sin confirmación
+OK 61 · gestión con afiliación inválida
+OK 62 · gestión de una consulta ajena
+OK 63 · gestión pendiente duplicada
+OK 64 · gestión oculta en otra sede
+OK 65 · respuesta desde otra sede
+OK 66 · autorización sin referencia
+OK 67 · rechazo sin motivo
+OK 68 · vencimiento anterior a la respuesta
+OK 69 · respuesta de cobertura repetida
+OK 70 · respuesta de cobertura sellada
+OK 71 · otro paciente no ve la gestión
+OK 72 · el titular ve la respuesta
+OK 73 · renovación de autorización vigente duplicada
+OK 74 · suspensión impide nuevas selecciones
+OK 75 · suspender preserva el historial
+OK 76 · reactivación tras una nueva revisión
+OK 77 · reactivar la presentación no recupera la autorización del financiador
+OK 78 · cobertura reactivada durante una gestión
+OK 79 · cancelación de una gestión desactualizada
+OK 80 · evolución sellada
+OK 81 · el perfil de otro paciente no ve la atención
+OK 82 · el titular ve el anexo
+OK 83 · solicitud pendiente duplicada
+OK 84 · auditoría sin ID de sesión
+OK 85 · auditoría inmutable
+OK 86 · sin recordatorios por defecto
+OK 87 · respeta la anticipación configurada
+OK 88 · conteo de avisos sin envío
+OK 89 · fallo de transporte permite reintentar
+OK 90 · revocación durante el lote detiene los siguientes avisos
+OK 91 · cancelación durante el lote evita el aviso de ese turno
+OK 92 · sin duplicados al repetir el proceso
+OK 93 · reprogramar habilita el aviso de la nueva fecha
+OK 94 · un traslado durante el envío no marca el horario nuevo
+94 comprobaciones completadas. Cambios revertidos.
+CB ID1 OK
+CB ID2 OK
+CB ID3 OK
+CB ID4 OK
+CB ID5 OK
+CB ID6 OK
+CB FE1 OK
+CB FE2 OK
+CB FE3 OK
+CB FE4 OK
+CB FE5 OK
+CB FE6 OK
+CB FE7 OK
+CB FE8 OK
+CB CU1 OK
+CB CU2 OK
+CB CU3 OK
+CB CU4 OK
+CB CU5 OK
+CB CU6 OK
+CB CL1 OK
+CB CL2 OK
+CB CL3 OK
+CB CL4 OK
+CB CL5 OK
+CB CL6 OK
+CB CL7 OK
+CB CL8 OK
+CB CL9 OK
+CB CL10 OK
+CB TX1 OK
+CB TX2 OK
+CB TX3 OK
+Probando temas
+Probando perfiles
+{ vistas: 39, denegadas: 53, dialogos: 12 }
+Probando atencion
+Probando recorrido
+Probando operacion
+Probando equipo
+Probando documentos
+Seis transcripciones PDF, doce accesos denegados y un antecedente del titular verificados.
+Probando medicacion
+Verificación de relaciones y tablas completada
+Restauración completada
+Inspección visual admin 19
+Inspección visual secretario 6
+Inspección visual doctor 6
+Inspección visual paciente 8
+160 mediciones y 6 formularios registrados.
+Verificación completa.

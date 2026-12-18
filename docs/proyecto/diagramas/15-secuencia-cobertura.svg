@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="916" viewBox="0 0 1080 916"><rect width="100%" height="100%" fill="white"/><defs><marker id="a" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#155481"/></marker></defs>
+<rect x="11" y="14" width="250" height="68" rx="9" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="136.0" y="55.480000000000004" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="22">Profesional</text>
+<path d="M136,82 L136,878" stroke="#155481" stroke-width="2.5" fill="none" stroke-dasharray="9 5"/>
+<rect x="280" y="14" width="250" height="68" rx="9" fill="#006762" stroke="#155481" stroke-width="2"/>
+<text x="405.0" y="55.480000000000004" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="22">Aplicación</text>
+<path d="M405,82 L405,878" stroke="#155481" stroke-width="2.5" fill="none" stroke-dasharray="9 5"/>
+<rect x="549" y="14" width="250" height="68" rx="9" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="674.0" y="55.480000000000004" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="22">Recepción</text>
+<path d="M674,82 L674,878" stroke="#155481" stroke-width="2.5" fill="none" stroke-dasharray="9 5"/>
+<rect x="818" y="14" width="250" height="68" rx="9" fill="#006762" stroke="#155481" stroke-width="2"/>
+<text x="943.0" y="55.480000000000004" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="22">Paciente</text>
+<path d="M943,82 L943,878" stroke="#155481" stroke-width="2.5" fill="none" stroke-dasharray="9 5"/>
+<path d="M136,151 L405,151" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="270.5" y="133.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">1. Elige afiliación</text>
+<path d="M136,235 L405,235" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="270.5" y="217.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">2. Confirma gestión</text>
+<path d="M405,319 L674,319" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="539.5" y="301.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">3. Pedido pendiente</text>
+<path d="M674,403 L405,403" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)" stroke-dasharray="9 5"/>
+<text x="539.5" y="385.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">4. Consulta el detalle</text>
+<path d="M405,487 L674,487" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="539.5" y="469.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">5. Datos necesarios</text>
+<path d="M674,571 L405,571" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)" stroke-dasharray="9 5"/>
+<text x="539.5" y="553.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">6. Registra respuesta</text>
+<path d="M943,655 L405,655" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)" stroke-dasharray="9 5"/>
+<text x="674.0" y="637.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">7. Consulta su cobertura</text>
+<path d="M405,739 L943,739" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="674.0" y="721.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">8. Resultado y referencia</text>
+<path d="M405,823 L136,823" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)" stroke-dasharray="9 5"/>
+<text x="270.5" y="805.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">9. Estado actualizado</text></svg>

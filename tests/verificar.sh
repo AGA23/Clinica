@@ -88,6 +88,7 @@ CLAVE_DEMO=$(web php < tests/demo.php | awk '/temporal de prueba/{print $NF}')
 [[ -n "$CLAVE_DEMO" ]]
 export CLAVE_DEMO
 web php < tests/integracion.php
+web php < tests/caminos.php
 web php cron/enviar_recordatorios.php
 for extension in css js; do
     recurso="Vistas/ui/assets/panel/adminlte.min.$extension"

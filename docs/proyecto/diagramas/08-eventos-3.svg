@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="564" viewBox="0 0 1080 564"><rect width="100%" height="100%" fill="white"/><defs><marker id="a" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#155481"/></marker></defs>
+<text x="112" y="41.14" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Origen y destino</text>
+<text x="540" y="41.14" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Proceso elemental</text>
+<text x="952" y="28.64" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Datos consultados</text>
+<text x="952" y="53.64" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">o actualizados</text>
+<rect x="4" y="107" width="208" height="90" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="108.0" y="158.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Paciente o sede</text>
+<path d="M212,135 L414,135" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="313" y="117.29" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18.5">Franja y duración</text>
+<path d="M414,176 L212,176" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="313" y="207.29" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18.5">Turno o conflicto</text>
+<rect x="414" y="100" width="252" height="104" rx="44" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="540.0" y="146.64" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">P3.1</text>
+<text x="540.0" y="171.64" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Reservar turno</text>
+<path d="M666,135 L831,135" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M831,176 L666,176" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="748" y="116.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Registro</text>
+<text x="748" y="205.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Datos previos</text>
+<path d="M831,114 L1070,114" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M831,190 L1070,190" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="951" y="146.64" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">D3.1</text>
+<text x="951" y="171.64" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Ocupación</text>
+<rect x="4" y="264" width="208" height="90" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="108.0" y="315.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Recepción</text>
+<path d="M212,292 L414,292" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="313" y="274.29" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18.5">Código y coseguro</text>
+<path d="M414,333 L212,333" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="313" y="364.29" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18.5">Estado del turno</text>
+<rect x="414" y="257" width="252" height="104" rx="44" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="540.0" y="303.64" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">P3.2</text>
+<text x="540.0" y="328.64" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Verificar turno</text>
+<path d="M666,292 L831,292" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M831,333 L666,333" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="748" y="273.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Registro</text>
+<text x="748" y="362.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Datos previos</text>
+<path d="M831,271 L1070,271" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M831,347 L1070,347" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="951" y="303.64" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">D3.2</text>
+<text x="951" y="328.64" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Autorización</text>
+<rect x="4" y="421" width="208" height="90" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="108.0" y="472.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Recepción</text>
+<path d="M212,449 L414,449" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="313" y="431.29" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18.5">Persona y turno</text>
+<path d="M414,490 L212,490" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="313" y="521.29" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18.5">En espera o alerta</text>
+<rect x="414" y="414" width="252" height="104" rx="44" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="540.0" y="460.64" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">P3.3</text>
+<text x="540.0" y="485.64" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Registrar llegada</text>
+<path d="M666,449 L831,449" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M831,490 L666,490" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="748" y="430.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Registro</text>
+<text x="748" y="519.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Datos previos</text>
+<path d="M831,428 L1070,428" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M831,504 L1070,504" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="951" y="460.64" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">D3.3</text>
+<text x="951" y="485.64" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Cita del día</text></svg>

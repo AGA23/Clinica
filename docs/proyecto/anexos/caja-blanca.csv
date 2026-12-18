@@ -1,0 +1,34 @@
+Caso,Método,Entrada simulada,Condición o camino deducido,Salida esperada,Registro de ejecución,Estado
+ID1,Entrada::id,Campo opcional ausente,1 → 2 → 3 → 9,null,CB ID1 OK,Conforme
+ID2,Entrada::id,abc,1 → 2 → 4 → 7 → 9,DomainException,CB ID2 OK,Conforme
+ID3,Entrada::id,0,1 → 2 → 4 → 5 → 7 → 9,DomainException,CB ID3 OK,Conforme
+ID4,Entrada::id,2147483648,1 → 2 → 4 → 5 → 6 → 7 → 9,DomainException,CB ID4 OK,Conforme
+ID5,Entrada::id,1,1 → 2 → 4 → 5 → 6 → 8 → 9,Entero 1,CB ID5 OK,Conforme
+ID6,Entrada::id,2147483647,1 → 2 → 4 → 5 → 6 → 8 → 9,Entero 2147483647,CB ID6 OK,Conforme
+FE1,Entrada::fecha,Campo opcional ausente,Retorno anticipado,null,CB FE1 OK,Conforme
+FE2,Entrada::fecha,abc,No se puede crear la fecha,DomainException,CB FE2 OK,Conforme
+FE3,Entrada::fecha,2025-02-29,La normalización modifica el día,DomainException,CB FE3 OK,Conforme
+FE4,Entrada::fecha,1899-12-31,Anterior al mínimo,DomainException,CB FE4 OK,Conforme
+FE5,Entrada::fecha,2101-01-01,Posterior al máximo,DomainException,CB FE5 OK,Conforme
+FE6,Entrada::fecha,1900-01-01,Límite inferior incluido,1900-01-01,CB FE6 OK,Conforme
+FE7,Entrada::fecha,2100-12-31,Límite superior incluido,2100-12-31,CB FE7 OK,Conforme
+FE8,Entrada::fecha,2024-02-29,Día válido en año bisiesto,2024-02-29,CB FE8 OK,Conforme
+CU1,Entrada::cuit,Campo opcional ausente,Retorno anticipado,null,CB CU1 OK,Conforme
+CU2,Entrada::cuit,300,Formato inválido,DomainException,CB CU2 OK,Conforme
+CU3,Entrada::cuit,00000000000,Se excluye la secuencia de ceros,DomainException,CB CU3 OK,Conforme
+CU4,Entrada::cuit,30-50001091-3,Dígito esperado 2 y recibido 3,DomainException,CB CU4 OK,Conforme
+CU5,Entrada::cuit,30-50001091-2,Se retiran los guiones. Diez productos suman 64.,30500010912,CB CU5 OK,Conforme
+CU6,Entrada::cuit,30500010912,Secuencia ya normalizada,30500010912,CB CU6 OK,Conforme
+CL1,Entrada::claveNueva,Cadena vacía en edición opcional,Sin cambio de contraseña,Cadena vacía,CB CL1 OK,Conforme
+CL2,Entrada::claveNueva,Arreglo vacío,Tipo de dato incorrecto,DomainException,CB CL2 OK,Conforme
+CL3,Entrada::claveNueva,Texto con byte NUL,Carácter no admitido,DomainException,CB CL3 OK,Conforme
+CL4,Entrada::claveNueva,12 espacios,Sin contenido tras quitar espacios de los extremos,DomainException,CB CL4 OK,Conforme
+CL5,Entrada::claveNueva,11 caracteres ASCII,Menos de 12 bytes,DomainException,CB CL5 OK,Conforme
+CL6,Entrada::claveNueva,73 caracteres ASCII,Más de 72 bytes,DomainException,CB CL6 OK,Conforme
+CL7,Entrada::claveNueva,12 caracteres ASCII,Mínimo incluido,Cadena original,CB CL7 OK,Conforme
+CL8,Entrada::claveNueva,72 caracteres ASCII,Máximo incluido,Cadena original,CB CL8 OK,Conforme
+CL9,Entrada::claveNueva,37 letras á,74 bytes en UTF-8,DomainException,CB CL9 OK,Conforme
+CL10,Entrada::claveNueva,10 letras ASCII entre dos espacios en edición opcional,Longitud 12 bytes sin perder los espacios,Cadena original,CB CL10 OK,Conforme
+TX1,Db::transaccion,Operación completa,1 → 2 → 3 → 7,Se devuelve el resultado y la transacción queda cerrada,CB TX1 OK,Conforme
+TX2,Db::transaccion,Fallo con transacción abierta,1 → 2 → 4 → 5 → 6 → 7,Reversión y propagación de la excepción original,CB TX2 OK,Conforme
+TX3,Db::transaccion,Fallo tras una reversión previa,1 → 2 → 4 → 6 → 7,Se conserva la excepción original y no queda transacción abierta,CB TX3 OK,Conforme

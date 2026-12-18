@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="614" viewBox="0 0 1080 614"><rect width="100%" height="100%" fill="white"/><defs><marker id="a" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#155481"/></marker></defs>
+<rect x="385" y="24" width="310" height="560" rx="30" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="540.0" y="316.92" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="38"></text>
+<text x="540" y="298.94" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="41">0</text>
+<text x="540" y="363.36" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="29">Sistema de</text>
+<text x="540" y="396.36" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="29">Gestión Clínica</text>
+<rect x="5" y="45" width="171" height="64" rx="1" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="90.5" y="83.46000000000001" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Administración</text>
+<path d="M176,77 L385,77" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="280" y="61.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Recursos y planes</text>
+<path d="M695,77 L904,77" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="800" y="61.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Reportes y auditoría</text>
+<rect x="904" y="45" width="171" height="64" rx="1" fill="#DEF3F0" stroke="#006762" stroke-width="2"/>
+<text x="989.5" y="83.46000000000001" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Administración</text>
+<rect x="5" y="183" width="171" height="64" rx="1" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="90.5" y="221.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Recepción</text>
+<path d="M176,215 L385,215" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="280" y="199.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Turno y afiliación</text>
+<path d="M695,215 L904,215" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="800" y="199.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Agenda y alertas</text>
+<rect x="904" y="183" width="171" height="64" rx="1" fill="#DEF3F0" stroke="#006762" stroke-width="2"/>
+<text x="989.5" y="221.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Recepción</text>
+<rect x="5" y="321" width="171" height="64" rx="1" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="90.5" y="359.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Profesional</text>
+<path d="M176,353 L385,353" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="280" y="337.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Evolución y revisión</text>
+<path d="M695,353 L904,353" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="800" y="337.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Atenciones y catálogo</text>
+<rect x="904" y="321" width="171" height="64" rx="1" fill="#DEF3F0" stroke="#006762" stroke-width="2"/>
+<text x="989.5" y="359.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Profesional</text>
+<rect x="5" y="459" width="171" height="64" rx="1" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="90.5" y="497.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Paciente</text>
+<path d="M176,491 L385,491" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="280" y="475.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Reserva y pedido</text>
+<path d="M695,491 L904,491" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="800" y="475.12" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="18">Historia y respuestas</text>
+<rect x="904" y="459" width="171" height="64" rx="1" fill="#DEF3F0" stroke="#006762" stroke-width="2"/>
+<text x="989.5" y="497.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="19">Paciente</text></svg>

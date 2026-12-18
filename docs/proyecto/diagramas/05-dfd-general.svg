@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="722" viewBox="0 0 1080 722"><rect width="100%" height="100%" fill="white"/><defs><marker id="a" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#155481"/></marker></defs>
+<text x="117" y="35.14" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Actor de origen</text>
+<text x="515" y="35.14" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Proceso</text>
+<text x="932" y="35.14" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="21">Almacén principal</text>
+<rect x="5" y="71" width="211" height="60" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="110.5" y="107.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Usuario</text>
+<path d="M216,101 L351,101" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="283" y="88.46000000000001" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Acceso</text>
+<rect x="351" y="65" width="328" height="72" rx="35" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="515.0" y="107.8" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">P1    Acceso y recursos</text>
+<path d="M679,101 L815,101" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="747" y="88.46000000000001" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Perfiles</text>
+<path d="M815,117 L679,117" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M815,71 L1065,71" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M815,131 L1065,131" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="940" y="107.8" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">D1   Recursos</text>
+<rect x="5" y="177" width="211" height="60" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="110.5" y="213.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Personal de sede</text>
+<path d="M216,207 L351,207" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="283" y="194.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Datos</text>
+<rect x="351" y="171" width="328" height="72" rx="35" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="515.0" y="213.8" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">P2    Pacientes y cobertura</text>
+<path d="M679,207 L815,207" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="747" y="194.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Fichas</text>
+<path d="M815,223 L679,223" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M815,177 L1065,177" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M815,237 L1065,237" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="940" y="213.8" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">D2   Afiliaciones</text>
+<rect x="5" y="283" width="211" height="60" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="110.5" y="319.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Paciente o sede</text>
+<path d="M216,313 L351,313" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="283" y="300.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Reserva</text>
+<rect x="351" y="277" width="328" height="72" rx="35" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="515.0" y="319.8" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">P3    Agenda y admisión</text>
+<path d="M679,313 L815,313" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="747" y="300.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Turnos</text>
+<path d="M815,329 L679,329" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M815,283 L1065,283" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M815,343 L1065,343" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="940" y="319.8" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">D3   Agenda</text>
+<rect x="5" y="389" width="211" height="60" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="110.5" y="425.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Profesional</text>
+<path d="M216,419 L351,419" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="283" y="406.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Visita</text>
+<rect x="351" y="383" width="328" height="72" rx="35" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="515.0" y="425.8" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">P4    Atención e historia</text>
+<path d="M679,419 L815,419" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="747" y="406.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Evolución</text>
+<path d="M815,435 L679,435" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M815,389 L1065,389" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M815,449 L1065,449" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="940" y="425.8" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">D4   Historia</text>
+<rect x="5" y="495" width="211" height="60" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="110.5" y="531.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Profesional y sede</text>
+<path d="M216,525 L351,525" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="283" y="512.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Solicitud</text>
+<rect x="351" y="489" width="328" height="72" rx="35" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="515.0" y="531.8" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">P5    Medicamentos</text>
+<path d="M679,525 L815,525" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="747" y="512.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Decisión</text>
+<path d="M815,541 L679,541" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M815,495 L1065,495" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M815,555 L1065,555" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="940" y="531.8" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">D5   Medicación</text>
+<rect x="5" y="601" width="211" height="60" rx="0" fill="#E6F2FC" stroke="#155481" stroke-width="2"/>
+<text x="110.5" y="637.8" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">Titular o admin.</text>
+<path d="M216,631 L351,631" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="283" y="618.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Consulta</text>
+<rect x="351" y="595" width="328" height="72" rx="35" fill="#123957" stroke="#155481" stroke-width="2"/>
+<text x="515.0" y="637.8" fill="white" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">P6    Portal y seguimiento</text>
+<path d="M679,631 L815,631" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<text x="747" y="618.46" fill="#123957" text-anchor="middle" font-family="Liberation Sans" font-weight="400" font-size="19">Pedidos</text>
+<path d="M815,647 L679,647" stroke="#155481" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+<path d="M815,601 L1065,601" stroke="#155481" stroke-width="2.5" fill="none"/>
+<path d="M815,661 L1065,661" stroke="#155481" stroke-width="2.5" fill="none"/>
+<text x="940" y="637.8" fill="#006762" text-anchor="middle" font-family="Liberation Sans" font-weight="700" font-size="20">D6   Seguimiento</text></svg>

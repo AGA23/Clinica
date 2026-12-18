@@ -2,6 +2,8 @@
 
 Turnos, recepción, pacientes, obras sociales y seguimiento de atenciones en español de Argentina. Esta versión está preparada para **pruebas con datos ficticios**. Antes de usar datos de salud, revisar el [alcance normativo y operativo](docs/argentina.md) con dirección médica, seguridad y asesoría legal de la jurisdicción.
 
+[Proyecto completo y manual de usuario en PDF y Word](docs/proyecto/) · [Diagramas](docs/proyecto/diagramas/) · [Pruebas y diccionario de datos](docs/proyecto/anexos/)
+
 ## Apariencia
 
 La ilustración de la selva misionera cambia del día a la noche. El modo claro usa celestes en el fondo, los paneles y los campos. Elegí el sol para el modo claro o la luna para el modo oscuro. El selector está en el ingreso y en la barra superior de todos los perfiles. Podés usar Tab y Enter. Cuando accedés por primera vez, la interfaz toma el tema del dispositivo. Al elegir otro, el navegador guarda tu preferencia localmente, incluso después de salir, y la comparte con las demás pestañas de la misma instalación. En equipos compartidos, la elección se aplica a quienes usan el mismo perfil del navegador.
@@ -108,7 +110,7 @@ bash tests/verificar.sh
 
 Si ya tenés Playwright y un ejecutable compatible, podés usar `CHROMIUM=/usr/bin/chromium bash tests/verificar.sh`. La variable opcional `CLINICA_CA` indica la ruta al paquete de certificados para la compilación.
 
-[El script](tests/verificar.sh) crea un proyecto de Compose con nombre, puerto local y contraseñas temporales. Omite el archivo `.env`, desactiva SMTP y prepara una [base en memoria](tests/compose.yaml) con el SQL de fase 1, la migración y los permisos. Genera pacientes y personal de ensayo. Revisa la arquitectura, la sintaxis, las extensiones PHP y los recursos de AdminLTE. Corre las pruebas de integración y ocho recorridos en Chromium. Al salir, retira los contenedores, la red, la imagen web y los volúmenes de ese proyecto.
+[El script](tests/verificar.sh) crea un proyecto de Compose con nombre, puerto local y contraseñas temporales. Omite el archivo `.env`, desactiva SMTP y prepara una [base en memoria](tests/compose.yaml) con el SQL de fase 1, la migración y los permisos. Genera pacientes y personal de ensayo. Revisa la arquitectura, la sintaxis, las extensiones PHP y los recursos de AdminLTE. Ejecuta las pruebas de integración, los [33 casos de caja blanca](tests/caminos.php) y ocho recorridos en Chromium. Al salir, retira los contenedores, la red, la imagen web y los volúmenes de ese proyecto.
 
 El script ensaya además la migración en una segunda base temporal con datos ficticios previos. Usa por defecto el esquema del repositorio. Para comprobar otra copia del esquema vacío de fase 1, usá `CLINICA_FASE1=/ruta/bd_clinica_fase1.sql bash tests/verificar.sh`. Indicá únicamente un SQL de confianza, revisado y sin datos de pacientes. Se importa con permisos de administración dentro del contenedor de prueba.
 
