@@ -1,0 +1,161 @@
+Perfil,Ruta,Pantalla,Ancho en px,Alto en px,Tema,HTTP A,HTTP B,Desborde global A en px,Desborde global B en px,Imágenes rotas A,Imágenes rotas B
+Público,ingreso,Acceso público,1440,900,claro,200,200,0,0,0,0
+Público,ingreso,Acceso público,768,1024,claro,200,200,0,0,0,0
+Público,ingreso,Acceso público,375,812,oscuro,200,200,0,0,0,0
+Público,ingreso,Acceso público,320,760,oscuro,200,200,0,0,0,0
+Administración,inicio,Inicio,1440,900,claro,200,200,0,0,0,0
+Administración,inicio,Inicio,768,1024,claro,200,200,0,0,0,0
+Administración,inicio,Inicio,375,812,oscuro,200,200,0,0,0,0
+Administración,inicio,Inicio,320,760,oscuro,200,200,0,0,0,0
+Administración,calendario,Agenda de turnos,1440,900,claro,200,200,0,0,0,0
+Administración,calendario,Agenda de turnos,768,1024,claro,200,200,0,0,0,0
+Administración,calendario,Agenda de turnos,375,812,oscuro,200,200,0,0,0,0
+Administración,calendario,Agenda de turnos,320,760,oscuro,200,200,0,0,0,0
+Administración,pacientes,Pacientes,1440,900,claro,200,200,0,0,0,0
+Administración,pacientes,Pacientes,768,1024,claro,200,200,0,0,0,0
+Administración,pacientes,Pacientes,375,812,oscuro,200,200,0,0,0,0
+Administración,pacientes,Pacientes,320,760,oscuro,200,200,0,0,0,0
+Administración,obras-sociales,Obras sociales,1440,900,claro,200,200,0,0,0,0
+Administración,obras-sociales,Obras sociales,768,1024,claro,200,200,0,0,0,0
+Administración,obras-sociales,Obras sociales,375,812,oscuro,200,200,0,0,0,0
+Administración,obras-sociales,Obras sociales,320,760,oscuro,200,200,0,0,0,0
+Administración,solicitudes,Copias de historia clínica,1440,900,claro,200,200,0,0,0,0
+Administración,solicitudes,Copias de historia clínica,768,1024,claro,200,200,0,0,0,0
+Administración,solicitudes,Copias de historia clínica,375,812,oscuro,200,200,0,0,0,0
+Administración,solicitudes,Copias de historia clínica,320,760,oscuro,200,200,0,0,0,0
+Administración,reportes,Reportes,1440,900,claro,200,200,0,0,0,0
+Administración,reportes,Reportes,768,1024,claro,200,200,0,0,0,0
+Administración,reportes,Reportes,375,812,oscuro,200,200,0,0,0,0
+Administración,reportes,Reportes,320,760,oscuro,200,200,0,0,0,0
+Administración,doctores,Profesionales,1440,900,claro,200,200,0,0,0,0
+Administración,doctores,Profesionales,768,1024,claro,200,200,0,0,0,0
+Administración,doctores,Profesionales,375,812,oscuro,200,200,0,0,0,0
+Administración,doctores,Profesionales,320,760,oscuro,200,200,0,0,0,0
+Administración,consultorios,Consultorios,1440,900,claro,200,200,0,0,0,0
+Administración,consultorios,Consultorios,768,1024,claro,200,200,0,0,0,0
+Administración,consultorios,Consultorios,375,812,oscuro,200,200,0,0,0,0
+Administración,consultorios,Consultorios,320,760,oscuro,200,200,0,0,0,0
+Administración,secretarios,Recepción,1440,900,claro,200,200,0,0,0,0
+Administración,secretarios,Recepción,768,1024,claro,200,200,0,0,0,0
+Administración,secretarios,Recepción,375,812,oscuro,200,200,0,0,0,0
+Administración,secretarios,Recepción,320,760,oscuro,200,200,0,0,0,0
+Administración,tratamientos,Tratamientos,1440,900,claro,200,200,0,0,0,0
+Administración,tratamientos,Tratamientos,768,1024,claro,200,200,0,0,0,0
+Administración,tratamientos,Tratamientos,375,812,oscuro,200,200,0,0,0,0
+Administración,tratamientos,Tratamientos,320,760,oscuro,200,200,0,0,0,0
+Administración,medicamentos,Medicamentos,1440,900,claro,200,200,0,0,0,0
+Administración,medicamentos,Medicamentos,768,1024,claro,200,200,0,0,0,0
+Administración,medicamentos,Medicamentos,375,812,oscuro,200,200,0,0,0,0
+Administración,medicamentos,Medicamentos,320,760,oscuro,200,200,0,0,0,0
+Administración,admins,Administradores,1440,900,claro,200,200,0,0,0,0
+Administración,admins,Administradores,768,1024,claro,200,200,0,0,0,0
+Administración,admins,Administradores,375,812,oscuro,200,200,0,0,0,0
+Administración,admins,Administradores,320,760,oscuro,200,200,0,0,0,0
+Administración,auditoria,Auditoría,1440,900,claro,200,200,0,0,0,0
+Administración,auditoria,Auditoría,768,1024,claro,200,200,0,0,0,0
+Administración,auditoria,Auditoría,375,812,oscuro,200,200,0,0,0,0
+Administración,auditoria,Auditoría,320,760,oscuro,200,200,0,0,0,0
+Administración,clinica,Configuración,1440,900,claro,200,200,0,0,0,0
+Administración,clinica,Configuración,768,1024,claro,200,200,0,0,0,0
+Administración,clinica,Configuración,375,812,oscuro,200,200,0,0,0,0
+Administración,clinica,Configuración,320,760,oscuro,200,200,0,0,0,0
+Administración,plantillas-correo,Plantillas de correo,1440,900,claro,200,200,0,0,0,0
+Administración,plantillas-correo,Plantillas de correo,768,1024,claro,200,200,0,0,0,0
+Administración,plantillas-correo,Plantillas de correo,375,812,oscuro,200,200,0,0,0,0
+Administración,plantillas-correo,Plantillas de correo,320,760,oscuro,200,200,0,0,0,0
+Administración,plantillas-documentos,Plantillas médicas,1440,900,claro,200,200,0,0,0,0
+Administración,plantillas-documentos,Plantillas médicas,768,1024,claro,200,200,0,0,0,0
+Administración,plantillas-documentos,Plantillas médicas,375,812,oscuro,200,200,0,0,0,0
+Administración,plantillas-documentos,Plantillas médicas,320,760,oscuro,200,200,0,0,0,0
+Administración,exportar-reportes,Exportaciones,1440,900,claro,200,200,0,0,0,0
+Administración,exportar-reportes,Exportaciones,768,1024,claro,200,200,0,0,0,0
+Administración,exportar-reportes,Exportaciones,375,812,oscuro,200,200,0,0,0,0
+Administración,exportar-reportes,Exportaciones,320,760,oscuro,200,200,0,0,0,0
+Administración,cobertura-medicacion,Cobertura de medicación,1440,900,claro,200,200,0,0,0,0
+Administración,cobertura-medicacion,Cobertura de medicación,768,1024,claro,200,200,0,0,0,0
+Administración,cobertura-medicacion,Cobertura de medicación,375,812,oscuro,200,200,0,0,0,0
+Administración,cobertura-medicacion,Cobertura de medicación,320,760,oscuro,200,200,0,0,0,0
+Administración,perfil,Mi cuenta,1440,900,claro,200,200,0,0,0,0
+Administración,perfil,Mi cuenta,768,1024,claro,200,200,0,0,0,0
+Administración,perfil,Mi cuenta,375,812,oscuro,200,200,0,0,0,0
+Administración,perfil,Mi cuenta,320,760,oscuro,200,200,0,0,0,0
+Recepción,inicio,Inicio,1440,900,claro,200,200,0,0,0,0
+Recepción,inicio,Inicio,768,1024,claro,200,200,0,0,0,0
+Recepción,inicio,Inicio,375,812,oscuro,200,200,0,0,0,0
+Recepción,inicio,Inicio,320,760,oscuro,200,200,0,0,0,0
+Recepción,calendario,Agenda de turnos,1440,900,claro,200,200,0,0,0,0
+Recepción,calendario,Agenda de turnos,768,1024,claro,200,200,0,0,0,0
+Recepción,calendario,Agenda de turnos,375,812,oscuro,200,200,0,0,0,0
+Recepción,calendario,Agenda de turnos,320,760,oscuro,200,200,0,0,0,0
+Recepción,pacientes,Pacientes,1440,900,claro,200,200,0,0,0,0
+Recepción,pacientes,Pacientes,768,1024,claro,200,200,0,0,0,0
+Recepción,pacientes,Pacientes,375,812,oscuro,200,200,0,0,0,0
+Recepción,pacientes,Pacientes,320,760,oscuro,200,200,0,0,0,0
+Recepción,obras-sociales,Obras sociales,1440,900,claro,200,200,0,0,0,0
+Recepción,obras-sociales,Obras sociales,768,1024,claro,200,200,0,0,0,0
+Recepción,obras-sociales,Obras sociales,375,812,oscuro,200,200,0,0,0,0
+Recepción,obras-sociales,Obras sociales,320,760,oscuro,200,200,0,0,0,0
+Recepción,cobertura-medicacion,Cobertura de medicación,1440,900,claro,200,200,0,0,0,0
+Recepción,cobertura-medicacion,Cobertura de medicación,768,1024,claro,200,200,0,0,0,0
+Recepción,cobertura-medicacion,Cobertura de medicación,375,812,oscuro,200,200,0,0,0,0
+Recepción,cobertura-medicacion,Cobertura de medicación,320,760,oscuro,200,200,0,0,0,0
+Recepción,perfil,Mi cuenta,1440,900,claro,200,200,0,0,0,0
+Recepción,perfil,Mi cuenta,768,1024,claro,200,200,0,0,0,0
+Recepción,perfil,Mi cuenta,375,812,oscuro,200,200,0,0,0,0
+Recepción,perfil,Mi cuenta,320,760,oscuro,200,200,0,0,0,0
+Profesional,inicio,Inicio,1440,900,claro,200,200,0,0,0,0
+Profesional,inicio,Inicio,768,1024,claro,200,200,0,0,0,0
+Profesional,inicio,Inicio,375,812,oscuro,200,200,0,0,0,0
+Profesional,inicio,Inicio,320,760,oscuro,200,200,0,0,0,0
+Profesional,calendario,Agenda de turnos,1440,900,claro,200,200,0,0,0,0
+Profesional,calendario,Agenda de turnos,768,1024,claro,200,200,0,0,0,0
+Profesional,calendario,Agenda de turnos,375,812,oscuro,200,200,0,0,0,0
+Profesional,calendario,Agenda de turnos,320,760,oscuro,200,200,0,0,0,0
+Profesional,historia-clinica,Mis atenciones,1440,900,claro,200,200,0,0,0,0
+Profesional,historia-clinica,Mis atenciones,768,1024,claro,200,200,0,0,0,0
+Profesional,historia-clinica,Mis atenciones,375,812,oscuro,200,200,0,0,0,0
+Profesional,historia-clinica,Mis atenciones,320,760,oscuro,200,200,0,0,0,0
+Profesional,medicamentos,Medicamentos,1440,900,claro,200,200,0,0,0,0
+Profesional,medicamentos,Medicamentos,768,1024,claro,200,200,0,0,0,0
+Profesional,medicamentos,Medicamentos,375,812,oscuro,200,200,0,0,0,0
+Profesional,medicamentos,Medicamentos,320,760,oscuro,200,200,0,0,0,0
+Profesional,cobertura-medicacion,Cobertura de medicación,1440,900,claro,200,200,0,0,0,0
+Profesional,cobertura-medicacion,Cobertura de medicación,768,1024,claro,200,200,0,0,0,0
+Profesional,cobertura-medicacion,Cobertura de medicación,375,812,oscuro,200,200,0,0,0,0
+Profesional,cobertura-medicacion,Cobertura de medicación,320,760,oscuro,200,200,0,0,0,0
+Profesional,perfil,Mi cuenta,1440,900,claro,200,200,0,0,0,0
+Profesional,perfil,Mi cuenta,768,1024,claro,200,200,0,0,0,0
+Profesional,perfil,Mi cuenta,375,812,oscuro,200,200,0,0,0,0
+Profesional,perfil,Mi cuenta,320,760,oscuro,200,200,0,0,0,0
+Paciente,inicio,Inicio,1440,900,claro,200,200,0,0,0,0
+Paciente,inicio,Inicio,768,1024,claro,200,200,0,0,0,0
+Paciente,inicio,Inicio,375,812,oscuro,200,200,0,0,0,0
+Paciente,inicio,Inicio,320,760,oscuro,200,200,0,0,0,0
+Paciente,calendario,Agenda de turnos,1440,900,claro,200,200,0,0,0,0
+Paciente,calendario,Agenda de turnos,768,1024,claro,200,200,0,0,0,0
+Paciente,calendario,Agenda de turnos,375,812,oscuro,200,200,0,0,0,0
+Paciente,calendario,Agenda de turnos,320,760,oscuro,200,200,0,0,0,0
+Paciente,historial,Mis turnos anteriores,1440,900,claro,200,200,0,0,0,0
+Paciente,historial,Mis turnos anteriores,768,1024,claro,200,200,0,0,0,0
+Paciente,historial,Mis turnos anteriores,375,812,oscuro,200,200,0,0,0,0
+Paciente,historial,Mis turnos anteriores,320,760,oscuro,200,200,0,0,0,0
+Paciente,mi-historia-clinica,Mi historia clínica,1440,900,claro,200,200,0,0,0,0
+Paciente,mi-historia-clinica,Mi historia clínica,768,1024,claro,200,200,0,0,0,0
+Paciente,mi-historia-clinica,Mi historia clínica,375,812,oscuro,200,200,0,0,0,0
+Paciente,mi-historia-clinica,Mi historia clínica,320,760,oscuro,200,200,0,0,0,0
+Paciente,coberturas,Mis coberturas,1440,900,claro,200,200,0,0,0,0
+Paciente,coberturas,Mis coberturas,768,1024,claro,200,200,0,0,0,0
+Paciente,coberturas,Mis coberturas,375,812,oscuro,200,200,0,0,0,0
+Paciente,coberturas,Mis coberturas,320,760,oscuro,200,200,0,0,0,0
+Paciente,solicitudes,Copias de historia clínica,1440,900,claro,200,200,0,0,0,0
+Paciente,solicitudes,Copias de historia clínica,768,1024,claro,200,200,0,0,0,0
+Paciente,solicitudes,Copias de historia clínica,375,812,oscuro,200,200,0,0,0,0
+Paciente,solicitudes,Copias de historia clínica,320,760,oscuro,200,200,0,0,0,0
+Paciente,cobertura-medicacion,Cobertura de medicación,1440,900,claro,200,200,0,0,0,0
+Paciente,cobertura-medicacion,Cobertura de medicación,768,1024,claro,200,200,0,0,0,0
+Paciente,cobertura-medicacion,Cobertura de medicación,375,812,oscuro,200,200,0,0,0,0
+Paciente,cobertura-medicacion,Cobertura de medicación,320,760,oscuro,200,200,0,0,0,0
+Paciente,perfil,Mi cuenta,1440,900,claro,200,200,0,0,0,0
+Paciente,perfil,Mi cuenta,768,1024,claro,200,200,0,0,0,0
+Paciente,perfil,Mi cuenta,375,812,oscuro,200,200,0,0,0,0
+Paciente,perfil,Mi cuenta,320,760,oscuro,200,200,0,0,0,0

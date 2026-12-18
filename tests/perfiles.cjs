@@ -2,17 +2,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-const compartidas = ['inicio','calendario'];
-const recepcion = ['pacientes','obras-sociales'];
-const gestion = ['reportes','doctores','consultorios','secretarios','tratamientos','medicamentos',
-    'admins','auditoria','clinica','plantillas-correo','plantillas-documentos','exportar-reportes'];
-const menus = {
-    admin: [...compartidas,...recepcion,'solicitudes',...gestion],
-    secretario: [...compartidas,...recepcion],
-    doctor: [...compartidas,'historia-clinica','medicamentos'],
-    paciente: [...compartidas,'historial','mi-historia-clinica','coberturas','solicitudes']
-};
-for (const rutas of Object.values(menus)) rutas.push('cobertura-medicacion');
+const menus = require('./qa/menus.cjs');
 const base = 'http://127.0.0.1:' + Number(process.env.PUERTO || 3000) + '/clinica/';
 
 async function probarModal(p, boton) {

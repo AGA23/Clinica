@@ -1,0 +1,8 @@
+Pantalla,Ruta,Ventana en px,Ancho visible en px,Ancho interno en px,Desplazamiento alcanzado en px
+Reportes,reportes,375,343,454,111
+Profesionales,doctores,375,343,728,385
+Consultorios,consultorios,375,323,749,426
+Recepción,secretarios,375,323,710,387
+Administradores,admins,375,323,453,130
+Plantillas médicas,plantillas-documentos,375,343,387,44
+Exportaciones,exportar-reportes,375,163,599,436

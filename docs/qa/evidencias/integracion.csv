@@ -1,0 +1,95 @@
+Control,Área,Caso en la prueba,Criterio verificado,Ejecución A,Ejecución B
+INT-01,Identificación y fechas,CUIT normalizado,Devuelve once dígitos sin guiones para un CUIT válido.,Conforme,Conforme
+INT-02,Identificación y fechas,dígito de control incorrecto,Rechaza el CUIT cuyo dígito verificador es incorrecto.,Conforme,Conforme
+INT-03,Identificación y fechas,fecha imposible,Rechaza el 29 de febrero de un año no bisiesto.,Conforme,Conforme
+INT-04,Claves,la contraseña conserva sus espacios,Conserva los espacios de la clave ingresada.,Conforme,Conforme
+INT-05,Claves,edición sin cambio de contraseña,Permite editar sin reemplazar la clave cuando el campo es opcional.,Conforme,Conforme
+INT-06,Claves,contraseña corta,Rechaza una clave de 11 caracteres.,Conforme,Conforme
+INT-07,Claves,contraseña larga,Rechaza una clave que supera 72 bytes.,Conforme,Conforme
+INT-08,Claves,contraseña vacía,Rechaza una clave compuesta solo por espacios.,Conforme,Conforme
+INT-09,Claves,contraseña con byte nulo,Rechaza el byte nulo en una clave.,Conforme,Conforme
+INT-10,Afiliaciones,plan ajeno,Impide usar un plan de otra entidad.,Conforme,Conforme
+INT-11,Afiliaciones,duplicado sin plan,Impide duplicar la afiliación aun sin plan.,Conforme,Conforme
+INT-12,Afiliaciones,editar datos conserva ambas afiliaciones,Mantiene dos afiliaciones tras editar los datos personales.,Conforme,Conforme
+INT-13,Afiliaciones,edición obsoleta,Descarta la segunda escritura basada en una versión anterior.,Conforme,Conforme
+INT-14,Afiliaciones,afiliación de tercero,Impide reservar con la afiliación de otro paciente.,Conforme,Conforme
+INT-15,Afiliaciones,vigencia vencida,Impide reservar con vigencia vencida a la fecha de la consulta.,Conforme,Conforme
+INT-16,Afiliaciones,cobertura y plan congelados,Conserva el nombre de la entidad y del plan al reservar.,Conforme,Conforme
+INT-17,Turnos,exclusión de turnos superpuestos,Excluye las 09:15 si el turno de las 09:00 dura 30 minutos.,Conforme,Conforme
+INT-18,Turnos,paciente ocupado con otro profesional,Excluye los horarios superpuestos del mismo paciente con otro profesional.,Conforme,Conforme
+INT-19,Turnos,turnos consecutivos sin solaparse,Permite comenzar a las 09:30 cuando el turno anterior termina a esa hora.,Conforme,Conforme
+INT-20,Turnos,otro paciente puede elegir el horario,Ofrece las 09:00 a otro paciente con otro profesional y otra sede.,Conforme,Conforme
+INT-21,Turnos,doble reserva del mismo paciente,Bloquea la reserva simultánea del paciente aun cambiando de sede y profesional.,Conforme,Conforme
+INT-22,Turnos,profesional inactivo sin horarios,No ofrece horarios del profesional inactivo.,Conforme,Conforme
+INT-23,Cobertura del turno y sede,vigencia inclusiva hasta el último día,Incluye el último día dentro de la vigencia del plan.,Conforme,Conforme
+INT-24,Cobertura del turno y sede,el selector excluye el plan vencido,Excluye la opción vencida al día siguiente.,Conforme,Conforme
+INT-25,Cobertura del turno y sede,coseguro en pesos con precisión decimal,"Recupera el coseguro de ARS 1.220,50 con dos decimales.",Conforme,Conforme
+INT-26,Cobertura del turno y sede,reprogramación invalida autorización anterior,Vuelve a estado pendiente al cambiar el horario.,Conforme,Conforme
+INT-27,Cobertura del turno y sede,repetir la afiliación actual,Rechaza sustituir la afiliación por la misma que ya está asignada.,Conforme,Conforme
+INT-28,Cobertura del turno y sede,pasar a particular sin mover el turno,Conserva el horario y quita la cobertura al pasar a particular.,Conforme,Conforme
+INT-29,Cobertura del turno y sede,cobertura editada desde otra sesión,Rechaza editar con la versión anterior de la cobertura.,Conforme,Conforme
+INT-30,Cobertura del turno y sede,volver al plan no reactiva la autorización antigua,Exige una nueva autorización al volver al plan original.,Conforme,Conforme
+INT-31,Cobertura del turno y sede,se conservan las verificaciones históricas,Mantiene el registro de verificaciones históricas.,Conforme,Conforme
+INT-32,Cobertura del turno y sede,no anticipar la baja de una cobertura vigente,Evita una sustitución que anticiparía la baja de una afiliación vigente.,Conforme,Conforme
+INT-33,Cobertura del turno y sede,desactivar un plan invalida la cobertura,Detecta la pérdida de vigencia cuando se desactiva el plan.,Conforme,Conforme
+INT-34,Cobertura del turno y sede,aviso de turnos afectados por la baja,Muestra la fecha del turno entre los casos a revisar.,Conforme,Conforme
+INT-35,Cobertura del turno y sede,reactivar el plan no restablece la autorización,Exige una nueva decisión al reactivar el plan.,Conforme,Conforme
+INT-36,Cobertura del turno y sede,se detecta la baja de la entidad,Detecta la pérdida de vigencia al dar de baja la entidad.,Conforme,Conforme
+INT-37,Cobertura del turno y sede,reactivar la entidad exige una verificación nueva,Exige una nueva verificación al reactivar la entidad.,Conforme,Conforme
+INT-38,Cobertura del turno y sede,cobertura de turno cancelado,Impide modificar la cobertura de una cita cancelada.,Conforme,Conforme
+INT-39,Cobertura del turno y sede,cancelar libera la disponibilidad,Libera la ocupación por minuto de la cita cancelada.,Conforme,Conforme
+INT-40,Cobertura del turno y sede,baja conserva los datos históricos,Conserva el nombre histórico de la obra social después de cancelar.,Conforme,Conforme
+INT-41,Cobertura del turno y sede,recepción de otra sede,Deniega a recepción el acceso a un turno de otra sede.,Conforme,Conforme
+INT-42,Cobertura del turno y sede,recepción conserva la llegada al cambiar la cobertura,Conserva el estado En espera cuando se corrige la cobertura tras la llegada.,Conforme,Conforme
+INT-43,Atención,indicaciones sin medicamento,Impide cerrar la atención con indicaciones sin medicamento.,Conforme,Conforme
+INT-44,Atención,tratamiento asignado al profesional y sede,Reconoce la asignación de la práctica al profesional y a la sede.,Conforme,Conforme
+INT-45,Catálogo de medicamentos,autoaprobación del catálogo,Impide que el solicitante apruebe su propia propuesta.,Conforme,Conforme
+INT-46,Catálogo de medicamentos,dos propuestas pendientes iguales,Rechaza la duplicación de una propuesta pendiente.,Conforme,Conforme
+INT-47,Catálogo de medicamentos,la propuesta pendiente queda fuera del catálogo,No crea el fármaco antes de la aprobación.,Conforme,Conforme
+INT-48,Catálogo de medicamentos,rechazo de catálogo sin motivo,Requiere un motivo para rechazar una propuesta.,Conforme,Conforme
+INT-49,Catálogo de medicamentos,segunda decisión sobre una propuesta,Impide volver a decidir sobre una propuesta resuelta.,Conforme,Conforme
+INT-50,Catálogo de medicamentos,decisión sellada en MariaDB,La base rechaza la modificación directa de una decisión cerrada.,Conforme,Conforme
+INT-51,Catálogo de medicamentos,alta duplicada de presentación existente,Rechaza una propuesta duplicada de presentación existente.,Conforme,Conforme
+INT-52,Catálogo de medicamentos,presentación del catálogo,Muestra la presentación habilitada en el selector clínico.,Conforme,Conforme
+INT-53,Catálogo de medicamentos,origen de medicación ambiguo,Impide declarar al mismo tiempo una presentación y un medicamento de texto libre.,Conforme,Conforme
+INT-54,Catálogo de medicamentos,medicación de baja,Impide usar una presentación dada de baja al finalizar la atención.,Conforme,Conforme
+INT-55,Historia clínica,conserva observaciones preexistentes,Agrega la observación nueva sin reemplazar la previa.,Conforme,Conforme
+INT-56,Historia clínica,conserva indicaciones,Recupera las indicaciones asociadas al medicamento.,Conforme,Conforme
+INT-57,Historia clínica,historia con presentación registrada,Recupera en la historia la presentación del catálogo utilizada.,Conforme,Conforme
+INT-58,Historia clínica,historia con tratamiento,Muestra el tratamiento registrado en la visita.,Conforme,Conforme
+INT-59,Cobertura y vigencia de la medicación,gestión limitada a presentaciones y afiliaciones vigentes,Ofrece únicamente la presentación y la afiliación elegibles del caso.,Conforme,Conforme
+INT-60,Cobertura y vigencia de la medicación,gestión sin confirmación,Exige confirmación para solicitar cobertura de medicación.,Conforme,Conforme
+INT-61,Cobertura y vigencia de la medicación,gestión con afiliación inválida,Impide usar una afiliación inválida en la gestión.,Conforme,Conforme
+INT-62,Cobertura y vigencia de la medicación,gestión de una consulta ajena,Impide tramitar una consulta ajena al profesional.,Conforme,Conforme
+INT-63,Cobertura y vigencia de la medicación,gestión pendiente duplicada,Rechaza una segunda gestión pendiente para el mismo caso.,Conforme,Conforme
+INT-64,Cobertura y vigencia de la medicación,gestión oculta en otra sede,Omite la gestión en el listado de otra sede.,Conforme,Conforme
+INT-65,Cobertura y vigencia de la medicación,respuesta desde otra sede,Deniega la respuesta desde otra sede.,Conforme,Conforme
+INT-66,Cobertura y vigencia de la medicación,autorización sin referencia,Exige referencia al informar una autorización.,Conforme,Conforme
+INT-67,Cobertura y vigencia de la medicación,rechazo sin motivo,Exige el motivo de la respuesta negativa.,Conforme,Conforme
+INT-68,Cobertura y vigencia de la medicación,vencimiento anterior a la respuesta,Rechaza un vencimiento anterior a la respuesta.,Conforme,Conforme
+INT-69,Cobertura y vigencia de la medicación,respuesta de cobertura repetida,Bloquea una segunda decisión sobre una gestión cerrada.,Conforme,Conforme
+INT-70,Cobertura y vigencia de la medicación,respuesta de cobertura sellada,La base rechaza el cambio directo de la referencia.,Conforme,Conforme
+INT-71,Cobertura y vigencia de la medicación,otro paciente no ve la gestión,Excluye la gestión del portal de otro paciente.,Conforme,Conforme
+INT-72,Cobertura y vigencia de la medicación,el titular ve la respuesta,Muestra al titular la referencia registrada.,Conforme,Conforme
+INT-73,Cobertura y vigencia de la medicación,renovación de autorización vigente duplicada,Impide duplicar una autorización todavía vigente.,Conforme,Conforme
+INT-74,Cobertura y vigencia de la medicación,suspensión impide nuevas selecciones,Retira la presentación suspendida de las opciones clínicas.,Conforme,Conforme
+INT-75,Cobertura y vigencia de la medicación,suspender preserva el historial,Conserva la medicación previa en la historia tras una suspensión.,Conforme,Conforme
+INT-76,Cobertura y vigencia de la medicación,reactivación tras una nueva revisión,Permite seleccionar la presentación después de una nueva revisión.,Conforme,Conforme
+INT-77,Cobertura y vigencia de la medicación,reactivar la presentación no recupera la autorización del financiador,Mantiene sin vigencia la autorización previa a la suspensión.,Conforme,Conforme
+INT-78,Cobertura y vigencia de la medicación,cobertura reactivada durante una gestión,Rechaza resolver una gestión desactualizada tras reactivar la cobertura.,Conforme,Conforme
+INT-79,Cobertura y vigencia de la medicación,cancelación de una gestión desactualizada,Registra como cancelada la gestión desactualizada.,Conforme,Conforme
+INT-80,Historia y copias,evolución sellada,La base impide sobrescribir las observaciones de una evolución cerrada.,Conforme,Conforme
+INT-81,Historia y copias,el perfil de otro paciente no ve la atención,Mantiene fuera de la consulta de otro paciente la atención probada.,Conforme,Conforme
+INT-82,Historia y copias,el titular ve el anexo,Muestra al titular el anexo de la atención.,Conforme,Conforme
+INT-83,Historia y copias,solicitud pendiente duplicada,Impide duplicar la solicitud de copia pendiente.,Conforme,Conforme
+INT-84,Auditoría,auditoría sin ID de sesión,Registra la huella de la fila sin guardar el identificador de sesión.,Conforme,Conforme
+INT-85,Auditoría,auditoría inmutable,La base rechaza la actualización de un asiento de auditoría.,Conforme,Conforme
+INT-86,Recordatorios,sin recordatorios por defecto,No prepara avisos sin habilitación previa.,Conforme,Conforme
+INT-87,Recordatorios,respeta la anticipación configurada,Excluye turnos que quedan fuera de la anticipación elegida.,Conforme,Conforme
+INT-88,Recordatorios,conteo de avisos sin envío,Cuenta tres avisos pendientes sin enviarlos.,Conforme,Conforme
+INT-89,Recordatorios,fallo de transporte permite reintentar,Tras tres fallos simulados siguen pendientes los tres avisos.,Conforme,Conforme
+INT-90,Recordatorios,revocación durante el lote detiene los siguientes avisos,Después del primer envío omite los dos siguientes al revocar el permiso.,Conforme,Conforme
+INT-91,Recordatorios,cancelación durante el lote evita el aviso de ese turno,Omite el aviso del turno cancelado durante el proceso.,Conforme,Conforme
+INT-92,Recordatorios,sin duplicados al repetir el proceso,Al repetir el proceso no quedan envíos duplicados.,Conforme,Conforme
+INT-93,Recordatorios,reprogramar habilita el aviso de la nueva fecha,Vuelve a preparar un aviso para la fecha nueva.,Conforme,Conforme
+INT-94,Recordatorios,un traslado durante el envío no marca el horario nuevo,Registra el fallo y conserva el aviso pendiente si el turno cambia durante el envío.,Conforme,Conforme

@@ -1,5 +1,7 @@
 # Verificación de la gestión clínica
 
+[Informe profesional en PDF](qa/informe-pruebas.pdf) · [Versión editable en Word](qa/informe-pruebas.docx) · [Matrices de evidencia y guía de reproducción](qa/README.md)
+
 La verificación se ejecutó desde cero con Docker Compose, MariaDB 11.4, PHP 8.4, Apache, Chromium y Playwright. Se utilizaron exclusivamente cuentas y datos ficticios. Para repetirla, ejecutá `bash tests/verificar.sh` con los [requisitos de desarrollo](../README.md#verificación-aislada).
 
 ## Instalación y migración

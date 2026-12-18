@@ -1,0 +1,24 @@
+Ruta,Pantalla,Administración,Recepción,Profesional,Paciente
+inicio,Inicio,200,200,200,200
+calendario,Agenda de turnos,200,200,200,200
+pacientes,Pacientes,200,200,403,403
+obras-sociales,Obras sociales,200,200,403,403
+solicitudes,Copias de historia clínica,200,403,403,200
+reportes,Reportes,200,403,403,403
+doctores,Profesionales,200,403,403,403
+consultorios,Consultorios,200,403,403,403
+secretarios,Recepción,200,403,403,403
+tratamientos,Tratamientos,200,403,403,403
+medicamentos,Medicamentos,200,403,200,403
+admins,Administradores,200,403,403,403
+auditoria,Auditoría,200,403,403,403
+clinica,Configuración,200,403,403,403
+plantillas-correo,Plantillas de correo,200,403,403,403
+plantillas-documentos,Plantillas médicas,200,403,403,403
+exportar-reportes,Exportaciones,200,403,403,403
+cobertura-medicacion,Cobertura de medicación,200,200,200,200
+perfil,Mi cuenta,200,200,200,200
+historia-clinica,Mis atenciones,403,403,200,403
+historial,Mis turnos anteriores,403,403,403,200
+mi-historia-clinica,Mi historia clínica,403,403,403,200
+coberturas,Mis coberturas,403,403,403,200

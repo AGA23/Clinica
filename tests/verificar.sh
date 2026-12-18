@@ -8,7 +8,7 @@ for herramienta in node docker openssl curl cmp; do
 done
 docker compose version
 node -e "require('playwright')"
-for archivo in tests/*.cjs Vistas/ui/*.js; do node --check "$archivo"; done
+for archivo in tests/*.cjs tests/qa/*.cjs Vistas/ui/*.js; do node --check "$archivo"; done
 node tests/arquitectura.cjs
 
 proyecto="clinica-test-$(openssl rand -hex 8)"
@@ -97,6 +97,15 @@ for recorrido in temas perfiles atencion recorrido operacion equipo documentos m
     echo "Probando $recorrido"
     node "tests/$recorrido.cjs"
 done
+# Informe opcional. El directorio se crea fuera del sitio y no guarda el volcado SQL.
+if [[ ${CLINICA_EVIDENCIA:-0} == 1 ]]; then
+    export QA
+    QA=$(mktemp -d "${TMPDIR:-/tmp}/clinica-qa.XXXXXXXX")
+    echo "Evidencia de ensayo en $QA"
+    mkdir "$QA/data" "$QA/img"
+    source tests/qa/datos.sh
+    node tests/qa/pantallas.cjs
+fi
 if componer logs --no-color web | grep -Ei 'PHP (Fatal error|Warning|Parse error|Notice|Deprecated)|Uncaught (Error|Exception)| (GET|POST) 5[0-9]{2}$'; then
     echo 'Se detectaron errores en el registro del servidor.' >&2
     exit 1

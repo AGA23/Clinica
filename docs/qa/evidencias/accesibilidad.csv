@@ -1,0 +1,7 @@
+Formulario,Ruta,Rótulos visibles,Sin asociación nativa,Campos de texto sin nombre según Playwright,Identificadores de esos campos
+Profesionales,doctores,9,9,7,"nombre, apellido, matricula_nacional, matricula_provincial, usuario, clave, email"
+Consultorios,consultorios,4,4,0,
+Recepción,secretarios,5,5,4,"apellido, nombre, usuario, clave"
+Tratamientos,tratamientos,1,1,0,
+Administradores,admins,4,4,4,"nombre, apellido, usuario, clave"
+Plantillas médicas,plantillas-documentos,1,1,1,contenidoCrear

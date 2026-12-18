@@ -96,6 +96,8 @@ Usá `node tests/arquitectura.cjs` para comprobar la separación de las vistas y
 
 ### Verificación aislada
 
+El [informe de pruebas en PDF y Word](docs/qa/) incluye la revisión de interfaces, arquitectura y base de datos. Para obtener también las capturas y la verificación de restauración en un directorio temporal, usá `CLINICA_EVIDENCIA=1 bash tests/verificar.sh`.
+
 Desde la raíz del repositorio, usá Bash, Docker con Compose v2 y BuildKit, Node.js, npm, OpenSSL, curl, cmp y awk. Para instalar Playwright y Chromium en el entorno de desarrollo y ejecutar la batería completa, corré lo siguiente.
 
 ```bash
