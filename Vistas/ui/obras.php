@@ -1,11 +1,23 @@
 <?php
 $catalogo = $obras->catalogo();
+$pendientes = $obras->pendientesRevision();
 $tipos = ['obra_social'=>'Obra social','prepaga'=>'Prepaga'];
 ?>
 <div class="encabezado">
     <div><h1>Obras sociales</h1><p>Entidades, planes y afiliaciones vigentes.</p></div>
     <?php if ($administrador): ?><button class="boton" data-abrir="obra-0"><?= icono('plus') ?> Nueva entidad</button><?php endif ?>
 </div>
+<?php if ($pendientes): ?>
+<section class="tarjeta bloque revision-os">
+    <h3><?= icono('shield-alert') ?> Turnos con cobertura sin vigencia</h3>
+    <p>Revisá la afiliación antes de registrar la llegada. Se muestran las próximas diez fechas afectadas.</p>
+    <div class="acciones">
+    <?php foreach ($pendientes as $dia): ?>
+        <a class="boton secundario" href="calendario?fecha=<?= h($dia['dia']) ?>"><?= fechaAr($dia['dia']) ?> · <?= $dia['total'] ?> <?= $dia['total']===1?'turno':'turnos' ?></a>
+    <?php endforeach ?>
+    </div>
+</section>
+<?php endif ?>
 <section class="tarjeta listado">
     <div class="titulo-lista"><h2>Catálogo <span class="cantidad"><?= count($catalogo) ?></span></h2>
         <?= busqueda('Buscar por nombre, CUIT o plan') ?>
@@ -37,8 +49,8 @@ $tipos = ['obra_social'=>'Obra social','prepaga'=>'Prepaga'];
                 <?php foreach ($o['planes'] as $plan): ?>
                 <div class="separados">
                     <span><?= h($plan['nombre_plan']) ?> <?= !$plan['activo']?' · Inactivo':'' ?></span>
-                    <?php if ($administrador): ?>
-                    <form method="post" data-confirmar="¿Cambiar la disponibilidad del plan? Las altas y llegadas requieren una cobertura vigente.">
+                    <?php if ($administrador && $o['activo']): ?>
+                    <form method="post" data-confirmar="¿Cambiar la disponibilidad del plan? Si lo desactivás se deberá repetir la verificación de los turnos abiertos.">
                         <?= csrf('estadoPlan',$o).oculto('plan',$plan['id']) ?>
                         <button class="enlace"><?= $plan['activo']?'Desactivar':'Activar' ?></button>
                     </form>
@@ -54,7 +66,7 @@ $tipos = ['obra_social'=>'Obra social','prepaga'=>'Prepaga'];
                     <?php endif ?>
                     <div class="acciones">
                         <button class="boton secundario" data-abrir="obra-<?= $id ?>"><?= icono('pencil') ?> Editar</button>
-                        <form method="post" data-confirmar="¿Cambiar la disponibilidad de la entidad? Las afiliaciones se conservan. Los turnos pendientes pueden requerir revisión.">
+                        <form method="post" data-confirmar="¿Cambiar la disponibilidad de la entidad? Al desactivarla se conservan las afiliaciones y se deberá repetir la verificación de los turnos abiertos.">
                             <?= csrf('estadoObra',$o) ?><button class="boton secundario"><?= $o['activo']?'Desactivar':'Activar' ?></button>
                         </form>
                     </div>

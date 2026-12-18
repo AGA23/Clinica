@@ -130,7 +130,6 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 <script src="Vistas/js/gestorImagenes.js"></script>
 <script src="Vistas/js/gestorConsultorios.js"></script>
 <script src="Vistas/js/historiaClinica.js"></script>
-<script src="Vistas/js/medicamentos.js"></script>
 <script src="Vistas/js/doctores.js"></script>
 <script src="Vistas/js/logCitas.js"></script>
 <?php

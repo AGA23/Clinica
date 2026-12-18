@@ -28,6 +28,8 @@ final class Aplicacion
                 'clinica'=>['Configuración','settings-2'],'plantillas-correo'=>['Plantillas de correo','mail'],
                 'plantillas-documentos'=>['Plantillas médicas','file-text'],'exportar-reportes'=>['Exportaciones','download']];
         }
+        if ($rol==='Doctor') $menu['medicamentos'] = ['Medicamentos','pill'];
+        $menu['cobertura-medicacion'] = ['Cobertura de medicación','shield-plus'];
         return $menu;
     }
 
@@ -65,7 +67,7 @@ final class Aplicacion
             $this->opciones(new Entrada($_POST));
         }
         if ($url!=='perfil' && !isset($menu[$url])) Sesion::denegar();
-        $legacy = in_array($url,['reportes','doctores','consultorios','secretarios','tratamientos','medicamentos',
+        $legacy = in_array($url,['reportes','doctores','consultorios','secretarios','tratamientos',
             'admins','clinica','plantillas-correo','plantillas-documentos','exportar-reportes'],true);
         self::politica($legacy);
         if ($url==='exportar-reportes' && ($_GET['action']??'')==='exportar_excel') {
@@ -76,6 +78,8 @@ final class Aplicacion
         $pacientes = new Pacientes($db);
         $obras = new Coberturas($db);
         $historia = new Historia($db);
+        $medicamentos = new Medicamentos($db);
+        $gestiones = new CoberturaMedicacion($db);
         $get = new Entrada($_GET);
         $aviso = $_SESSION['aviso'] ?? null;
         unset($_SESSION['aviso']);
@@ -128,6 +132,21 @@ final class Aplicacion
         $pacientes = new Pacientes($this->db);
         $obras = new Coberturas($this->db);
         $historia = new Historia($this->db);
+        if (in_array($accion,['proponer','revisar','suspender','reactivar'],true)) {
+            if ($url!=='medicamentos') Sesion::denegar();
+            $catalogo = new Medicamentos($this->db);
+            $mensaje = match ($accion) {
+                'proponer','reactivar' => $catalogo->proponer($e,$accion==='reactivar'),
+                'revisar' => $catalogo->revisar($e),
+                'suspender' => $catalogo->suspender($e)
+            };
+            return [$mensaje,'medicamentos'];
+        }
+        if (in_array($accion,['solicitarMedicacion','resolverMedicacion'],true)) {
+            if ($url!=='cobertura-medicacion') Sesion::denegar();
+            $gestiones = new CoberturaMedicacion($this->db);
+            return [$accion==='solicitarMedicacion' ? $gestiones->solicitar($e) : $gestiones->resolver($e),$url];
+        }
         switch ($accion) {
             case 'obra': case 'plan': case 'estadoObra': case 'estadoPlan':
                 return [$obras->gestionar($accion,$e),'obras-sociales'];

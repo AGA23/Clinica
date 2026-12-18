@@ -101,7 +101,7 @@ final class Historia
         $paciente = $_SESSION['rol']==='Paciente';
         $condicion = $paciente?'c.id_paciente=?':'c.id_doctor=?';
         $this->db->auditar('Lectura de historia','perfil',$_SESSION['perfil']);
-        $filas = $this->db->lista("SELECT am.*,c.inicio,
+        $filas = $this->db->lista("SELECT am.*,c.inicio,EXISTS(SELECT 1 FROM atencion_medicamento m WHERE m.id_atencion=am.id AND m.id_presentacion IS NOT NULL) con_catalogo,
             (SELECT GROUP_CONCAT(CONCAT_WS(' · ',COALESCE(m.nombre_manual,f.nombre_generico),mp.presentacion,
                   m.dosis,m.frecuencia,m.instrucciones) ORDER BY m.id SEPARATOR '\n')
               FROM atencion_medicamento m LEFT JOIN medicamento_presentaciones mp ON m.id_presentacion=mp.id

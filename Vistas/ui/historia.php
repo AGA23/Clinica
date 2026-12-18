@@ -36,6 +36,9 @@
             <p><?= nl2br(h($v['observaciones'])) ?></p>
             <p>Peso (kg) <?= h($v['peso']??'—') ?> · Talla (cm) <?= h($v['talla']??'—') ?> · Presión (mmHg) <?= h($v['presion_arterial']??'—') ?></p>
             <?php if ($v['medicamentos']): ?><p>Medicación registrada · <?= nl2br(h($v['medicamentos'])) ?></p><?php endif ?>
+            <?php if ($rol==='Doctor' && $v['con_catalogo']): ?>
+                <a class="enlace" href="cobertura-medicacion?atencion=<?= $v['id'] ?>"><?= icono('shield-plus') ?> Solicitar cobertura de medicación</a>
+            <?php endif ?>
             <?php if ($v['tratamientos']): ?><p>Tratamientos · <?= h($v['tratamientos']) ?></p><?php endif ?>
             <?php foreach (['receta','orden','certificado'] as $tipo): if (!$v[$tipo]) continue; ?>
                 <a class="enlace" href="generar_documento.php?tipo=<?= $tipo ?>&amp;uuid=<?= urlencode($v[$tipo]) ?>"><?= icono('download') ?> Transcripción de <?= $tipo ?></a>

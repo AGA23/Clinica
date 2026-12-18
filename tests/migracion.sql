@@ -22,3 +22,5 @@ UPDATE citas SET estado='En Espera',hora_llegada=inicio WHERE id=3;
 UPDATE citas SET estado='En Curso',hora_atencion=inicio,modificado_por=2 WHERE id=3;
 INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(3,'Evolución de ensayo');
 UPDATE citas SET estado='Completada',hora_fin_real=fin WHERE id=3;
+INSERT INTO farmacos(id,nombre_generico) VALUES(1,'Genérico ficticio previo');
+INSERT INTO medicamento_presentaciones(id_farmaco,presentacion) VALUES(1,'Presentación previa');

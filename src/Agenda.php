@@ -21,9 +21,7 @@ final class Agenda
 
     private const SELECT = "SELECT c.id,c.inicio,c.fin,c.estado,c.id_paciente,c.id_doctor,c.id_consultorio,c.version,
         c.obra_social_snapshot,c.plan_snapshot,c.id_cobertura_aplicada,
-        (c.id_cobertura_aplicada IS NULL OR EXISTS(SELECT 1".Coberturas::HABILITADAS."
-          AND pc.id=c.id_cobertura_aplicada AND pc.id_paciente=c.id_paciente
-          AND (pc.desde IS NULL OR pc.desde<=DATE(c.inicio)) AND (pc.hasta IS NULL OR pc.hasta>=DATE(c.inicio)))) vigente,
+        ".Coberturas::VIGENTE_TURNO." vigente,
         au.estado autorizacion,au.coseguro,au.codigo,au.fecha fecha_autorizacion,
         CONCAT_WS(' ',p.nombre,p.apellido) paciente,CONCAT_WS(' ',d.nombre,d.apellido) profesional,co.nombre consultorio
         FROM citas c JOIN pacientes p ON p.id=c.id_paciente JOIN doctores d ON d.id=c.id_doctor

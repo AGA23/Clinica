@@ -43,9 +43,14 @@ sqlEnsayo -e 'CREATE DATABASE fase1_ensayo CHARACTER SET utf8mb4 COLLATE utf8mb4
 sqlEnsayo fase1_ensayo < "${CLINICA_FASE1:-bd_clinica_fase1.sql}"
 sqlEnsayo fase1_ensayo < tests/migracion.sql
 sqlEnsayo fase1_ensayo < database/002_gestion.sql
+sqlEnsayo fase1_ensayo < database/004_medicamentos.sql
 sqlEnsayo fase1_ensayo <<'SQL'
 DELIMITER $$
 BEGIN NOT ATOMIC
+    IF (SELECT COUNT(*) FROM medicamento_presentaciones mp JOIN farmacos f ON f.id=mp.id_farmaco
+        WHERE mp.activo=1 AND f.activo=1 AND f.estado='aprobado' AND mp.estado='aprobado')<>1
+       OR (SELECT COUNT(*) FROM catalogo_propuestas)<>0
+    THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Cambio inesperado en el catálogo previo.'; END IF;
     IF (SELECT COUNT(*) FROM usuarios)<>2 OR (SELECT COUNT(*) FROM citas)<>3
        OR (SELECT COUNT(*) FROM pacientes WHERE numero_documento='FICTICIO-1' AND recordatorios=0)<>1
        OR (SELECT COUNT(*) FROM atenciones_medicas WHERE id_cita=3 AND observaciones='Evolución de ensayo')<>1
@@ -65,6 +70,11 @@ if salida=$(sqlEnsayo fase1_ensayo < database/002_gestion.sql 2>&1); then
     exit 1
 fi
 [[ "$salida" == *"Migración ya iniciada"* ]] || { echo 'Fallo inesperado al repetir la migración.' >&2; exit 1; }
+if salida=$(sqlEnsayo fase1_ensayo < database/004_medicamentos.sql 2>&1); then
+    echo 'La migración de medicamentos se ejecutó dos veces.' >&2
+    exit 1
+fi
+[[ "$salida" == *"Revisar la versión del esquema"* ]] || { echo 'Error inesperado al repetir 004.' >&2; exit 1; }
 echo 'Migración, preservación de datos previos, ocupación y rechazo de una segunda aplicación verificados.'
 
 web() {
@@ -83,7 +93,7 @@ for extension in css js; do
     recurso="Vistas/ui/assets/panel/adminlte.min.$extension"
     curl -fsS "http://127.0.0.1:$PUERTO/clinica/$recurso" | cmp - "$recurso"
 done
-for recorrido in temas perfiles atencion recorrido operacion equipo documentos; do
+for recorrido in temas perfiles atencion recorrido operacion equipo documentos medicacion; do
     echo "Probando $recorrido"
     node "tests/$recorrido.cjs"
 done

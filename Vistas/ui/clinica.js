@@ -249,3 +249,16 @@ document.querySelectorAll('select[name="presentacion"]').forEach(catalogo => {
     manual.addEventListener('input',actualizarOrigen);
     actualizarOrigen();
 });
+
+document.querySelectorAll('select[name=decision],select[name=resultado]').forEach(select => {
+    const campos = select.form.elements;
+    function requisitos() {
+        campos.motivo.required = ['Rechazada','Cancelada'].includes(select.value);
+        if (campos.referencia) {
+            campos.referencia.required = ['Autorizada','No requiere'].includes(select.value);
+            campos.hasta.disabled = select.value !== 'Autorizada';
+        }
+    }
+    select.addEventListener('change',requisitos);
+    requisitos();
+});

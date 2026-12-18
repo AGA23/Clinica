@@ -32,9 +32,10 @@ services:
       - db_data:/var/lib/mysql
       - ./bd_clinica_fase1.sql:/docker-entrypoint-initdb.d/01.sql:ro
       - ./database/002_gestion.sql:/docker-entrypoint-initdb.d/02.sql:ro
+      - ./database/004_medicamentos.sql:/docker-entrypoint-initdb.d/02b.sql:ro
       - ./database/003_permisos.sql:/docker-entrypoint-initdb.d/03.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized && MYSQL_PWD=$$MARIADB_PASSWORD mariadb -u$$MARIADB_USER $$MARIADB_DATABASE -e 'SELECT 1 FROM autorizaciones LIMIT 1'"]
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized && MYSQL_PWD=$$MARIADB_PASSWORD mariadb -u$$MARIADB_USER $$MARIADB_DATABASE -e 'SELECT 1 FROM cobertura_medicacion LIMIT 1'"]
       start_period: 30s
       interval: 5s
       timeout: 5s

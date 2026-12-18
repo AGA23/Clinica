@@ -500,3 +500,24 @@ dl:not(.pares) dt{margin-top:16px}dl:not(.pares){margin-bottom:20px}
 .pendiente-cobertura .ico,.verificacion summary .ico{width:17px;height:17px;vertical-align:middle}
 .verificacion select{max-width:100%}
 .verificacion label{min-width:0}
+
+/* Medicamentos y gestiones de cobertura */
+.farmacia .pestanas{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px;background:var(--tenue);border-radius:14px}
+.farmacia .pestanas a{display:flex;align-items:center;gap:6px;border-radius:10px;padding:10px 14px;font-weight:750;font-size:14px;color:var(--detalle)}
+.farmacia .pestanas a[aria-current]{background:var(--primario);color:var(--sobre-primario)}
+.farmacia .pestanas .cantidad{margin:0;background:var(--campo);color:var(--tinta)}
+.farmacia .planes .formulario{max-width:740px}
+.farmacia .planes .aviso{margin:14px 0}
+.revision-os,.nueva-gestion{margin-bottom:20px}
+.revision-os h3{display:flex;align-items:center;gap:8px}
+.revision-os .acciones,.filtros-gestion{flex-wrap:wrap}
+.nueva-gestion .conformidad{display:flex;align-items:center;gap:10px}
+.nueva-gestion .conformidad input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--primario)}
+@media(max-width:620px){
+    .farmacia .pestanas,.farmacia .filtros-gestion{width:100%;gap:4px}
+    .farmacia .pestanas a{padding:9px 7px;font-size:12px}
+    .farmacia .entidad>summary{display:grid;grid-template-columns:1fr auto;gap:9px}
+    .farmacia .entidad>summary .insignia{display:none}
+    .farmacia .entidad>summary .estado{justify-self:start;grid-column:1}
+    .farmacia .entidad>summary>.ico:last-child{grid-area:1/2/3/3}
+}

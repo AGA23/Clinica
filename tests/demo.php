@@ -50,6 +50,13 @@ $db->transaccion(function () use ($db,$clave) {
         if ($i<3) $db->consulta("UPDATE citas SET estado='En Curso',hora_atencion=inicio,modificado_por=? WHERE id=?",[$usuarios['doctor'],$cita]);
         if ($i<2) {
             $atencion=$db->insertar("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Consulta ficticia de demostración.')",[$cita]);
+            if ($i===0) {
+                // Una línea previa de catálogo para probar la cobertura sin cambiar la historia cerrada.
+                $farmaco=$db->insertar("INSERT INTO farmacos(nombre_generico,estado,activo) VALUES('Muestra de ensayo','aprobado',1)",[]);
+                $mp=$db->insertar("INSERT INTO medicamento_presentaciones(id_farmaco,presentacion,estado,activo)
+                    VALUES(?,'Presentación histórica','aprobado',1)",[$farmaco]);
+                $db->consulta('INSERT INTO atencion_medicamento(id_atencion,id_presentacion) VALUES(?,?)',[$atencion,$mp]);
+            }
             // Documentos heredados de prueba sin indicaciones clínicas ni validez asistencial.
             foreach (['receta','orden','certificado'] as $tipo) {
                 $db->consulta("INSERT INTO atencion_$tipo(id_atencion,texto_final,uuid) VALUES(?,?,UUID())",

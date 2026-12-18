@@ -52,7 +52,7 @@ final class Sesion
             }
             self::exigir(['Administrador']);
             $lecturas = ['descargar-excel.php','generar_reporte.php'];
-            $ajax = ['adminA.php','doctoresA.php','secretariosA.php','medicamentosA.php','consultoriosA.php',
+            $ajax = ['adminA.php','doctoresA.php','secretariosA.php','consultoriosA.php',
                 'tratamientosA.php','reportesA.php','logCitasA.php','plantillas-documentosA.php'];
             if (!in_array($script,$lecturas,true) &&
                 (!in_array($script,$ajax,true) || $_SERVER['REQUEST_METHOD'] !== 'POST')) self::denegar(403);

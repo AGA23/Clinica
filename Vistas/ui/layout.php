@@ -61,7 +61,7 @@
         $campos = ['accion','id','version','anterior','nombre','apellido','tipo_documento','numero_documento',
             'nacimiento','telefono','direccion','obra','plan','afiliado','desde','hasta','sigla','tipo','cuit',
             'registro','estado','codigo','coseguro','motivo','evolucion','peso','talla','presion','tratamiento',
-            'medicamento','presentacion','indicaciones','nota','comprobante'];
+            'medicamento','presentacion','indicaciones','nota','comprobante','generico','descripcion','cronico','observaciones','decision','resultado','referencia','medicacion','afiliacion'];
         if (($_POST['accion']??null)==='reservar') {
             $campos = ['accion','id','version','paciente','doctor','sede','fecha','duracion','cobertura'];
         }

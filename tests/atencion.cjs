@@ -45,16 +45,21 @@ async function probar() {
         await admin.locator('tbody tr').filter({hasText:practica}).waitFor();
 
         await admin.goto(base+'medicamentos');
-        await admin.click('header [data-bs-target]');
+        await admin.click('[data-abrir=proponer]');
         const producto = 'Ejemplo ficticio '+sufijo;
-        await admin.fill('[name=nombre_generico]',producto);
-        await enviar(admin,'#modal-nuevo-farmaco [type=submit]');
-        await admin.fill('.dt-search input',producto);
-        await admin.locator('tr').filter({hasText:producto}).locator('.btn-gestionar-presentaciones').click();
-        await admin.fill('#nueva-presentacion-nombre','Presentación ficticia');
-        await admin.click('#form-nueva-presentacion [type=submit]');
-        await admin.locator('#contenedor-tabla-presentaciones').getByText('Presentación ficticia').waitFor();
-        console.log('Administración de tratamientos, medicamentos y presentaciones verificada.');
+        await admin.fill('#proponer [name=generico]',producto);
+        await admin.fill('#proponer [name=descripcion]','Presentación ficticia');
+        await enviar(admin,'#proponer form button');
+        const propuesta = admin.locator('details.entidad').filter({hasText:producto});
+        await propuesta.locator('summary').click();
+        assert.equal(await propuesta.locator('[name=decision]').count(),0);
+        await profesional.goto(base+'medicamentos?seccion=pendientes');
+        const revisar = profesional.locator('details.entidad').filter({hasText:producto});
+        await revisar.locator('summary').click();
+        await revisar.locator('[name=decision]').selectOption('Aprobada');
+        await enviar(profesional,'details[open] form button');
+        await profesional.goto(base+'inicio');
+        console.log('Alta administrativa y aprobación independiente del catálogo verificadas.');
 
         await pendiente.click();
         const cambio = recepcion.locator('dialog[open] [data-cambiar-cobertura]');

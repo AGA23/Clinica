@@ -9,9 +9,10 @@ const gestion = ['reportes','doctores','consultorios','secretarios','tratamiento
 const menus = {
     admin: [...compartidas,...recepcion,'solicitudes',...gestion],
     secretario: [...compartidas,...recepcion],
-    doctor: [...compartidas,'historia-clinica'],
+    doctor: [...compartidas,'historia-clinica','medicamentos'],
     paciente: [...compartidas,'historial','mi-historia-clinica','coberturas','solicitudes']
 };
+for (const rutas of Object.values(menus)) rutas.push('cobertura-medicacion');
 const base = 'http://127.0.0.1:' + Number(process.env.PUERTO || 3000) + '/clinica/';
 
 async function probarModal(p, boton) {

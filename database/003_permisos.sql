@@ -12,5 +12,3 @@ GRANT DELETE ON bd_clinica.consultorio_tratamiento TO 'clinica'@'%';
 GRANT DELETE ON bd_clinica.plantillas_documentos TO 'clinica'@'%';
 GRANT DELETE ON bd_clinica.tratamientos TO 'clinica'@'%';
 GRANT DELETE ON bd_clinica.consultorios TO 'clinica'@'%';
-GRANT DELETE ON bd_clinica.farmacos TO 'clinica'@'%';
-GRANT DELETE ON bd_clinica.medicamento_presentaciones TO 'clinica'@'%';

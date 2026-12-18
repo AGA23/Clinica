@@ -98,7 +98,7 @@
             <?php endif ?>
             <label class="todo">Medicación fuera del catálogo (opcional)<input name="medicamento" maxlength="255"></label>
             <label class="todo">Observaciones de medicación<input name="indicaciones" maxlength="2000"></label>
-            <small class="todo">El registro clínico no emite una receta electrónica.</small>
+            <small class="todo">Este registro no emite recetas. Solo las presentaciones habilitadas del catálogo admiten una gestión de cobertura desde Mis atenciones.</small>
             <button class="boton todo"><?= icono('lock-keyhole') ?> Cerrar atención</button>
         </form>
     <?php endif ?>
