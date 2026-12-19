@@ -18,6 +18,12 @@ La persona que observa lee la consigna sin indicar dónde hacer clic. Registra e
 | Profesional | Revisar la presentación que cargó otra cuenta. | La decisión consta en Revisiones y el catálogo refleja el resultado. | |
 | Administración | Tramitar una respuesta de cobertura de medicación. | Se guarda la referencia o el motivo y la gestión queda resuelta una sola vez. | |
 | Paciente | Ubicar el resultado de la gestión y solicitar una copia. | El titular interpreta la respuesta y encuentra el plazo de su pedido. | |
+| Administración | Explicar cuántas personas fueron atendidas y cuántos turnos hubo. | Identifica los dos titulares con cierre, explica las ocho reservas y advierte la diferencia del rótulo. | |
+| Dirección, con administración | Decidir si corresponde aumentar recordatorios. | Distingue una cancelación de una ausencia y registra una decisión basada en el motivo del aviso. | |
+| Administración | Descargar un informe y abrir las seis hojas. | Concilia la asistencia, el período y los minutos. Puede interpretar títulos y estados sin usar solo el color. | |
+| Administración | Generar el resumen mensual dos veces y comprobar el histórico. | Persiste una fila por sede y mes, actualizada sin duplicados. La versión d4832a8 falló en esta tarea. | |
+
+Para estas consignas, consultar el [escenario de ocho turnos](../analitica/). Usar un segundo juego de datos para evaluar si la persona puede transferir el procedimiento a otra jornada.
 
 ## Incidencias y decisión
 

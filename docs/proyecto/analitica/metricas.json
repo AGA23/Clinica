@@ -1,0 +1,292 @@
+{
+    "widgets": {
+        "total_citas": 8,
+        "citas_completadas": 2,
+        "citas_canceladas": 1,
+        "minutos_cancelados": 30,
+        "tasa_cancelacion": 12.5
+    },
+    "impacto_bloqueos": [
+        {
+            "id": 1,
+            "doctor": "Clara Molina",
+            "minutos_bloqueados": 0,
+            "minutos_teoricos": 630,
+            "porcentaje_bloqueado": 0
+        }
+    ],
+    "eficiencia_doctores": [
+        {
+            "id": 1,
+            "doctor": "Clara Molina",
+            "consultorio": "Consultorio Norte",
+            "minutos_ocupados": "60",
+            "minutos_cancelados": "30",
+            "minutos_base": 630,
+            "minutos_disponibles": 630,
+            "eficiencia": 9.52
+        }
+    ],
+    "ranking_doctores": {
+        "top": [
+            {
+                "id": 1,
+                "doctor": "Clara Molina",
+                "consultorio": "Consultorio Norte",
+                "minutos_ocupados": "60",
+                "minutos_cancelados": "30",
+                "minutos_base": 630,
+                "minutos_disponibles": 630,
+                "eficiencia": 9.52
+            }
+        ],
+        "bottom": [
+            {
+                "id": 1,
+                "doctor": "Clara Molina",
+                "consultorio": "Consultorio Norte",
+                "minutos_ocupados": "60",
+                "minutos_cancelados": "30",
+                "minutos_base": 630,
+                "minutos_disponibles": 630,
+                "eficiencia": 9.52
+            }
+        ]
+    },
+    "grafico_flujo_pacientes": {
+        "labels": [
+            "Dec 2026"
+        ],
+        "data": [
+            2
+        ]
+    },
+    "tasa_ausentismo": [
+        {
+            "anio": 2026,
+            "total_citas": 8,
+            "completadas": 2,
+            "canceladas": 1,
+            "ausentes": 0,
+            "ausentismo_total": 1,
+            "tasa_ausentismo_pct": 12.5,
+            "tasa_cancelacion_pct": 12.5,
+            "tasa_ausencia_pct": 0,
+            "ausentes_con_recordatorio": 0
+        }
+    ],
+    "ausentismo_por_dia_semana": [
+        {
+            "dia_semana": 7,
+            "dia_nombre": "Sábado",
+            "total_citas": 8,
+            "ausentismo": 1,
+            "tasa_ausentismo_pct": 12.5
+        }
+    ],
+    "tiempo_espera_sala": [
+        {
+            "anio": 2026,
+            "citas_medidas": 3,
+            "espera_promedio": 0,
+            "espera_maxima": 0,
+            "espera_p90": 0
+        }
+    ],
+    "mix_cobertura": [
+        {
+            "anio": 2026,
+            "total": 8,
+            "detalle": [
+                {
+                    "cobertura": "Salud Austral",
+                    "citas": 3,
+                    "pct": 37.5
+                },
+                {
+                    "cobertura": "Particular",
+                    "citas": 2,
+                    "pct": 25
+                },
+                {
+                    "cobertura": "Mutual del Río",
+                    "citas": 2,
+                    "pct": 25
+                },
+                {
+                    "cobertura": "Vida Federal",
+                    "citas": 1,
+                    "pct": 12.5
+                }
+            ]
+        }
+    ],
+    "ocupacion_agenda": {
+        "doctores": [
+            {
+                "id": 1,
+                "doctor": "Clara Molina",
+                "minutos_teoricos": 630,
+                "minutos_bloqueados": 0,
+                "minutos_disponibles": 630,
+                "minutos_usados": 90,
+                "ocupacion_pct": 14.29
+            }
+        ],
+        "global": {
+            "minutos_teoricos": 630,
+            "minutos_bloqueados": 0,
+            "minutos_disponibles": 630,
+            "minutos_usados": 90,
+            "ocupacion_pct": 14.29
+        }
+    },
+    "medicamentos_mas_recetados": [
+        {
+            "medicamento": "Muestra de ensayo",
+            "presentacion": "Presentación histórica",
+            "total_recetas": 1,
+            "total_atenciones": 1
+        }
+    ],
+    "grafico_eficiencia_consultorios": {
+        "labels": [
+            "Consultorio Norte"
+        ],
+        "data": [
+            66.67
+        ],
+        "ids": [
+            1
+        ]
+    },
+    "tratamientos_por_consultorio": [],
+    "ranking_pacientes": [
+        {
+            "id": 1,
+            "nombre": "Lucía",
+            "apellido": "Acosta",
+            "numero_documento": "DEMO-000",
+            "cobertura": "Salud Austral",
+            "total_citas": 1,
+            "completadas": 1,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 100,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 2,
+            "nombre": "Martín",
+            "apellido": "Peralta",
+            "numero_documento": "DEMO-001",
+            "cobertura": "Mutual del Río",
+            "total_citas": 1,
+            "completadas": 1,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 100,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 3,
+            "nombre": "Valentina",
+            "apellido": "Ruiz",
+            "numero_documento": "DEMO-002",
+            "cobertura": "Particular",
+            "total_citas": 1,
+            "completadas": 0,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 0,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 4,
+            "nombre": "Rafael",
+            "apellido": "Castro",
+            "numero_documento": "DEMO-003",
+            "cobertura": "Vida Federal",
+            "total_citas": 1,
+            "completadas": 0,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 0,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 5,
+            "nombre": "Sofía",
+            "apellido": "Álvarez",
+            "numero_documento": "DEMO-004",
+            "cobertura": "Salud Austral",
+            "total_citas": 1,
+            "completadas": 0,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 0,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 6,
+            "nombre": "Andrés",
+            "apellido": "Ferreyra",
+            "numero_documento": "DEMO-005",
+            "cobertura": "Mutual del Río",
+            "total_citas": 1,
+            "completadas": 0,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 0,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 7,
+            "nombre": "Carolina",
+            "apellido": "Méndez",
+            "numero_documento": "DEMO-006",
+            "cobertura": "Particular",
+            "total_citas": 1,
+            "completadas": 0,
+            "canceladas": 0,
+            "ausentes": 0,
+            "tasa_asistencia": 0,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 0
+        },
+        {
+            "id": 8,
+            "nombre": "Manuel",
+            "apellido": "Ríos",
+            "numero_documento": "DEMO-007",
+            "cobertura": "Salud Austral",
+            "total_citas": 1,
+            "completadas": 0,
+            "canceladas": 1,
+            "ausentes": 0,
+            "tasa_asistencia": 0,
+            "tasa_ausencia": 0,
+            "tasa_cancelacion": 100
+        }
+    ],
+    "kpis_personalizados": {
+        "tasa_completacion": 25,
+        "tasa_cancelacion": 12.5,
+        "tasa_ausentismo": 12.5,
+        "eficiencia_promedio_doctores": 9.52,
+        "ocupacion_agenda_pct": 14.29,
+        "espera_promedio_min": 0,
+        "espera_p90_min": 0,
+        "pct_particular": 25,
+        "total_citas": 8,
+        "doctor_mas_eficiente": "Clara Molina",
+        "eficiencia_doctor_top": 9.52,
+        "minutos_totales_ocupados": 60
+    }
+}

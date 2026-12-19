@@ -1,0 +1,9 @@
+Gráficos previstos 7
+doctores Diálogo abierto
+pacientes Diálogo abierto
+medicamentos Diálogo abierto
+dia 200
+mes 200
+inverso 400
+vacio 404
+Guardar mensual 500

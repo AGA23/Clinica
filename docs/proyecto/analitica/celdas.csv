@@ -1,0 +1,46 @@
+Hoja,Celda,Esperado en el día,Obtenido en el día,Obtenido en el mes,Estado del día
+Dashboard,A5,8,8,8,Coincide
+Dashboard,C5,2,2,2,Coincide
+Dashboard,E5,1,1,1,Coincide
+Dashboard,G5,12.5%,12.5%,12.5%,Coincide
+Dashboard,B15,60 min,60 min,60 min,Coincide
+Dashboard,B16,30 min,30 min,30 min,Coincide
+Dashboard,B17,66.67%,66.67%,66.67%,Coincide
+Dashboard,B18,30 min,30 min,30 min,Coincide
+Dashboard,B23,12.5%,12.5%,12.5%,Coincide
+Dashboard,B24,0 min,0 min,0 min,Coincide
+Dashboard,B25,14.29%,14.29%,0.46%,Coincide
+Dashboard,B26,25%,25%,25%,Coincide
+Doctores,B7,9.52,9.52,0.31,Coincide
+Doctores,C7,60,60,60,Coincide
+Doctores,D7,630,630,19530,Coincide
+Doctores,B12,9.52,9.52,0.31,Coincide
+Doctores,C12,60,60,60,Coincide
+Doctores,D12,30,30,30,Coincide
+Doctores,E12,630,630,19530,Coincide
+Pacientes,B7,3,3,3,Coincide
+Pacientes,C7,37.5%,37.5%,37.5%,Coincide
+Pacientes,B8,2,2,2,Coincide
+Pacientes,B9,2,2,2,Coincide
+Pacientes,B10,1,1,1,Coincide
+Pacientes,C10,12.5%,12.5%,12.5%,Coincide
+Tratamientos,B13,0,0,0,Coincide
+Tratamientos,C13,630,630,19530,Coincide
+Tratamientos,D13,0%,0%,0%,Coincide
+Tratamientos,C19,1,1,1,Coincide
+Tratamientos,D19,1,1,1,Coincide
+Consultorios,A7,Consultorio Norte,Consultorio Norte,Consultorio Norte,Coincide
+Consultorios,B7,66.67,66.67,66.67,Coincide
+Consultorios,C7,⚠ Bueno,⚠ Bueno,⚠ Bueno,Coincide
+KPIs,B7,25%,25%,25%,Coincide
+KPIs,B8,12.5%,12.5%,12.5%,Coincide
+KPIs,B9,12.5%,12.5%,12.5%,Coincide
+KPIs,B10,8,8,8,Coincide
+KPIs,B15,9.52%,9.52%,0.31%,Coincide
+KPIs,B16,14.29%,14.29%,0.46%,Coincide
+KPIs,B17,0 min,0 min,0 min,Coincide
+KPIs,B18,0 min,0 min,0 min,Coincide
+KPIs,B19,25%,25%,25%,Coincide
+KPIs,C24,Implementar plan de mejora,Implementar plan de mejora,Implementar plan de mejora,Coincide
+KPIs,C25,Capacitación y seguimiento recomendado,Capacitación y seguimiento recomendado,Capacitación y seguimiento recomendado,Coincide
+KPIs,C26,Reforzar recordatorios y confirmación,Reforzar recordatorios y confirmación,Reforzar recordatorios y confirmación,Coincide

@@ -1,0 +1,28 @@
+Caso,Entrada,Control,Esperado,Obtenido,Resultado
+AG1,"17 de 20",tasa_completacion,85,85,Coincide
+AG2,"1 de 20",tasa_cancelacion,5,5,Coincide
+AG3,"0 de 5 y 2 de 15",tasa_ausentismo,10,10,Coincide
+AG4,"90 y 60",eficiencia_promedio_doctores,75,75,Coincide
+AG5,"3 a 8 min y 1 a 20 min",espera_promedio_min,11,11,Coincide
+AG6,"P90 por año de 11 y 20",espera_p90_min,20,20,Coincide
+AG7,"Último año 40 y anterior 70",pct_particular,40,40,Coincide
+AG8,"90 y 120 min",minutos_totales_ocupados,210,210,Coincide
+AG9,"Ocupación global 80",ocupacion_agenda_pct,80,80,Coincide
+AG10,"A primero y B segundo",doctor_mas_eficiente,A,A,Coincide
+VA1,"Sin registros",tasa_completacion,0,0,Coincide
+VA2,"Sin registros",tasa_ausentismo,0,0,Coincide
+VA3,"Sin registros",espera_promedio_min,0,0,Coincide
+VA4,"Sin registros",eficiencia_promedio_doctores,0,0,Coincide
+VA5,"Sin registros",pct_particular,0,0,Coincide
+RE1,"Tasa de Completación 74.99 %","Recomendación en columna C","Implementar plan de mejora","Implementar plan de mejora",Coincide
+RE2,"Tasa de Completación 75 %","Recomendación en columna C","Revisar causas de cancelaciones","Revisar causas de cancelaciones",Coincide
+RE3,"Tasa de Completación 84.99 %","Recomendación en columna C","Revisar causas de cancelaciones","Revisar causas de cancelaciones",Coincide
+RE4,"Tasa de Completación 85 %","Recomendación en columna C","Mantener el desempeño actual","Mantener el desempeño actual",Coincide
+RE5,"Eficiencia Promedio 74.99 %","Recomendación en columna C","Capacitación y seguimiento recomendado","Capacitación y seguimiento recomendado",Coincide
+RE6,"Eficiencia Promedio 75 %","Recomendación en columna C","Excelente desempeño del equipo","Excelente desempeño del equipo",Coincide
+RE7,"Tasa de Ausentismo 10 %","Recomendación en columna C","Políticas de recordatorio efectivas","Políticas de recordatorio efectivas",Coincide
+RE8,"Tasa de Ausentismo 10.01 %","Recomendación en columna C","Reforzar recordatorios y confirmación","Reforzar recordatorios y confirmación",Coincide
+SE1,"59,99 %","Clasificación de sede","✗ Requiere atención","✗ Requiere atención",Coincide
+SE2,"60 %","Clasificación de sede","⚠ Bueno","⚠ Bueno",Coincide
+SE3,"79,99 %","Clasificación de sede","⚠ Bueno","⚠ Bueno",Coincide
+SE4,"80 %","Clasificación de sede","✓ Óptimo","✓ Óptimo",Coincide

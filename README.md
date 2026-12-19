@@ -2,7 +2,7 @@
 
 Turnos, recepción, pacientes, obras sociales y seguimiento de atenciones en español de Argentina. Esta versión está preparada para **pruebas con datos ficticios**. Antes de usar datos de salud, revisar el [alcance normativo y operativo](docs/argentina.md) con dirección médica, seguridad y asesoría legal de la jurisdicción.
 
-[Proyecto completo y manual de usuario en PDF y Word](docs/proyecto/) · [Diagramas](docs/proyecto/diagramas/) · [Pruebas y diccionario de datos](docs/proyecto/anexos/)
+[Proyecto completo y manual de usuario en PDF y Word](docs/proyecto/) · [Reportes, indicadores y recomendaciones](docs/proyecto/reportes-indicadores.pdf) · [Libros y pruebas de informes](docs/proyecto/analitica/) · [Diagramas](docs/proyecto/diagramas/) · [Pruebas y diccionario de datos](docs/proyecto/anexos/)
 
 ## Apariencia
 
