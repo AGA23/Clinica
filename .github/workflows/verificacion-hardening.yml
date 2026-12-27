@@ -1,0 +1,25 @@
+name: Verificación aislada Clínica
+on:
+  push:
+    branches: [hardening/produccion]
+  pull_request:
+    branches: [mejoras/gestion-clinica-ar]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: clinica-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verificacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: bash -n deploy/backup.sh
+      - run: bash tests/verificar.sh

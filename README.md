@@ -86,7 +86,7 @@ En **Obras sociales** se muestran hasta diez próximas fechas con turnos que nec
 4. Administración o recepción de la sede consultan al financiador por el canal del convenio. En **Cobertura de medicación** registran la respuesta. Autorizada y No requiere exigen una referencia. Solo Autorizada admite una fecha de vencimiento. Para rechazo o cancelación hace falta un motivo que se mostrará al paciente. El resultado queda cerrado. Para reiterar una gestión rechazada, cancelada o vencida, el profesional inicia otra solicitud.
 5. El paciente y su profesional consultan la respuesta en **Cobertura de medicación**. La revisión del catálogo, la autorización del turno y la de cada medicamento son independientes. Si se suspende la presentación o se desactiva la cobertura, la respuesta previa requiere revisión aunque después se reactiven.
 
-Los recordatorios están desactivados por defecto. El paciente puede aceptarlos o revocarlos en **Mi cuenta**. `docker compose exec -T web php cron/enviar_recordatorios.php` cuenta hasta 100 pendientes por lote. Para envío real, configurá las variables SMTP, STARTTLS en puerto 587, una plantilla sin datos clínicos y un programador externo con el argumento `--enviar`. El proceso vuelve a comprobar el turno y el consentimiento antes de cada entrega. Registra los avisos confirmados y omite turnos modificados mientras recorre el lote. Revisá los fallos antes de reintentar. Una interrupción entre la aceptación de SMTP y el registro en MariaDB puede causar un duplicado.
+Los recordatorios están desactivados por defecto. El paciente puede aceptarlos o revocarlos en **Mi cuenta**. `docker compose exec -T web php cron/enviar_recordatorios.php` cuenta hasta 100 pendientes por lote. Para envío real, configurá las variables SMTP, STARTTLS o SMTPS con puerto configurable, una plantilla sin datos clínicos y un programador externo con el argumento `--enviar`. El proceso vuelve a comprobar el turno y el consentimiento antes de cada entrega. La migración 005 registra los intentos persistentes. Registra los avisos confirmados y omite turnos modificados mientras recorre el lote. Revisá los fallos antes de reintentar. Una interrupción o un resultado SMTP incierto exige conciliación manual; el mismo turno y fecha no se reenvía automáticamente.
 
 ## Arquitectura y pruebas
 
@@ -125,3 +125,7 @@ unset CLAVE_DEMO
 ```
 
 El [registro de pruebas](docs/verificacion.md) detalla los resultados y límites de esta revisión. Las fuentes Manrope y Source Serif 4, Phosphor Icons y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).
+
+## Preparación de producción
+
+Consultá [docs/produccion.md](docs/produccion.md) antes de desplegar esta rama. Las instalaciones existentes requieren la migración 005 tras un respaldo verificado. No usar datos reales hasta completar las pruebas y los controles pendientes.

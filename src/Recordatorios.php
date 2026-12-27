@@ -15,6 +15,7 @@ final class Recordatorios
           AND u.estado='Activo' AND u.eliminado_en IS NULL
           AND profesional.estado='Activo' AND profesional.eliminado_en IS NULL
           AND c.estado='Pendiente' AND c.eliminado_en IS NULL AND c.recordatorio_enviado_fecha IS NULL
+          AND NOT EXISTS (SELECT 1 FROM recordatorio_entregas re WHERE re.id_cita=c.id AND re.inicio=c.inicio AND re.estado<>'Rechazado')
           AND c.inicio>NOW() AND c.inicio<=DATE_ADD(NOW(), INTERVAL ? HOUR)";
 
     public function __construct(private readonly Db $db) {}
@@ -45,11 +46,24 @@ final class Recordatorios
                     $resultado['omitidos']++;
                     continue;
                 }
-                try {
-                    $aceptado = filter_var($fila['email'],FILTER_VALIDATE_EMAIL) && $entregar($fila);
-                } catch (\Throwable) {
-                    $aceptado = false;
+                if (!filter_var($fila['email'],FILTER_VALIDATE_EMAIL)) {
+                    $resultado['fallos']++;
+                    continue;
                 }
+                // Registrar antes del SMTP. Un fallo o caída incierta requiere conciliación.
+                $this->db->consulta("INSERT INTO recordatorio_entregas(id_cita,inicio,estado)
+                    VALUES(?,?,'EnCurso') ON DUPLICATE KEY UPDATE
+                    intentos=intentos+1,estado='EnCurso'",[$turno['id'],$turno['inicio']]);
+                try {
+                    $aceptado = $entregar($fila);
+                } catch (\Throwable) {
+                    $this->db->consulta("UPDATE recordatorio_entregas SET estado='Incierto' WHERE id_cita=? AND inicio=?",
+                        [$turno['id'],$turno['inicio']]);
+                    $resultado['fallos']++;
+                    continue;
+                }
+                $this->db->consulta("UPDATE recordatorio_entregas SET estado=? WHERE id_cita=? AND inicio=?",
+                    [$aceptado?'Aceptado':'Rechazado',$turno['id'],$turno['inicio']]);
                 if (!$aceptado) {
                     $resultado['fallos']++;
                     continue;

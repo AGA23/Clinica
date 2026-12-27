@@ -304,7 +304,9 @@ class DoctoresC {
 
     public function ObtenerTratamientosParaAsignarAjaxC($id_doctor, $rol_sesion, $id_consultorio_sesion) {
         try {
+            if ($rol_sesion !== 'Administrador') throw new Exception('Permiso denegado.');
             $doctor = DoctoresM::ObtenerPerfilDoctorM($id_doctor);
+            if (!$doctor) throw new Exception('El profesional no existe.');
             
             if ($rol_sesion === 'Secretario') {
                 $consultorios_del_doctor = array_column(DoctoresM::ObtenerConsultoriosPorDoctorM($id_doctor), 'id_consultorio');
@@ -325,15 +327,16 @@ class DoctoresC {
         } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
 
-    public function GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion) {
+    public function GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion, array $esperados) {
         try {
+            if ($rol_sesion !== 'Administrador') throw new Exception('Permiso denegado.');
             if ($rol_sesion === 'Secretario') {
                 $consultorios_del_doctor = array_column(DoctoresM::ObtenerConsultoriosPorDoctorM($id_doctor), 'id_consultorio');
                 if (!in_array($id_consultorio_sesion, $consultorios_del_doctor)) {
                     throw new Exception('Permiso denegado.');
                 }
             }
-            DoctoresM::GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos);
+            DoctoresM::GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos, $esperados);
             return ['success' => true];
         } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }

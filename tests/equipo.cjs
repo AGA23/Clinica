@@ -50,6 +50,18 @@ async function probar() {
         await guardar(admin);
         console.log('Sede nueva y apertura del lunes guardadas.');
 
+        const tratamiento = 'Práctica de ensayo '+codigo+' <literal>';
+        await admin.goto(base+'tratamientos');
+        await admin.click('[data-bs-target="#modal-nuevo-tratamiento"]');
+        await admin.fill('#modal-nuevo-tratamiento [name=nombre]',tratamiento);
+        await admin.fill('#modal-nuevo-tratamiento [name=duracion_minutos]','45');
+        await guardar(admin);
+        const practica = await fila(admin,tratamiento);
+        assert.match(await practica.innerText(),/45/);
+        await practica.locator('.btn-editar-tratamiento').click();
+        await admin.waitForFunction(()=>document.querySelector('#duracion_editar').value==='45');
+        assert.equal(await admin.locator('#activo_editar').inputValue(),'1');
+        await guardar(admin);
         const personal = {};
         for (const [ruta,modal,prefijo] of [
             ['admins','#modal-nuevo-admin','adm'],
@@ -102,6 +114,39 @@ async function probar() {
                 await lunes.locator('[name=fin]').fill('11:00');
                 await admin.click('#btn-guardar-horarios-doctor');
                 await admin.locator('.swal2-success').waitFor();
+                await admin.locator('.swal2-confirm').click();
+                const boton = cuenta.locator('.btn-asignar-tratamientos');
+                const doctorId = await boton.getAttribute('data-id');
+                await boton.click();
+                const modal = admin.locator('#modal-asignar-tratamientos');
+                const checkbox = modal.getByLabel(tratamiento,{exact:true});
+                await checkbox.check();
+                const tratamientoId = await checkbox.getAttribute('value');
+                await modal.locator('#btn-guardar-asignacion-doctor').click();
+                await admin.locator('.swal2-success').waitFor();
+                await admin.locator('.swal2-confirm').click();
+                await boton.click();
+                await checkbox.waitFor();
+                assert.ok(await checkbox.isChecked());
+                const token = await admin.locator('meta[name=csrf-token]').getAttribute('content');
+                const endpoint = base+'Ajax/doctoresA.php?action=guardarTratamientosAsignados';
+                const post = (ids,original)=>admin.request.post(endpoint,{headers:{'X-CSRF-Token':token},form:{id_doctor:doctorId,ids_tratamientos:ids,asignacion_original:original}});
+                assert.equal((await post('{malformado',JSON.stringify([tratamientoId]))).status(),400);
+                assert.equal((await (await post(JSON.stringify([2147483647]),JSON.stringify([tratamientoId]))).json()).success,false);
+                assert.equal((await (await post('[]','[]')).json()).success,false);
+                await modal.getByRole('button',{name:'Cerrar',exact:true}).last().click();
+                await boton.click();
+                await checkbox.waitFor();
+                assert.ok(await checkbox.isChecked());
+                await checkbox.uncheck();
+                await modal.locator('#btn-guardar-asignacion-doctor').click();
+                await admin.locator('.swal2-success').waitFor();
+                await admin.locator('.swal2-confirm').click();
+                await boton.click();
+                await checkbox.waitFor();
+                assert.equal(await checkbox.isChecked(),false);
+                await modal.getByRole('button',{name:'Cerrar',exact:true}).last().click();
+                console.log('Asignación, reapertura, rechazo de datos inválidos y desasignación de tratamientos verificadas.');
             }
         }
         const recepcion = personal.rec;

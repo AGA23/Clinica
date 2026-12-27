@@ -201,7 +201,7 @@ class TratamientosM
                 ':id'       => $id,
             ]);
             if ($stmt->rowCount() === 0) {
-                throw new TratamientoNoEncontradoException('El tratamiento no existe o no se modificó.');
+                self::ObtenerTratamientoM($id); // Guardar sin cambios también es válido.
             }
         } catch (PDOException $e) {
             error_log("Error en ActualizarTratamientoM: " . $e->getMessage());
@@ -213,8 +213,7 @@ class TratamientosM
     }
 
     /**
-     * Intenta borrado físico; si falla por FK, hace soft-delete (activo = 0).
-     * Ambos pasos dentro de una transacción para evitar estados indeterminados.
+     * Desactivación lógica: conserva las asignaciones y los registros históricos.
      *
      * @throws TratamientoNoEncontradoException
      * @throws TratamientoPersistenciaException
@@ -224,40 +223,16 @@ class TratamientosM
         $pdo = ConexionBD::getInstancia();
         try {
             $pdo->beginTransaction();
-
-            $stmt = $pdo->prepare("DELETE FROM tratamientos WHERE id = :id");
-            $stmt->execute([':id' => $id]);
-
-            // Si el DELETE se ejecutó sin excepción, commit directo
+            $stmt = $pdo->prepare("SELECT id FROM tratamientos WHERE id=? FOR UPDATE");
+            $stmt->execute([$id]);
+            if (!$stmt->fetchColumn()) throw new TratamientoNoEncontradoException('El tratamiento no existe.');
+            $pdo->prepare("UPDATE tratamientos SET activo=0 WHERE id=?")->execute([$id]);
+            (new \Clinica\Db($pdo))->auditar('Desactivación','tratamiento',$id);
             $pdo->commit();
-        } catch (PDOException $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            // Violación de FK → soft-delete
-            if ((string) $e->getCode() === '23000') {
-                try {
-                    $pdo->beginTransaction();
-                    $stmt = $pdo->prepare(
-                        "UPDATE tratamientos SET activo = 0 WHERE id = :id"
-                    );
-                    $stmt->execute([':id' => $id]);
-                    if ($stmt->rowCount() === 0) {
-                        $pdo->rollBack();
-                        throw new TratamientoNoEncontradoException('El tratamiento no existe.');
-                    }
-                    $pdo->commit();
-                    return;
-                } catch (PDOException $e2) {
-                    if ($pdo->inTransaction()) {
-                        $pdo->rollBack();
-                    }
-                    error_log("Error al hacer soft-delete de tratamiento: " . $e2->getMessage());
-                    throw new TratamientoPersistenciaException('Error al desactivar el tratamiento.', 0, $e2);
-                }
-            }
-            error_log("Error en BorrarTratamientoM: " . $e->getMessage());
-            throw new TratamientoPersistenciaException('Error al eliminar el tratamiento.', 0, $e);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            if ($e instanceof TratamientoException) throw $e;
+            throw new TratamientoPersistenciaException('Error al desactivar el tratamiento.',0,$e);
         }
     }
 

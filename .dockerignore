@@ -36,3 +36,6 @@ Vistas/js/*
 Ajax/medicamentosA.php
 Controladores/MedicamentosC.php
 Modelos/MedicamentosM.php
+
+# Archivos operativos del host; no deben publicarse en Apache.
+deploy

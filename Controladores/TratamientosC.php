@@ -27,7 +27,7 @@ class TratamientosC
     public function ObtenerPorConsultorioC($id_consultorio): array
     {
         $id = filter_var($id_consultorio, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) {
+        if ($id === false || !in_array($activo,[0,1],true)) {
             return [];
         }
         try {
@@ -72,15 +72,15 @@ class TratamientosC
         }
 
         // FIX: sin FILTER_SANITIZE_SPECIAL_CHARS (corrompía el nombre)
-        $nombre = trim((string) ($_POST['nombre'] ?? ''));
+        $nombre = is_string($_POST['nombre']??null) ? trim($_POST['nombre']) : '';
         $duracion = filter_var(
             $_POST['duracion_minutos'] ?? 30,
             FILTER_VALIDATE_INT,
             ['options' => ['min_range' => 5, 'max_range' => 480]]
-        ) ?: 30;
+        );
 
-        if ($nombre === '') {
-            AlertasHelper::redirigir("tratamientos", "El nombre no puede estar vacío.", "warning", "mensaje_tratamientos");
+        if ($nombre === '' || $duracion === false) {
+            AlertasHelper::redirigir("tratamientos", "Completá el nombre y una duración válida (5 a 480 minutos).", "warning", "mensaje_tratamientos");
             return;
         }
 
@@ -125,20 +125,20 @@ class TratamientosC
             ['options' => ['min_range' => 1]]
         );
         // FIX: sin FILTER_SANITIZE_SPECIAL_CHARS
-        $nombre = trim((string) ($_POST['nombre_editar'] ?? ''));
+        $nombre = is_string($_POST['nombre_editar']??null) ? trim($_POST['nombre_editar']) : '';
         $duracion = filter_var(
-            $_POST['duracion_minutos_editar'] ?? 30,
+            $_POST['duracion_minutos_editar'] ?? null,
             FILTER_VALIDATE_INT,
             ['options' => ['min_range' => 5, 'max_range' => 480]]
-        ) ?: 30;
-        $activo = isset($_POST['activo_editar']) ? (int) $_POST['activo_editar'] : 1;
+        );
+        $activo = filter_var($_POST['activo_editar'] ?? null,FILTER_VALIDATE_INT);
 
         if ($id === false) {
             AlertasHelper::redirigir("tratamientos", "ID de tratamiento no válido.", "danger", "mensaje_tratamientos");
             return;
         }
         if ($nombre === '') {
-            AlertasHelper::redirigir("tratamientos", "El nombre no puede estar vacío.", "warning", "mensaje_tratamientos");
+            AlertasHelper::redirigir("tratamientos", "Completá el nombre y una duración válida (5 a 480 minutos).", "warning", "mensaje_tratamientos");
             return;
         }
 

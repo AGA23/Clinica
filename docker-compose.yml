@@ -13,6 +13,8 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
       TZ: America/Argentina/Buenos_Aires
     volumes:
       - imagenes:/var/www/localhost/htdocs/clinica/Vistas/img
@@ -33,9 +35,10 @@ services:
       - ./bd_clinica_fase1.sql:/docker-entrypoint-initdb.d/01.sql:ro
       - ./database/002_gestion.sql:/docker-entrypoint-initdb.d/02.sql:ro
       - ./database/004_medicamentos.sql:/docker-entrypoint-initdb.d/02b.sql:ro
+      - ./database/005_recordatorios.sql:/docker-entrypoint-initdb.d/02c.sql:ro
       - ./database/003_permisos.sql:/docker-entrypoint-initdb.d/03.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized && MYSQL_PWD=$$MARIADB_PASSWORD mariadb -u$$MARIADB_USER $$MARIADB_DATABASE -e 'SELECT 1 FROM cobertura_medicacion LIMIT 1'"]
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized && MYSQL_PWD=$$MARIADB_PASSWORD mariadb -u$$MARIADB_USER $$MARIADB_DATABASE -e 'SELECT 1 FROM cobertura_medicacion LIMIT 1; SELECT 1 FROM recordatorio_entregas LIMIT 1'"]
       start_period: 30s
       interval: 5s
       timeout: 5s
