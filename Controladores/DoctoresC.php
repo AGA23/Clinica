@@ -327,7 +327,7 @@ class DoctoresC {
         } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
 
-    public function GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion) {
+    public function GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion, array $esperados) {
         try {
             if ($rol_sesion !== 'Administrador') throw new Exception('Permiso denegado.');
             if ($rol_sesion === 'Secretario') {
@@ -336,7 +336,7 @@ class DoctoresC {
                     throw new Exception('Permiso denegado.');
                 }
             }
-            DoctoresM::GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos);
+            DoctoresM::GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos, $esperados);
             return ['success' => true];
         } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     }
