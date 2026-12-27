@@ -117,32 +117,6 @@ function leerEnumNormalizado(string $key, array $permitidos): ?string
     return null;
 }
 
-/**
- * Lee un JSON array de ints positivos de $_POST.
- * Devuelve [] si falta, no es JSON, o no es array.
- *
- * @return array<int,int>
- */
-function leerArrayInts(string $key): array
-{
-    $raw = $_POST[$key] ?? null;
-    if (!is_string($raw) || $raw === '') {
-        return [];
-    }
-    $decoded = json_decode($raw, true);
-    if (!is_array($decoded)) {
-        return [];
-    }
-    $out = [];
-    foreach ($decoded as $item) {
-        $n = filter_var($item, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($n !== false) {
-            $out[] = (int) $n;
-        }
-    }
-    return array_values(array_unique($out));
-}
-
 function logError(string $action, Throwable $e): void
 {
     error_log(sprintf(
@@ -268,13 +242,15 @@ try {
             if ($id === null) {
                 responder(400, ['success' => false, 'error' => 'ID de consultorio inválido.']);
             }
-            $ids = leerArrayInts('ids_tratamientos');
-            responder(200, $controlador->GuardarTratamientosAsignadosAjaxC($id, $ids, $rol_sesion));
+            $ids = \Clinica\Asignaciones::leerIds($_POST['ids_tratamientos'] ?? null);
+            responder(200, $controlador->GuardarTratamientosAsignadosAjaxC($id, $ids, $rol_sesion, \Clinica\Asignaciones::leerIds($_POST['asignacion_original'] ?? null)));
         }
     }
 
     responder(500, ['success' => false, 'error' => 'Acción no implementada.']);
 
+} catch (InvalidArgumentException $e) {
+    responder(400, ['success' => false, 'error' => 'Asignación de tratamientos inválida.']);
 } catch (Throwable $e) {
     logError($accion, $e);
     responder(500, [

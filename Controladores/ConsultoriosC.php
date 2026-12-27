@@ -274,7 +274,10 @@ class ConsultoriosC {
         require_once __DIR__ . '/../Modelos/TratamientosM.php';
 
         try {
-            $todos_los_tratamientos = TratamientosM::ListarTratamientosM();
+            if (!ConsultoriosM::ObtenerConsultorioPorIdM($id_consultorio)) {
+                return ['success' => false, 'error' => 'Consultorio no disponible.'];
+            }
+            $todos_los_tratamientos = TratamientosM::ObtenerTratamientosActivosM();
             $tratamientos_asignados = ConsultoriosM::ObtenerTratamientosAsignadosM($id_consultorio);
 
             return [
@@ -288,7 +291,7 @@ class ConsultoriosC {
         }
     }
 
-    public function GuardarTratamientosAsignadosAjaxC($id_consultorio, $ids_tratamientos, $rol_sesion) {
+    public function GuardarTratamientosAsignadosAjaxC($id_consultorio, $ids_tratamientos, $rol_sesion, array $esperados) {
         if ($rol_sesion !== 'Administrador') {
             return ['success' => false, 'error' => 'Solo los administradores pueden asignar tratamientos.'];
         }
@@ -297,17 +300,8 @@ class ConsultoriosC {
             return ['success' => false, 'error' => 'ID de consultorio inválido.'];
         }
 
-        $ids = [];
-        foreach ((array) $ids_tratamientos as $v) {
-            $n = filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            if ($n !== false) {
-                $ids[] = (int) $n;
-            }
-        }
-        $ids = array_values(array_unique($ids));
-
         try {
-            ConsultoriosM::GuardarTratamientosAsignadosM($id_consultorio, $ids);
+            ConsultoriosM::GuardarTratamientosAsignadosM($id_consultorio, $ids_tratamientos, $esperados);
             return ['success' => true];
         } catch (Exception $e) {
             return ['success' => false, 'error' => $e->getMessage()];

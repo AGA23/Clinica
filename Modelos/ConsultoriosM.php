@@ -406,38 +406,26 @@ class ConsultoriosM {
     public static function ObtenerTratamientosAsignadosM($id_consultorio) {
         try {
             $stmt = ConexionBD::getInstancia()->prepare(
-                "SELECT id_tratamiento FROM consultorio_tratamiento WHERE id_consultorio = :id"
+                "SELECT ct.id_tratamiento FROM consultorio_tratamiento ct JOIN tratamientos t ON t.id=ct.id_tratamiento WHERE ct.id_consultorio = :id AND t.activo=1"
             );
             $stmt->execute([':id' => $id_consultorio]);
             return $stmt->fetchAll(PDO::FETCH_COLUMN, 0);
         } catch (PDOException $e) {
             error_log("Error en ObtenerTratamientosAsignadosM: " . $e->getMessage());
-            return [];
+            throw new RuntimeException("No se pudieron leer las asignaciones.", 0, $e);
         }
     }
 
-    public static function GuardarTratamientosAsignadosM($id_consultorio, $ids_tratamientos) {
-        $conexion = ConexionBD::getInstancia();
+    public static function GuardarTratamientosAsignadosM($id_consultorio, $ids_tratamientos, array $esperados) {
         try {
-            $conexion->beginTransaction();
-
-            $stmt_delete = $conexion->prepare("DELETE FROM consultorio_tratamiento WHERE id_consultorio = :id");
-            $stmt_delete->execute([':id' => $id_consultorio]);
-
-            if (!empty($ids_tratamientos)) {
-                $stmt_insert = $conexion->prepare(
-                    "INSERT INTO consultorio_tratamiento (id_consultorio, id_tratamiento) VALUES (:id_con, :id_trat)"
-                );
-                foreach ($ids_tratamientos as $id_trat) {
-                    $stmt_insert->execute([':id_con' => $id_consultorio, ':id_trat' => $id_trat]);
-                }
-            }
-            $conexion->commit();
+            $servicio = new \Clinica\Asignaciones(new \Clinica\Db(ConexionBD::getInstancia()));
+            $servicio->guardar('consultorio', (int)$id_consultorio, $ids_tratamientos, $esperados);
             return true;
-        } catch (Exception $e) {
-            if ($conexion->inTransaction()) $conexion->rollBack();
+        } catch (DomainException $e) {
+            throw $e;
+        } catch (Throwable $e) {
             error_log("Error en GuardarTratamientosAsignadosM: " . $e->getMessage());
-            throw new Exception("Error al guardar los tratamientos de la sede.");
+            throw new RuntimeException("Error al actualizar los tratamientos asignados.");
         }
     }
 

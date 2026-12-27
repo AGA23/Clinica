@@ -12,6 +12,7 @@ Vistas/bower_components/*
 Vistas/plantilla.php
 *.sql
 docs
+deploy
 tests
 *.log
 Vistas/graficos_aislados.html

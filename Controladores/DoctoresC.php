@@ -307,16 +307,8 @@ class DoctoresC {
             if ($rol_sesion !== 'Administrador') throw new Exception('Permiso denegado.');
             $doctor = DoctoresM::ObtenerPerfilDoctorM($id_doctor);
             if (!$doctor) throw new Exception('El profesional no existe.');
-            
-            if ($rol_sesion === 'Secretario') {
-                $consultorios_del_doctor = array_column(DoctoresM::ObtenerConsultoriosPorDoctorM($id_doctor), 'id_consultorio');
-                if (!in_array($id_consultorio_sesion, $consultorios_del_doctor)) {
-                    throw new Exception('Permiso denegado.');
-                }
-            }
-            
+
             require_once __DIR__ . '/../Modelos/TratamientosM.php';
-            // CORREGIDO: Llamada estática correcta
             $todos = TratamientosM::ObtenerTratamientosActivosM();
             
             // FIX DEUDA TÉCNICA: Si el modelo lanza excepción (fallo de BD),
@@ -330,12 +322,6 @@ class DoctoresC {
     public function GuardarTratamientosAsignadosAjaxC($id_doctor, $ids_tratamientos, $rol_sesion, $id_consultorio_sesion, array $esperados) {
         try {
             if ($rol_sesion !== 'Administrador') throw new Exception('Permiso denegado.');
-            if ($rol_sesion === 'Secretario') {
-                $consultorios_del_doctor = array_column(DoctoresM::ObtenerConsultoriosPorDoctorM($id_doctor), 'id_consultorio');
-                if (!in_array($id_consultorio_sesion, $consultorios_del_doctor)) {
-                    throw new Exception('Permiso denegado.');
-                }
-            }
             DoctoresM::GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos, $esperados);
             return ['success' => true];
         } catch (Exception $e) { return ['success' => false, 'error' => $e->getMessage()]; }
@@ -344,7 +330,7 @@ class DoctoresC {
     public function BorrarDoctorAjaxC($id_doctor, $rol_sesion, $id_usuario_sesion) {
         try {
             if ($rol_sesion !== 'Administrador') throw new Exception('Solo Administradores.');
-            DoctoresM::GuardarTratamientosAsignadosM($id_doctor, []); 
+            // La baja lógica conserva las relaciones históricas.
             // ADAPTACIÓN: Pasamos el ID del usuario de la sesión para la auditoría (eliminado_por)
             DoctoresM::BorrarDoctorM($id_doctor, $id_usuario_sesion);
             return ['success' => true];

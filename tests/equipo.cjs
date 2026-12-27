@@ -62,6 +62,45 @@ async function probar() {
         await admin.waitForFunction(()=>document.querySelector('#duracion_editar').value==='45');
         assert.equal(await admin.locator('#activo_editar').inputValue(),'1');
         await guardar(admin);
+        await admin.goto(base+'consultorios');
+        await fila(admin,sede);
+        {
+            const boton = centro.locator('.btn-asignar-tratamientos');
+            const sedeId = await boton.getAttribute('data-id');
+            await boton.click();
+            const modal = admin.locator('#modal-asignar-tratamientos-consultorio');
+            const checkbox = modal.getByLabel(tratamiento,{exact:true});
+            await checkbox.check();
+            const tratamientoId = await checkbox.getAttribute('value');
+            await modal.locator('#btn-guardar-asignacion-consultorio').click();
+            await admin.locator('.swal2-success').waitFor();
+            await admin.locator('.swal2-confirm').click();
+            await boton.click();
+            await checkbox.waitFor();
+            assert.ok(await checkbox.isChecked());
+            const token = await admin.locator('meta[name=csrf-token]').getAttribute('content');
+            const endpoint = base+'Ajax/consultoriosA.php?action=guardarTratamientosAsignados';
+            const post = (ids,original)=>admin.request.post(endpoint,{headers:{'X-CSRF-Token':token},form:{id_consultorio:sedeId,ids_tratamientos:ids,asignacion_original:original}});
+            assert.equal((await post('{malformado',JSON.stringify([tratamientoId]))).status(),400);
+            assert.equal((await (await post(JSON.stringify([2147483647]),JSON.stringify([tratamientoId]))).json()).success,false);
+            assert.equal((await (await post('[]','[]')).json()).success,false);
+            assert.equal((await post('{}','[]')).status(),400);
+            assert.equal((await post('[false]','[]')).status(),400);
+            assert.equal((await admin.request.post(endpoint,{form:{id_consultorio:sedeId}})).status(),403);
+            await modal.getByRole('button',{name:'Cancelar',exact:true}).last().click();
+            await boton.click();
+            await checkbox.waitFor();
+            assert.ok(await checkbox.isChecked());
+            await checkbox.uncheck();
+            await modal.locator('#btn-guardar-asignacion-consultorio').click();
+            await admin.locator('.swal2-success').waitFor();
+            await admin.locator('.swal2-confirm').click();
+            await boton.click();
+            await checkbox.waitFor();
+            assert.equal(await checkbox.isChecked(),false);
+            console.log('Alta, validación, concurrencia y baja de tratamientos por sede verificadas.');
+        }
+        let doctorCreado;
         const personal = {};
         for (const [ruta,modal,prefijo] of [
             ['admins','#modal-nuevo-admin','adm'],
@@ -117,6 +156,7 @@ async function probar() {
                 await admin.locator('.swal2-confirm').click();
                 const boton = cuenta.locator('.btn-asignar-tratamientos');
                 const doctorId = await boton.getAttribute('data-id');
+                doctorCreado = doctorId;
                 await boton.click();
                 const modal = admin.locator('#modal-asignar-tratamientos');
                 const checkbox = modal.getByLabel(tratamiento,{exact:true});
@@ -162,6 +202,13 @@ async function probar() {
         await form.locator('[name=fecha]').fill(fecha.toISOString().slice(0,10));
         await form.locator('[name=hora] option[value="10:00"]').waitFor({state:'attached'});
         assert.deepEqual(await form.locator('[name=hora] option').evaluateAll(opts=>opts.map(o=>o.value)),['','10:00','10:15','10:30']);
+        const baja = await admin.request.post(base+'Ajax/doctoresA.php?action=eliminar', {
+            headers:{'X-CSRF-Token':await admin.locator('meta[name=csrf-token]').getAttribute('content')},
+            form:{id_doctor:doctorCreado}
+        });
+        assert.equal((await baja.json()).success,true);
+        await personal.doc.goto(base+'perfil');
+        assert.equal(await personal.doc.locator('main.ingreso').count(),1);
         assert.deepEqual(errores,[]);
         console.log('Asignación por sede y disponibilidad del nuevo profesional verificadas.');
     } finally {

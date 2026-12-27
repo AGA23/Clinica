@@ -356,19 +356,23 @@ class DoctoresM {
         $pdo = ConexionBD::getInstancia();
         $pdo->beginTransaction();
         try {
-            $id_usuario_a_borrar = $pdo->query("SELECT id_usuario FROM " . self::TABLA . " WHERE id = $id_doctor")->fetchColumn();
-            if (!$id_usuario_a_borrar) throw new Exception("Doctor no encontrado.");
+            $consulta = $pdo->prepare('SELECT id_usuario FROM doctores WHERE id=? AND eliminado_en IS NULL FOR UPDATE');
+            $consulta->execute([$id_doctor]);
+            $usuario = $consulta->fetchColumn();
+            if (!$usuario) throw new DomainException("Doctor no encontrado.");
 
-            $now = date('Y-m-d H:i:s');
-            $params = [':now' => $now, ':eliminado_por' => $id_usuario_que_borra];
-
-            $pdo->prepare("UPDATE " . self::TABLA . " SET eliminado_en = :now, eliminado_por = :eliminado_por WHERE id = $id_doctor")->execute($params);
-            $pdo->prepare("UPDATE usuarios SET eliminado_en = :now, eliminado_por = :eliminado_por, estado = 'Inactivo' WHERE id = $id_usuario_a_borrar")->execute($params);
+            $ahora = date('Y-m-d H:i:s');
+            $pdo->prepare('UPDATE doctores SET eliminado_en=?, eliminado_por=? WHERE id=?')
+                ->execute([$ahora, $id_usuario_que_borra, $id_doctor]);
+            $pdo->prepare("UPDATE usuarios SET eliminado_en=?, eliminado_por=?, estado='Inactivo' WHERE id=?")
+                ->execute([$ahora, $id_usuario_que_borra, $usuario]);
+            (new \Clinica\Db($pdo))->auditar('Baja de profesional', 'doctor', (int)$id_doctor);
 
             $pdo->commit();
             return true;
-        } catch (PDOException $e) {
-            $pdo->rollBack();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            if ($e instanceof DomainException) throw $e;
             error_log("Error en BorrarDoctorM: " . $e->getMessage());
             throw new Exception("No se pudo eliminar el doctor. Verifique dependencias.");
         }
@@ -404,42 +408,15 @@ class DoctoresM {
     }
 
     public static function GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos, array $esperados) {
-        $conexion = ConexionBD::getInstancia();
         try {
-            $conexion->beginTransaction();
-            $doctor = $conexion->prepare("SELECT id FROM doctores WHERE id = ? AND eliminado_en IS NULL FOR UPDATE");
-            $doctor->execute([$id_doctor]);
-            if (!$doctor->fetchColumn()) throw new DomainException('El profesional no existe.');
-            $ids = array_values(array_unique(array_map('intval', $ids_tratamientos)));
-            $actual = $conexion->prepare("SELECT dt.id_tratamiento, t.activo FROM doctor_tratamiento dt
-                JOIN tratamientos t ON t.id=dt.id_tratamiento WHERE dt.id_doctor=? FOR UPDATE");
-            $actual->execute([$id_doctor]);
-            $previos = $actual->fetchAll(PDO::FETCH_KEY_PAIR);
-            $activosPrevios = array_map('intval',array_keys(array_filter($previos,static fn($activo)=>(int)$activo===1)));
-            sort($activosPrevios); sort($esperados);
-            if ($activosPrevios !== $esperados) throw new DomainException('La asignación cambió. Volvé a abrir el formulario.');
-            $validar = $conexion->prepare("SELECT id FROM tratamientos WHERE id=? AND activo=1 FOR UPDATE");
-            foreach ($ids as $id) {
-                $validar->execute([$id]);
-                if (!$validar->fetchColumn()) throw new DomainException('Un tratamiento no existe o está inactivo.');
-            }
-            $borrar = $conexion->prepare("DELETE FROM doctor_tratamiento WHERE id_doctor=? AND id_tratamiento=?");
-            foreach ($previos as $id => $activo) {
-                // Conservar asignaciones inactivas que el formulario no muestra.
-                if ((int)$activo === 1 && !in_array((int)$id, $ids, true)) $borrar->execute([$id_doctor,$id]);
-            }
-            $insertar = $conexion->prepare("INSERT INTO doctor_tratamiento(id_doctor,id_tratamiento) VALUES(?,?)");
-            foreach ($ids as $id) {
-                if (!array_key_exists($id, $previos)) $insertar->execute([$id_doctor,$id]);
-            }
-            (new \Clinica\Db($conexion))->auditar('Asignación de tratamientos','doctor',(int)$id_doctor);
-            $conexion->commit();
+            $servicio = new \Clinica\Asignaciones(new \Clinica\Db(ConexionBD::getInstancia()));
+            $servicio->guardar('doctor', (int)$id_doctor, $ids_tratamientos, $esperados);
             return true;
-        } catch (Exception $e) {
-            if ($conexion->inTransaction()) $conexion->rollBack();
+        } catch (DomainException $e) {
+            throw $e;
+        } catch (Throwable $e) {
             error_log("Error en GuardarTratamientosAsignadosM: " . $e->getMessage());
-            if ($e instanceof DomainException) throw $e;
-            throw new Exception("Error al actualizar los tratamientos asignados.");
+            throw new RuntimeException("Error al actualizar los tratamientos asignados.");
         }
     }
 }

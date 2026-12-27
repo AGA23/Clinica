@@ -85,29 +85,6 @@ function leerArrayHorarios(string $key): array
     return $out;
 }
 
-/**
- * Lee un JSON array de ints positivos de $_POST.
- *
- * @return array<int,int>
- */
-function leerArrayInts(string $key): array
-{
-    $raw = $_POST[$key] ?? null;
-    $decoded = is_string($raw) ? json_decode($raw) : null;
-    if (!is_array($decoded) || count($decoded) > 10000) {
-        responder(400, ['success' => false, 'error' => 'Lista de tratamientos inválida.']);
-    }
-    $out = [];
-    foreach ($decoded as $item) {
-        if ((!is_int($item) && !is_string($item)) ||
-            !preg_match('/^[1-9][0-9]{0,9}$/D', (string)$item) || (int)$item > 2147483647) {
-            responder(400, ['success' => false, 'error' => 'Identificador de tratamiento inválido.']);
-        }
-        $out[] = (int)$item;
-    }
-    return array_values(array_unique($out));
-}
-
 function logError(string $action, Throwable $e): void
 {
     error_log(sprintf(
@@ -245,8 +222,8 @@ try {
             if ($idDoctor === null) {
                 responder(400, ['success' => false, 'error' => 'ID de doctor inválido.']);
             }
-            $ids = leerArrayInts('ids_tratamientos');
-            $esperados = leerArrayInts('asignacion_original');
+            $ids = \Clinica\Asignaciones::leerIds($_POST['ids_tratamientos'] ?? null);
+            $esperados = \Clinica\Asignaciones::leerIds($_POST['asignacion_original'] ?? null);
             responder(200, $controlador->GuardarTratamientosAsignadosAjaxC(
                 $idDoctor, $ids, $rol_sesion, $id_consultorio_ses, $esperados
             ));
@@ -256,6 +233,8 @@ try {
     // Inalcanzable si el whitelist y el switch están sincronizados
     responder(500, ['success' => false, 'error' => 'Acción no implementada.']);
 
+} catch (InvalidArgumentException $e) {
+    responder(400, ['success' => false, 'error' => 'Asignación de tratamientos inválida.']);
 } catch (Throwable $e) {
     logError($accion, $e);
     responder(500, [

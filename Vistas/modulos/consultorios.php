@@ -163,7 +163,7 @@ $consultorios = $consultoriosControlador->VerParaAdminC();
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="id-consultorio-tratamientos">
-                    <p class="text-muted">Seleccione todos los tratamientos que se ofrecen en esta sede para que los pacientes puedan agendar.</p>
+                    <p class="text-muted">Seleccione los tratamientos que se ofrecen en esta sede. Se priorizarán en la atención médica.</p>
                     <div class="mb-3" id="contenedor-checkboxes-tratamientos" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--borde); padding: 15px;">
                         <p class="text-center"><i class="fa fa-spinner fa-spin"></i> Cargando lista de tratamientos...</p>
                     </div>
