@@ -1,0 +1,13 @@
+# Ejemplo para Caddy instalado en el host, no dentro de Docker.
+# Definir CLINICA_DOMINIO antes de iniciar Caddy. Ajustar el puerto si se modificó PUERTO.
+# DNS y acceso a 80/443 son necesarios para emitir certificados públicos.
+{$CLINICA_DOMINIO} {
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+    redir / /clinica/ 303
+    reverse_proxy 127.0.0.1:3000
+}
