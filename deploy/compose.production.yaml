@@ -1,0 +1,21 @@
+# Uso: docker compose -f docker-compose.yml -f deploy/compose.production.yaml up -d --build --wait
+# Requiere proxy TLS en el host, no publica MariaDB.
+services:
+  web:
+    environment:
+      APP_HTTPS: "1"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+  db:
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
