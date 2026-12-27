@@ -125,3 +125,7 @@ unset CLAVE_DEMO
 ```
 
 El [registro de pruebas](docs/verificacion.md) detalla los resultados y límites de esta revisión. Las fuentes Manrope y Source Serif 4, Phosphor Icons y Chart.js se sirven localmente con sus licencias en [assets](Vistas/ui/assets).
+
+## Preparación de producción
+
+Consultá [docs/produccion.md](docs/produccion.md) antes de desplegar esta rama. Las instalaciones existentes requieren la migración 005 tras un respaldo verificado. No usar datos reales hasta completar las pruebas y los controles pendientes.
