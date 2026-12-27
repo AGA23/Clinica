@@ -266,8 +266,8 @@ try {
     $db->consulta('UPDATE pacientes SET recordatorios=1 WHERE id=?',[$id]);
     comprobar($avisos->procesar(1)['pendientes']===0,'respeta la anticipación configurada');
     comprobar($avisos->procesar(48)['pendientes']===3,'conteo de avisos sin envío');
-    $error = $avisos->procesar(48,static fn()=>throw new RuntimeException('Fallo simulado'));
-    comprobar($error['fallos']===3 && $avisos->procesar(48)['pendientes']===3,'fallo de transporte permite reintentar');
+    $error = $avisos->procesar(48,static fn()=>false);
+    comprobar($error['fallos']===3 && $avisos->procesar(48)['pendientes']===3,'rechazo confirmado permite reintentar');
     $enviados = [];
     $lote = $avisos->procesar(48,static function(array $fila) use ($db,$id,&$enviados): bool {
         $enviados[] = $fila['email'];
@@ -291,6 +291,8 @@ try {
         return true;
     });
     comprobar($lote['fallos']===1 && $avisos->procesar(48)['pendientes']===1,'un traslado durante el envío no marca el horario nuevo');
+    $lote = $avisos->procesar(48,static fn()=>throw new RuntimeException('Entrega incierta simulada'));
+    comprobar($lote['fallos']===1 && $avisos->procesar(48)['pendientes']===0,'resultado SMTP incierto impide reenvío automático');
 } finally {
     $pdo->rollBack();
 }
