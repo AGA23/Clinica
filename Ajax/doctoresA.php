@@ -93,19 +93,17 @@ function leerArrayHorarios(string $key): array
 function leerArrayInts(string $key): array
 {
     $raw = $_POST[$key] ?? null;
-    if (!is_string($raw) || $raw === '') {
-        return [];
-    }
-    $decoded = json_decode($raw, true);
-    if (!is_array($decoded)) {
-        return [];
+    $decoded = is_string($raw) ? json_decode($raw) : null;
+    if (!is_array($decoded) || count($decoded) > 10000) {
+        responder(400, ['success' => false, 'error' => 'Lista de tratamientos inválida.']);
     }
     $out = [];
     foreach ($decoded as $item) {
-        $n = filter_var($item, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($n !== false) {
-            $out[] = (int) $n;
+        if ((!is_int($item) && !is_string($item)) ||
+            !preg_match('/^[1-9][0-9]{0,9}$/D', (string)$item) || (int)$item > 2147483647) {
+            responder(400, ['success' => false, 'error' => 'Identificador de tratamiento inválido.']);
         }
+        $out[] = (int)$item;
     }
     return array_values(array_unique($out));
 }
