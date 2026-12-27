@@ -227,6 +227,7 @@ $(document).ready(function () {
     // =========================================================================
     let solicitudTratamientos = 0;
     let guardandoTratamientos = false;
+    let asignacionOriginal = [];
     const modalTratamientos = document.querySelector('#modal-asignar-tratamientos');
     $(modalTratamientos).on('hide.bs.modal', function (e) {
         if (guardandoTratamientos) e.preventDefault();
@@ -236,6 +237,7 @@ $(document).ready(function () {
         if (guardandoTratamientos) return;
         const id = $(this).data('id');
         const solicitud = ++solicitudTratamientos;
+        asignacionOriginal = [];
         const btn = $('#btn-guardar-asignacion-doctor');
         const contenedor = $('#contenedor-checkboxes-tratamientos');
         $('#id-doctor-tratamientos').val(id);
@@ -254,6 +256,7 @@ $(document).ready(function () {
             }
             contenedor.empty();
             const asignados = new Set(res.asignados.map(String));
+            asignacionOriginal = [...asignados];
             if (!res.todos.length) { contenedor.text('No hay tratamientos activos.'); return; }
             res.todos.forEach(t => {
                 const input = $('<input>', {type:'checkbox', value:String(t.id)}).prop('checked', asignados.has(String(t.id)));
@@ -272,7 +275,8 @@ $(document).ready(function () {
         btn.prop('disabled', true).text('Guardando...');
         $.post(PATH + 'Ajax/doctoresA.php?action=guardarTratamientosAsignados', {
             id_doctor: $('#id-doctor-tratamientos').val(),
-            ids_tratamientos: JSON.stringify(ids)
+            ids_tratamientos: JSON.stringify(ids),
+            asignacion_original: JSON.stringify(asignacionOriginal)
         }, function(res) {
             if (res.success) {
                 guardandoTratamientos = false;
