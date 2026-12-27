@@ -6,7 +6,7 @@ DirectoryIndex index.php
 RewriteEngine On
 RewriteRule ^Ajax/medicamentosA\.php(?:/|$) - [F,L,NC]
 RewriteRule (^|/)\. - [F,L]
-RewriteRule ^(?:database|docs|tests|bin|src|vendor|Modelos|Controladores|Helpers|cron)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:database|docs|tests|bin|src|vendor|Modelos|Controladores|Helpers|cron|deploy)(?:/|$) - [F,L,NC]
 RewriteRule ^Vistas/.*\.(?:php[0-9]*|phtml|phar|html?|svgz?)(?:/|$) - [F,L,NC]
 # Recursos discontinuados de AdminLTE 2 y Bootstrap 3.
 RewriteRule ^Vistas/(?:dist|plugins)(?:/|$) - [F,L,NC]
