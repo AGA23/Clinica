@@ -8,7 +8,7 @@ for herramienta in node docker openssl curl cmp; do
 done
 docker compose version
 node -e "require('playwright')"
-for archivo in tests/*.cjs tests/qa/*.cjs Vistas/ui/*.js; do node --check "$archivo"; done
+for archivo in tests/*.cjs tests/qa/*.cjs Vistas/ui/*.js Vistas/js/doctores.js; do node --check "$archivo"; done
 node tests/arquitectura.cjs
 
 proyecto="clinica-test-$(openssl rand -hex 8)"
@@ -44,6 +44,7 @@ sqlEnsayo fase1_ensayo < "${CLINICA_FASE1:-bd_clinica_fase1.sql}"
 sqlEnsayo fase1_ensayo < tests/migracion.sql
 sqlEnsayo fase1_ensayo < database/002_gestion.sql
 sqlEnsayo fase1_ensayo < database/004_medicamentos.sql
+sqlEnsayo fase1_ensayo < database/005_recordatorios.sql
 sqlEnsayo fase1_ensayo <<'SQL'
 DELIMITER $$
 BEGIN NOT ATOMIC
