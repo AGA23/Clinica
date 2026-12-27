@@ -1,7 +1,7 @@
 <?php
 
 $url = $_GET['url'] ?? 'inicio';
-if ($url === '') $url = 'inicio';
+if (!is_string($url) || $url === '' || !preg_match('/^[a-zA-Z0-9-]+$/D', $url)) $url = 'inicio';
 
 $rol = $_SESSION['rol'] ?? '';
 
@@ -74,6 +74,7 @@ if (isset($rutasPermitidas[$rol]) && in_array($url, $rutasPermitidas[$rol])) {
 <head>
 
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Clinica - <?= htmlspecialchars($rol) ?></title>
     <base href="<?= BASE_URL ?>">
 
