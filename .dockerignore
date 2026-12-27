@@ -12,7 +12,6 @@ Vistas/bower_components/*
 Vistas/plantilla.php
 *.sql
 docs
-deploy
 tests
 *.log
 Vistas/graficos_aislados.html
@@ -37,3 +36,7 @@ Vistas/js/*
 Ajax/medicamentosA.php
 Controladores/MedicamentosC.php
 Modelos/MedicamentosM.php
+
+# Archivos operativos del host; no deben publicarse en Apache.
+deploy
+.github
