@@ -380,7 +380,7 @@ class DoctoresM {
 
     public static function ObtenerTratamientosAsignadosM($id_doctor) {
         try {
-            $stmt = ConexionBD::getInstancia()->prepare("SELECT id_tratamiento FROM doctor_tratamiento WHERE id_doctor = :id");
+            $stmt = ConexionBD::getInstancia()->prepare("SELECT dt.id_tratamiento FROM doctor_tratamiento dt JOIN tratamientos t ON t.id=dt.id_tratamiento WHERE dt.id_doctor = :id AND t.activo=1");
             $stmt->execute([':id' => $id_doctor]);
             return $stmt->fetchAll(PDO::FETCH_COLUMN, 0);
         } catch (PDOException $e) {
@@ -403,7 +403,7 @@ class DoctoresM {
         }
     }
 
-    public static function GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos) {
+    public static function GuardarTratamientosAsignadosM($id_doctor, $ids_tratamientos, array $esperados) {
         $conexion = ConexionBD::getInstancia();
         try {
             $conexion->beginTransaction();
@@ -415,6 +415,9 @@ class DoctoresM {
                 JOIN tratamientos t ON t.id=dt.id_tratamiento WHERE dt.id_doctor=? FOR UPDATE");
             $actual->execute([$id_doctor]);
             $previos = $actual->fetchAll(PDO::FETCH_KEY_PAIR);
+            $activosPrevios = array_map('intval',array_keys(array_filter($previos,static fn($activo)=>(int)$activo===1)));
+            sort($activosPrevios); sort($esperados);
+            if ($activosPrevios !== $esperados) throw new DomainException('La asignación cambió. Volvé a abrir el formulario.');
             $validar = $conexion->prepare("SELECT id FROM tratamientos WHERE id=? AND activo=1 FOR UPDATE");
             foreach ($ids as $id) {
                 $validar->execute([$id]);
