@@ -246,8 +246,9 @@ try {
                 responder(400, ['success' => false, 'error' => 'ID de doctor inválido.']);
             }
             $ids = leerArrayInts('ids_tratamientos');
+            $esperados = leerArrayInts('asignacion_original');
             responder(200, $controlador->GuardarTratamientosAsignadosAjaxC(
-                $idDoctor, $ids, $rol_sesion, $id_consultorio_ses
+                $idDoctor, $ids, $rol_sesion, $id_consultorio_ses, $esperados
             ));
         }
     }
