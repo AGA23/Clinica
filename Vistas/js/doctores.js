@@ -225,78 +225,66 @@ $(document).ready(function () {
     // =========================================================================
     // 4. ASIGNACIÓN DE TRATAMIENTOS
     // =========================================================================
+    let solicitudTratamientos = 0;
+    let guardandoTratamientos = false;
+    const modalTratamientos = document.querySelector('#modal-asignar-tratamientos');
+    $(modalTratamientos).on('hide.bs.modal', function (e) {
+        if (guardandoTratamientos) e.preventDefault();
+        else solicitudTratamientos++;
+    });
     $(document).on('click', '.btn-asignar-tratamientos', function() {
+        if (guardandoTratamientos) return;
         const id = $(this).data('id');
-        const btnGuardar = $('#btn-guardar-asignacion-doctor');
-        
+        const solicitud = ++solicitudTratamientos;
+        const btn = $('#btn-guardar-asignacion-doctor');
+        const contenedor = $('#contenedor-checkboxes-tratamientos');
         $('#id-doctor-tratamientos').val(id);
         $('#nombre-doctor-tratamientos').text($(this).data('nombre'));
-        $('#contenedor-checkboxes-tratamientos').html('<p class="text-center"><i class="fa fa-refresh fa-spin"></i> Cargando...</p>');
-        
-        // FIX: Deshabilitar preventivamente el botón de guardar
-        btnGuardar.prop('disabled', true); 
-        bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-asignar-tratamientos')).show();
-
-        $.post(PATH + 'Ajax/doctoresA.php?action=obtenerTratamientosParaAsignar', { id_doctor: id }, function(res) {
-            if (res.success) {
-                // FIX: Si carga bien, habilitamos el botón
-                btnGuardar.prop('disabled', false); 
-                
-                let html = '<div class="row" style="padding:10px">';
-                if (res.todos.length > 0) {
-                    res.todos.forEach(t => {
-                        const isChecked = res.asignados.includes(t.id.toString()) || res.asignados.includes(parseInt(t.id)) ? 'checked' : '';
-                        html += `
-                        <div class="col-md-6">
-                            <div class="checkbox" style="border-bottom:1px solid #eee; padding-bottom:5px;">
-                                <label><input type="checkbox" value="${t.id}" ${isChecked}> ${t.nombre}</label>
-                            </div>
-                        </div>`;
-                    });
-                } else {
-                    html += '<p class="text-center text-muted">No hay tratamientos configurados activos.</p>';
-                }
-                $('#contenedor-checkboxes-tratamientos').html(html + '</div>');
-            } else {
-                // FIX: Manejo de error de carga (Deuda Técnica cerrada)
-                $('#contenedor-checkboxes-tratamientos').html(`
-                    <div class="alert alert-danger text-center">
-                        <i class="fa fa-exclamation-triangle"></i> ${res.error || 'Error al cargar los tratamientos.'}
-                        <br><small>Por seguridad, la acción de guardar está deshabilitada para evitar pérdida de datos.</small>
-                    </div>
-                `);
-                // btnGuardar sigue deshabilitado
+        contenedor.text('Cargando...');
+        btn.prop('disabled', true).text('Guardar');
+        bootstrap.Modal.getOrCreateInstance(modalTratamientos).show();
+        const error = mensaje => {
+            if (solicitud !== solicitudTratamientos) return;
+            contenedor.empty().append($('<p>', {class:'alert alert-danger'}).text(mensaje));
+        };
+        $.post(PATH + 'Ajax/doctoresA.php?action=obtenerTratamientosParaAsignar', {id_doctor:id}, function(res) {
+            if (solicitud !== solicitudTratamientos) return;
+            if (!res.success || !Array.isArray(res.todos) || !Array.isArray(res.asignados)) {
+                error(res.error || 'No se pudieron cargar los tratamientos.'); return;
             }
-        }, 'json').fail(function() {
-            // FIX: Manejo de error de red
-            $('#contenedor-checkboxes-tratamientos').html(`
-                <div class="alert alert-danger text-center">
-                    <i class="fa fa-exclamation-triangle"></i> Error de conexión al cargar los tratamientos.
-                </div>
-            `);
-            // btnGuardar sigue deshabilitado
-        });
+            contenedor.empty();
+            const asignados = new Set(res.asignados.map(String));
+            if (!res.todos.length) { contenedor.text('No hay tratamientos activos.'); return; }
+            res.todos.forEach(t => {
+                const input = $('<input>', {type:'checkbox', value:String(t.id)}).prop('checked', asignados.has(String(t.id)));
+                const label = $('<label>', {class:'d-block mb-2'}).append(input, document.createTextNode(' '+t.nombre));
+                contenedor.append(label);
+            });
+            btn.prop('disabled', false);
+        }, 'json').fail(() => error('Error de conexión. Cerrá y volvé a abrir la asignación.'));
     });
 
     $(document).on('click', '#btn-guardar-asignacion-doctor', function() {
-        let ids = [];
-        $('#contenedor-checkboxes-tratamientos input:checked').each(function() { ids.push($(this).val()); });
+        if (guardandoTratamientos || this.disabled) return;
         const btn = $(this);
-        
-        btn.prop('disabled', true).text("Guardando...");
-
-        $.post(PATH + 'Ajax/doctoresA.php?action=guardarTratamientosAsignados', { 
-            id_doctor: $('#id-doctor-tratamientos').val(), 
-            ids_tratamientos: JSON.stringify(ids) 
+        const ids = $('#contenedor-checkboxes-tratamientos input:checked').map(function(){return this.value;}).get();
+        guardandoTratamientos = true;
+        btn.prop('disabled', true).text('Guardando...');
+        $.post(PATH + 'Ajax/doctoresA.php?action=guardarTratamientosAsignados', {
+            id_doctor: $('#id-doctor-tratamientos').val(),
+            ids_tratamientos: JSON.stringify(ids)
         }, function(res) {
             if (res.success) {
-                bootstrap.Modal.getOrCreateInstance(document.querySelector('#modal-asignar-tratamientos')).hide();
-                Swal.fire("Éxito", "Tratamientos actualizados.", "success");
-            } else {
-                Swal.fire("Error", res.error, "error");
-            }
-            btn.prop('disabled', false).text("Guardar");
-        }, 'json');
+                guardandoTratamientos = false;
+                bootstrap.Modal.getOrCreateInstance(modalTratamientos).hide();
+                Swal.fire('Éxito', 'Tratamientos actualizados.', 'success');
+            } else Swal.fire('Error', res.error || 'No se guardaron los tratamientos.', 'error');
+        }, 'json').fail(() => {
+            Swal.fire('Error', 'No se pudo confirmar el guardado. Cerrá y volvé a abrir para verificar.', 'error');
+        }).always(() => {
+            guardandoTratamientos = false;
+            btn.prop('disabled', true).text('Guardar');
+        });
     });
 
     // =========================================================================
