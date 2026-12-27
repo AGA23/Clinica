@@ -15,11 +15,11 @@ running=$(componer ps --status running --services)
 if grep -Fxq web <<< "$running" || ! grep -Fxq db <<< "$running"; then
     echo 'Se requiere web detenido y db activo.' >&2; exit 2
 fi
-mkdir -p "$BACKUP_DIR"
+mkdir -p -m 700 "$BACKUP_DIR"
 repo=$(pwd -P)
 dest=$(cd "$BACKUP_DIR" && pwd -P)
 [[ "$dest" != "$repo" && "$dest" != "$repo/"* ]] || { echo 'Usá almacenamiento fuera del repositorio.' >&2; exit 2; }
-chmod 700 "$dest"
+[[ "$(stat -c %a "$dest")" == 700 && -O "$dest" ]] || { echo "El directorio debe pertenecer al operador y tener permisos 700." >&2; exit 2; }
 tmp=$(mktemp -d "$dest/.clinica.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
