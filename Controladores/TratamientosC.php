@@ -72,7 +72,7 @@ class TratamientosC
         }
 
         // FIX: sin FILTER_SANITIZE_SPECIAL_CHARS (corrompía el nombre)
-        $nombre = trim((string) ($_POST['nombre'] ?? ''));
+        $nombre = is_string($_POST['nombre']??null) ? trim($_POST['nombre']) : '';
         $duracion = filter_var(
             $_POST['duracion_minutos'] ?? 30,
             FILTER_VALIDATE_INT,
@@ -125,9 +125,9 @@ class TratamientosC
             ['options' => ['min_range' => 1]]
         );
         // FIX: sin FILTER_SANITIZE_SPECIAL_CHARS
-        $nombre = trim((string) ($_POST['nombre_editar'] ?? ''));
+        $nombre = is_string($_POST['nombre_editar']??null) ? trim($_POST['nombre_editar']) : '';
         $duracion = filter_var(
-            $_POST['duracion_minutos_editar'] ?? 30,
+            $_POST['duracion_minutos_editar'] ?? null,
             FILTER_VALIDATE_INT,
             ['options' => ['min_range' => 5, 'max_range' => 480]]
         );
