@@ -41,6 +41,19 @@ final class Entrada
         return (int)$valor;
     }
 
+    public function ids(string $campo): array
+    {
+        $valores = $this->datos[$campo] ?? [];
+        if (!is_array($valores) || !array_is_list($valores)) {
+            throw new DomainException('La selección no es válida.');
+        }
+        $ids = [];
+        foreach ($valores as $valor) {
+            $ids[] = (new self(['id'=>$valor]))->id();
+        }
+        return array_values(array_unique($ids));
+    }
+
     public function fecha(string $campo, bool $obligatoria = true): ?string
     {
         $valor = $this->texto($campo,10,$obligatoria);

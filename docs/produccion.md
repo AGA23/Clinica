@@ -1,6 +1,6 @@
-# Preparación de producción (rama hardening/produccion)
+# Preparación de producción (rama definitiva)
 
-**No desplegar con datos reales hasta completar aceptación técnica y clínica.** Aplicar 005_recordatorios.sql como administrador de la base después de 002 y 004, solo tras respaldo y restauración verificada. En Compose nuevo se aplica automáticamente; no reinicializar volúmenes existentes.
+**No desplegar con datos reales hasta completar aceptación técnica y clínica.** Con las escrituras detenidas y la restauración del respaldo verificada, aplicar como administrador las migraciones pendientes en orden (002, 004, 005 y [006](../database/006_continuidad.sql)). Seguir las [instrucciones de actualización](../README.md#actualizar-una-instalación-que-ya-tiene-la-migración-002). Confirmar la lectura de los tratamientos históricos y que se exige iniciar sesión de nuevo. Compose las aplica al crear la base. Conservar los volúmenes existentes.
 
 ## SMTP
 Configurar SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL, SMTP_PORT (587 por defecto) y SMTP_SECURITY (starttls o smtps). Nunca guardar secretos en Git. Ejecutar desde la raíz:

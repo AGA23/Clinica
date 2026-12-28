@@ -8,7 +8,9 @@
 <section class="tarjeta bloque antecedentes">
     <div class="separados"><h3>Alergias y antecedentes</h3><button class="enlace" data-abrir="antecedente">Informar dato</button></div>
     <?php foreach ($historia->condiciones($_SESSION['perfil']) as $c): ?>
-        <p><?= h($c['tipo'].' · '.$c['nombre']) ?> · <?= $c['fecha_verificacion']?'Verificado':'Sin verificar' ?></p>
+        <p><?= h($c['tipo'].' · '.$c['nombre']) ?> · <?= $c['fecha_verificacion']
+            ? 'Verificado por '.h($c['profesional']).' · '.fechaAr($c['fecha_verificacion'],true)
+            : 'Sin verificar' ?></p>
     <?php endforeach ?>
     <dialog id="antecedente">
         <div class="encabezado"><h2>Informar antecedente</h2><?= cerrar() ?></div>

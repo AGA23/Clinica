@@ -39,7 +39,9 @@ final class Historia
             Sesion::denegar();
         }
         $this->db->auditar('Antecedentes','paciente',$paciente);
-        return $this->db->lista("SELECT cc.tipo,cc.nombre,pc.fecha_verificacion FROM paciente_condicion pc
+        return $this->db->lista("SELECT pc.id_condicion,cc.tipo,cc.nombre,pc.fecha_verificacion,
+            CONCAT(d.nombre,' ',d.apellido) profesional FROM paciente_condicion pc
+            LEFT JOIN doctores d ON d.id=pc.verificado_por
             JOIN condiciones_clinicas cc ON cc.id=pc.id_condicion WHERE pc.id_paciente=? ORDER BY cc.tipo,cc.nombre",[$paciente]);
     }
 
@@ -92,6 +94,15 @@ final class Historia
             $this->db->consulta('INSERT INTO atencion_medicamento(id_atencion,id_presentacion,nombre_manual,instrucciones)
                 VALUES(?,?,?,?)',[$atencion,$presentacion,$medicamento,$indicaciones]);
         }
+        // La verificación corresponde al paciente de esta cita y al profesional que la cierra.
+        foreach ($e->ids('verificados') as $condicion) {
+            $cambio = $this->db->consulta("UPDATE paciente_condicion pc JOIN citas c ON c.id_paciente=pc.id_paciente
+                SET pc.fecha_verificacion=NOW(),pc.verificado_por=c.id_doctor
+                WHERE c.id=? AND c.id_doctor=? AND c.estado='En Curso' AND c.eliminado_en IS NULL
+                AND pc.id_condicion=? AND pc.fecha_verificacion IS NULL",[$id,$_SESSION['perfil'],$condicion]);
+            if (!$cambio->rowCount()) throw new DomainException('El antecedente cambió. Revisá la selección.');
+            $this->db->auditar('Verificación de antecedente','atencion',$atencion);
+        }
         $this->db->auditar('Cierre de atención','atencion',$atencion);
     }
 
@@ -110,8 +121,8 @@ final class Historia
             (SELECT uuid FROM atencion_certificado WHERE id_atencion=am.id LIMIT 1) certificado,
             (SELECT uuid FROM atencion_orden WHERE id_atencion=am.id LIMIT 1) orden,CONCAT_WS(' ',p.nombre,p.apellido) paciente, p.id id_paciente,
             CONCAT_WS(' ',d.nombre,d.apellido) profesional,d.matricula_nacional,d.matricula_provincial,
-            (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ') FROM atencion_tratamiento a
-             JOIN tratamientos t ON t.id=a.id_tratamiento WHERE a.id_atencion=am.id) tratamientos
+            (SELECT GROUP_CONCAT(p.nombre SEPARATOR ', ') FROM atencion_tratamiento a
+             JOIN practica_cerrada p ON p.id_registro=a.id WHERE a.id_atencion=am.id) tratamientos
             FROM citas c JOIN atenciones_medicas am ON am.id_cita=c.id JOIN pacientes p ON p.id=c.id_paciente
             JOIN doctores d ON d.id=c.id_doctor WHERE c.estado='Completada' AND $condicion ORDER BY c.inicio DESC",[$_SESSION['perfil']]);
         $anexos = $this->db->lista("SELECT a.id_atencion,a.nota_adicional,a.fecha_registro FROM atenciones_anexos a

@@ -258,7 +258,9 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
 
 <header class="encabezado">
     <div><h1>Reportes</h1><p>Actividad del <?= date('d/m/Y', strtotime($fecha_desde)) ?> al <?= date('d/m/Y', strtotime($fecha_hasta)) ?>.</p></div>
-    <a class="boton" href="exportar-reportes"><?= icono('download') ?> Exportaciones</a>
+    <a class="boton" href="exportar-reportes?<?= h(http_build_query([
+        'fecha_desde'=>$fecha_desde, 'fecha_hasta'=>$fecha_hasta, 'id_consultorio'=>$id_consultorio
+    ])) ?>"><?= icono('download') ?> Exportaciones</a>
 </header>
 
 <section class="content report-container">
@@ -380,6 +382,7 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
                 <div class="inner">
                     <h3><?= number_format($kpis['tasa_ausentismo'] ?? 0, 1, ',', '.') ?>%</h3>
                     <p>Tasa de ausentismo</p>
+                    <small>Objetivo ≤ 10%</small>
                 </div>
                 <div class="small-box-icon"><?= icono("user-x") ?></div>
             </div>
@@ -414,22 +417,13 @@ function generarCapsulaGrafico($tipo, $datos, $titulo, array $opciones = [])
         <div class="col-md-12">
             <div class="card" style="border-top: 4px solid var(--resalte); background: var(--tenue); padding: 20px;">
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-12">
                         <div style="text-align: center; padding: 15px;">
                             <h4 style="color: var(--acento); margin: 0 0 10px 0;"><?= icono('chart-column') ?> Turnos completados</h4>
                             <div style="font-size: 24px; font-weight: bold; color: var(--tinta);">
                                 <?= number_format($kpis['tasa_completacion'] ?? 0, 1, ',', '.') ?>%
                             </div>
                             <small style="color: var(--muted);">Objetivo: ≥ 85%</small>
-                        </div>
-                    </div>
-                    <div class="col-md-6" style="border-left: 1px solid var(--borde);">
-                        <div style="text-align: center; padding: 15px;">
-                            <h4 style="color: var(--alerta); margin: 0 0 10px 0;"><?= icono('hourglass') ?> Tasa de ausentismo</h4>
-                            <div style="font-size: 24px; font-weight: bold; color: var(--tinta);">
-                                <?= number_format($kpis['tasa_ausentismo'] ?? 0, 1, ',', '.') ?>%
-                            </div>
-                            <small style="color: var(--muted);">Objetivo: ≤ 10%</small>
                         </div>
                     </div>
                 </div>

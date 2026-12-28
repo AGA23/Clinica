@@ -580,16 +580,15 @@ final class ReportesM
                        IF(COUNT(c.id) > 0,
                           (SUM(CASE WHEN c.estado = 'Cancelada' THEN 1 ELSE 0 END) / COUNT(c.id)) * 100,
                           0) AS tasa_cancelacion,
-                       (SELECT t.nombre
+                       (SELECT ct.nombre
                           FROM cita_tratamiento ct
-                          JOIN tratamientos t ON ct.id_tratamiento = t.id
                          WHERE ct.id_cita IN (
                              SELECT id FROM citas
                               WHERE id_paciente = p.id
                                 AND inicio >= :desde_sub
                                 AND inicio <  DATE_ADD(:hasta_sub, INTERVAL 1 DAY)
                          )
-                         GROUP BY ct.id_tratamiento
+                         GROUP BY ct.id_tratamiento,ct.nombre
                          ORDER BY COUNT(*) DESC LIMIT 1) AS tratamiento_frecuente
                   FROM pacientes p
                   JOIN citas c ON p.id = c.id_paciente
@@ -679,19 +678,18 @@ final class ReportesM
         self::validarPeriodo($desde, $hasta);
         self::validarConsultorioOpcional($id_consultorio);
 
-        $sql = "SELECT t.nombre AS tratamiento,
+        $sql = "SELECT ct.nombre AS tratamiento,
                        COUNT(ct.id_tratamiento) AS cantidad_usos,
                        (SELECT CONCAT(d.nombre, ' ', d.apellido)
                           FROM citas c_sub
                           JOIN doctores d ON c_sub.id_doctor = d.id
                           JOIN cita_tratamiento ct_sub ON c_sub.id = ct_sub.id_cita
-                         WHERE ct_sub.id_tratamiento = t.id
+                         WHERE ct_sub.id_tratamiento = ct.id_tratamiento AND ct_sub.nombre=ct.nombre
                            AND c_sub.inicio >= :desde_sub
                            AND c_sub.inicio <  DATE_ADD(:hasta_sub, INTERVAL 1 DAY)
                          GROUP BY c_sub.id_doctor
                          ORDER BY COUNT(*) DESC LIMIT 1) AS doctor_principal
-                  FROM tratamientos t
-                  JOIN cita_tratamiento ct ON t.id = ct.id_tratamiento
+                  FROM cita_tratamiento ct
                   JOIN citas c ON ct.id_cita = c.id
                  WHERE " . self::wherePeriodo('c');
 
@@ -703,7 +701,7 @@ final class ReportesM
             $sql .= " AND c.id_consultorio = :id_consultorio";
             $params[':id_consultorio'] = $id_consultorio;
         }
-        $sql .= " GROUP BY t.id, t.nombre ORDER BY cantidad_usos DESC";
+        $sql .= " GROUP BY ct.id_tratamiento, ct.nombre ORDER BY cantidad_usos DESC";
 
         try {
             $stmt = self::pdo()->prepare($sql);
@@ -723,7 +721,7 @@ final class ReportesM
 
         $sql = "SELECT co.id AS id_consultorio,
                        co.nombre AS nombre_consultorio,
-                       t.id, t.nombre,
+                       t.id, COALESCE(ct.nombre,t.nombre) AS nombre,
                        COUNT(DISTINCT c.id_paciente) AS cantidad_pacientes
                   FROM tratamientos t
                   LEFT JOIN cita_tratamiento ct ON ct.id_tratamiento = t.id
@@ -740,7 +738,7 @@ final class ReportesM
             $sql .= " AND co.id = :id_consultorio";
             $params[':id_consultorio'] = $id_consultorio;
         }
-        $sql .= " GROUP BY co.id, t.id, t.nombre, co.nombre
+        $sql .= " GROUP BY co.id, t.id, ct.nombre, t.nombre, co.nombre
                   ORDER BY co.nombre ASC, cantidad_pacientes DESC";
 
         try {
@@ -1082,17 +1080,15 @@ final class ReportesM
             $stmt->execute([':id' => $id_paciente, ':desde' => $desde, ':hasta' => $hasta]);
             $perfil['doctores_frecuentes'] = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-            // FIX ONLY_FULL_GROUP_BY: t.nombre agregado al GROUP BY
             $stmt = $pdo->prepare(
-                "SELECT t.nombre AS tratamiento, COUNT(*) AS total
+                "SELECT ct.nombre AS tratamiento, COUNT(*) AS total
                    FROM cita_tratamiento ct
-                   JOIN tratamientos t ON ct.id_tratamiento = t.id
                    JOIN citas c ON ct.id_cita = c.id
                   WHERE c.id_paciente = :id
                     AND c.estado = 'Completada'
                     AND c.inicio >= :desde
                     AND c.inicio <  DATE_ADD(:hasta, INTERVAL 1 DAY)
-                  GROUP BY ct.id_tratamiento, t.nombre
+                  GROUP BY ct.id_tratamiento, ct.nombre
                   ORDER BY total DESC"
             );
             $stmt->execute([':id' => $id_paciente, ':desde' => $desde, ':hasta' => $hasta]);
@@ -1149,12 +1145,11 @@ final class ReportesM
                 "SELECT c.id, c.inicio, c.fin, c.estado,
                         CONCAT(d.nombre, ' ', d.apellido) AS doctor,
                         co.nombre AS consultorio,
-                        GROUP_CONCAT(t.nombre SEPARATOR ', ') AS tratamientos
+                        GROUP_CONCAT(ct.nombre SEPARATOR ', ') AS tratamientos
                    FROM citas c
                    LEFT JOIN doctores d          ON c.id_doctor = d.id
                    LEFT JOIN consultorios co     ON c.id_consultorio = co.id
                    LEFT JOIN cita_tratamiento ct ON c.id = ct.id_cita
-                   LEFT JOIN tratamientos t      ON ct.id_tratamiento = t.id
                   WHERE c.id_paciente = :id
                     AND c.inicio >= :desde
                     AND c.inicio <  DATE_ADD(:hasta, INTERVAL 1 DAY)
@@ -1236,15 +1231,14 @@ final class ReportesM
             $stats = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
             $stmt = $pdo->prepare(
-                "SELECT t.nombre, COUNT(ct.id_cita) AS frecuencia
+                "SELECT ct.nombre, COUNT(ct.id_cita) AS frecuencia
                    FROM cita_tratamiento ct
                    JOIN citas c        ON c.id = ct.id_cita
-                   JOIN tratamientos t ON ct.id_tratamiento = t.id
                   WHERE c.id_doctor = :id
                     AND c.estado = 'Completada'
                     AND c.inicio >= :desde
                     AND c.inicio <  DATE_ADD(:hasta, INTERVAL 1 DAY)
-                  GROUP BY ct.id_tratamiento, t.nombre
+                  GROUP BY ct.id_tratamiento, ct.nombre
                   ORDER BY frecuencia DESC LIMIT 5"
             );
             $stmt->execute([':id' => $id_doctor, ':desde' => $desde, ':hasta' => $hasta]);

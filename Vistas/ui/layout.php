@@ -63,7 +63,7 @@
             'registro','estado','codigo','coseguro','motivo','evolucion','peso','talla','presion','tratamiento',
             'medicamento','presentacion','indicaciones','nota','comprobante','generico','descripcion','cronico','observaciones','decision','resultado','referencia','medicacion','afiliacion'];
         if (($_POST['accion']??null)==='reservar') {
-            $campos = ['accion','id','version','paciente','doctor','sede','fecha','duracion','cobertura'];
+            $campos = ['accion','id','version','paciente','doctor','sede','fecha','duracion','cobertura','practica'];
         }
         $valores = array_filter(array_intersect_key($_POST,array_flip($campos)), 'is_string');
     ?>

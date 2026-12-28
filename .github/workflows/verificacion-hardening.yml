@@ -1,9 +1,9 @@
 name: Verificación aislada Clínica
 on:
   push:
-    branches: [hardening/produccion]
+    branches: [definitiva, hardening/produccion]
   pull_request:
-    branches: [mejoras/gestion-clinica-ar]
+    branches: [definitiva, mejoras/gestion-clinica-ar]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,3 +23,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: bash -n deploy/backup.sh
       - run: bash tests/verificar.sh
+      - name: Comprobar avisos de seguridad de las dependencias
+        run: |
+          docker run --rm -v "$PWD/composer.json:/app/composer.json:ro" \
+            -v "$PWD/composer.lock:/app/composer.lock:ro" \
+            composer:2 audit --locked --no-dev --no-interaction --no-plugins

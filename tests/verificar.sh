@@ -45,9 +45,13 @@ sqlEnsayo fase1_ensayo < tests/migracion.sql
 sqlEnsayo fase1_ensayo < database/002_gestion.sql
 sqlEnsayo fase1_ensayo < database/004_medicamentos.sql
 sqlEnsayo fase1_ensayo < database/005_recordatorios.sql
+sqlEnsayo fase1_ensayo < database/006_continuidad.sql
 sqlEnsayo fase1_ensayo <<'SQL'
 DELIMITER $$
 BEGIN NOT ATOMIC
+    UPDATE tratamientos SET nombre='Nuevo nombre' WHERE nombre='Práctica previa';
+    IF (SELECT COUNT(*) FROM cita_tratamiento WHERE id_cita=3 AND nombre='Práctica previa')<>1
+    THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Se perdió el nombre histórico de la práctica.'; END IF;
     IF (SELECT COUNT(*) FROM medicamento_presentaciones mp JOIN farmacos f ON f.id=mp.id_farmaco
         WHERE mp.activo=1 AND f.activo=1 AND f.estado='aprobado' AND mp.estado='aprobado')<>1
        OR (SELECT COUNT(*) FROM catalogo_propuestas)<>0
@@ -95,7 +99,7 @@ for extension in css js; do
     recurso="Vistas/ui/assets/panel/adminlte.min.$extension"
     curl -fsS "http://127.0.0.1:$PUERTO/clinica/$recurso" | cmp - "$recurso"
 done
-for recorrido in temas perfiles atencion recorrido operacion equipo documentos medicacion; do
+for recorrido in temas perfiles continuidad atencion recorrido operacion equipo documentos medicacion; do
     echo "Probando $recorrido"
     node "tests/$recorrido.cjs"
 done

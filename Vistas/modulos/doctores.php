@@ -86,9 +86,17 @@ $lista_consultorios = $consultoriosControlador->ObtenerListaConsultoriosC();
                                     <?= icono('briefcase-medical') ?>
                                 </button>
 
-                                <button class="btn btn-danger btn-sm btn-eliminar-doctor"
+                                <?php if (in_array($value['estado'],['Activo','Bloqueado'],true)): ?>
+                                <button class="btn btn-outline-secondary btn-sm btn-acceso-doctor"
+                                        data-id="<?= $value['id'] ?>" data-abiertas="<?= (int)$value['abiertas'] ?>"
+                                        data-nombre="<?= h($value['nombre'].' '.$value['apellido']) ?>"
+                                        data-accion="<?= $value['estado']==='Activo'?'suspenderAcceso':'reactivarAcceso' ?>">
+                                    <?= $value['estado']==='Activo'?'Suspender acceso':'Reactivar acceso' ?>
+                                </button>
+                                <?php endif ?>
+                                <button class="btn btn-danger btn-sm btn-eliminar-doctor" data-abiertas="<?= (int)$value['abiertas'] ?>"
                                         data-id="<?= $value["id"] ?>" 
-                                        data-nombre="<?= htmlspecialchars($value['nombre'].' '.$value['apellido']) ?>" title="Eliminar Doctor">
+                                        data-nombre="<?= htmlspecialchars($value['nombre'].' '.$value['apellido']) ?>" title="Dar de baja">
                                     <?= icono('trash') ?>
                                 </button>
                             </div>

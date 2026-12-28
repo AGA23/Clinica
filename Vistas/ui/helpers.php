@@ -18,6 +18,11 @@ function simboloClinica(): string {
 function marca(): string {
     return '<span class="marca" aria-hidden="true">'.simboloClinica().'</span>';
 }
+function contactoRecepcion(?array $turno, ?string $correo): string {
+    $datos = array_filter([$turno['telefono_sede']??null, $turno['direccion_sede']??null, $correo]);
+    return $datos ? '<p>Recepción · '.h(implode(' · ',$datos)).'</p>' : '';
+}
+
 function oculto(string $campo, mixed $valor): string {
     return '<input type="hidden" name="'.h($campo).'" value="'.h($valor).'">';
 }

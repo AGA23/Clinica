@@ -142,6 +142,15 @@ try {
     sesion($uid['Secretario'],'Secretario',1,$sede+1);
     rechaza(fn()=>$agenda->turno($turno),'recepción de otra sede','dominio');
     sesion($uid['Secretario'],'Secretario',1,$sede);
+    $rechazada=$db->insertar("INSERT INTO citas(id_doctor,id_consultorio,id_paciente,inicio,fin,modificado_por,id_cobertura_aplicada)
+        VALUES(?,?,?,TIMESTAMP(CURDATE(),'11:00:00'),TIMESTAMP(CURDATE(),'11:30:00'),?,?)",
+        [$doctor,$sede,$id,$uid['Secretario'],$obras->disponibles($id,$hoy)[0]['id']]);
+    $agenda->verificar(datos(['id'=>$rechazada,'version'=>1,'estado'=>'Rechazada']));
+    $llegada=['id'=>$rechazada,'version'=>2];
+    rechaza(fn()=>$agenda->cambiar(datos($llegada),'recibir'),'llegada sin revisar el rechazo','dominio');
+    $agenda->cambiar(datos($llegada+['revisar_rechazo'=>1]),'recibir');
+    comprobar($agenda->turno($rechazada)['autorizacion']==='Rechazada' && $agenda->turno($rechazada)['estado']==='En Espera',
+        'la llegada confirmada mantiene el rechazo visible');
     $agenda->cambiar(datos(['id'=>$turno,'version'=>1]),'recibir');
     $agenda->cambiarCobertura(datos(['id'=>$turno,'version'=>2,'cobertura'=>$obras->disponibles($id,$hoy)[0]['id']]));
     comprobar($agenda->turno($turno)['estado']==='En Espera','recepción conserva la llegada al cambiar la cobertura');
@@ -150,9 +159,39 @@ try {
     $db->consulta("INSERT INTO atenciones_medicas(id_cita,observaciones) VALUES(?,'Observación previa')",[$turno]);
     $cierre=['id'=>$turno,'version'=>4,'evolucion'=>'Consulta ficticia','peso'=>'70.12','talla'=>171,'presion'=>'120/80','indicaciones'=>'Texto ficticio'];
     rechaza(fn()=>$agenda->cambiar(datos($cierre),'finalizar'),'indicaciones sin medicamento','dominio');
-    $trat=$db->insertar('INSERT INTO tratamientos(nombre) VALUES(?)',[$nombre]);
+    $trat=$db->insertar('INSERT INTO tratamientos(nombre,duracion_minutos) VALUES(?,45)',[$nombre]);
     $db->consulta('INSERT INTO doctor_tratamiento(id_doctor,id_tratamiento) VALUES(?,?)',[$doctor,$trat]);
+    rechaza(fn()=>$agenda->practica($trat,$doctor,$sede),'práctica sin asignación a la sede','dominio');
     $db->consulta('INSERT INTO consultorio_tratamiento(id_consultorio,id_tratamiento) VALUES(?,?)',[$sede,$trat]);
+    sesion($uid['Paciente'],'Paciente',$id);
+    $db->consulta("UPDATE usuarios SET estado='Activo' WHERE id=?",[$uid2]);
+    $programada=['practica'=>$trat,'nombre_practica'=>$nombre,'duracion'=>45,'cobertura'=>'particular']+$reserva;
+    rechaza(fn()=>$agenda->reservar(datos(['doctor'=>$prof2,'sede'=>$sede2]+$programada)),'combinación sin asignación','dominio');
+    rechaza(fn()=>$agenda->reservar(datos(['duracion'=>30]+$programada)),'duración distinta del catálogo','dominio');
+    rechaza(fn()=>$agenda->reservar(datos(['nombre_practica'=>'Anterior']+$programada)),'cambio de nombre durante la reserva','dominio');
+    $agenda->reservar(datos($programada));
+    $futura=array_column($agenda->misTurnos('proximos'),null,'id_practica')[$trat];
+    comprobar($futura['practica_programada']===$nombre && strtotime($futura['fin'])-strtotime($futura['inicio'])===2700,
+        'reserva por práctica durante 45 minutos en el portal');
+    $mover=['id'=>$futura['id'],'version'=>1,'hora'=>'11:00'];
+    rechaza(fn()=>$agenda->reservar(datos($mover+$reserva)),'reprogramar sin conservar la práctica','dominio');
+    $agenda->reservar(datos($mover+$programada));
+    comprobar($agenda->turno($futura['id'])['id_practica']===$trat,'reprogramación con la misma práctica');
+    $db->consulta('INSERT INTO doctor_tratamiento(id_doctor,id_tratamiento) VALUES(?,?)',[$prof2,$trat]);
+    $db->consulta('INSERT INTO consultorio_tratamiento(id_consultorio,id_tratamiento) VALUES(?,?)',[$sede2,$trat]);
+    $db->consulta("UPDATE usuarios SET estado='Bloqueado' WHERE id=?",[$uid['Doctor']]);
+    comprobar(!$agenda->turno($futura['id'])['profesional_activo'],'alerta por suspensión del profesional');
+    $sustitutos=$agenda->practicas($agenda->profesionales())[$trat]['pares'];
+    comprobar($sustitutos===[$prof2.'-'.$sede2],'solo se ofrece reemplazo habilitado');
+    $agenda->reservar(datos(['version'=>2,'doctor'=>$prof2,'sede'=>$sede2]+$mover+$programada));
+    $actual=$agenda->turno($futura['id']);
+    comprobar($actual['profesional_activo'] && $actual['id_doctor']===$prof2 && $actual['id_practica']===$trat,
+        'cambio de profesional sin perder el turno ni la práctica');
+    $db->consulta("UPDATE usuarios SET estado='Activo' WHERE id=?",[$uid['Doctor']]);
+    $historia->informar(datos(['tipo'=>'antecedente','nombre'=>$nombre]));
+    $condicion=$historia->condiciones($id)[0]['id_condicion'];
+    $db->consulta('INSERT INTO paciente_condicion(id_paciente,id_condicion) VALUES(?,?)',[$otro,$condicion]);
+    sesion($uid['Doctor'],'Doctor',$doctor);
     $practica=array_column($historia->tratamientos($sede),null,'id')[$trat];
     comprobar($practica['profesional'] && $practica['sede'],'tratamiento asignado al profesional y sede');
     $meds = new Medicamentos($db);
@@ -171,7 +210,6 @@ try {
     $meds->revisar(datos(['id'=>$rechazo,'decision'=>'Rechazada','motivo'=>'Datos insuficientes']));
     rechaza(fn()=>$meds->revisar(datos(['id'=>$rechazo,'decision'=>'Aprobada'])),'segunda decisión sobre una propuesta','dominio');
     rechaza(fn()=>$db->consulta("UPDATE catalogo_propuestas SET motivo='nuevo' WHERE id=?",[$rechazo]),'decisión sellada en MariaDB');
-    $db->consulta("UPDATE usuarios SET estado='Activo' WHERE id=?",[$uid2]);
     sesion($uid2,'Doctor',$prof2);
     $meds->revisar(datos(['id'=>$primera,'decision'=>'Aprobada']));
     $mp=$db->fila('SELECT id_presentacion FROM catalogo_propuestas WHERE id=?',[$primera])['id_presentacion'];
@@ -184,12 +222,30 @@ try {
     $db->consulta('UPDATE farmacos SET activo=0 WHERE id=?',[$farmaco]);
     rechaza(fn()=>$agenda->cambiar(datos($cierre+['presentacion'=>$mp]),'finalizar'),'medicación de baja','dominio');
     $db->consulta('UPDATE farmacos SET activo=1 WHERE id=?',[$farmaco]);
-    $agenda->cambiar(datos($cierre+['presentacion'=>$mp,'tratamiento'=>$trat]),'finalizar');
+    $fin=array_map('strval',$cierre+['presentacion'=>$mp,'tratamiento'=>$trat]);
+    $agenda->cambiar(new Entrada($fin+['verificados'=>[(string)$condicion]]),'finalizar');
+    $verificados=$db->lista('SELECT id_paciente,verificado_por FROM paciente_condicion
+        WHERE id_condicion=? AND fecha_verificacion IS NOT NULL',[$condicion]);
+    comprobar($verificados===[['id_paciente'=>$id,'verificado_por'=>$doctor]],'verificación limitada al titular y al médico de la consulta');
     $visita=$historia->consultar()[0];
     comprobar($visita['observaciones']==="Observación previa\nConsulta ficticia",'conserva observaciones preexistentes');
     comprobar(str_contains($visita['medicamentos'],'Texto ficticio'),'conserva indicaciones');
     comprobar(str_contains($visita['medicamentos'],'Prueba ficticia'),'historia con presentación registrada');
     comprobar($visita['tratamientos']===$nombre,'historia con tratamiento');
+    $db->consulta('UPDATE tratamientos SET nombre=? WHERE id=?',[$nombre.' editado',$trat]);
+    comprobar($historia->consultar()[0]['tratamientos']===$nombre,'el catálogo no modifica la historia cerrada');
+    comprobar($db->fila('SELECT nombre FROM cita_tratamiento WHERE id_cita=?',[$turno])['nombre']===$nombre,
+        'el informe conserva la práctica realizada');
+    rechaza(fn()=>$db->consulta("UPDATE practica_cerrada SET nombre='otro' WHERE nombre=?",[$nombre]),'nombre de la práctica sellado');
+    sesion($uid['Administrador'],'Administrador',1);
+    $informe=ReportesM::AnalisisDetalladoTratamientos($hoy,$hoy,$sede);
+    comprobar($informe[0]['tratamiento']===$nombre && (int)$informe[0]['cantidad_usos']===1,
+        'análisis de uso con la denominación original');
+    $detalle=ReportesM::ObtenerPerfilCompletoPaciente($id,$hoy,$hoy);
+    comprobar(array_column($detalle['citas'],'tratamientos','id')[$turno]===$nombre,'detalle histórico del paciente');
+    $detalle=ReportesM::ObtenerPerfilCompletoDoctorReportes($doctor,$hoy,$hoy);
+    comprobar($detalle['tratamientos_frecuentes'][0]['nombre']===$nombre,'detalle histórico del profesional');
+    sesion($uid['Doctor'],'Doctor',$doctor);
     [$lineas,$opciones] = $gestiones->opciones($visita['id']);
     comprobar(count($lineas)===1 && count($opciones)===1,'gestión limitada a presentaciones y afiliaciones vigentes');
     $solicitar=['atencion'=>$visita['id'],'medicacion'=>$lineas[0]['id'],'afiliacion'=>$opciones[0]['id'],'confirmado'=>1];
@@ -243,6 +299,7 @@ try {
     comprobar($historia->consultar()===[],'el perfil de otro paciente no ve la atención');
     sesion($uid['Paciente'],'Paciente',$id);
     comprobar(count($historia->consultar()[0]['anexos'])===1,'el titular ve el anexo');
+    comprobar(in_array($turno,array_column($agenda->misTurnos('hoy'),'id'),true),'consulta cerrada visible hoy en Mis turnos');
     $historia->copia(datos([]),false);
     rechaza(fn()=>$historia->copia(datos([]),false),'solicitud pendiente duplicada','23000');
     comprobar((bool)$db->fila('SELECT id FROM historial_cambios_citas WHERE id_cita=? AND hash_fila IS NOT NULL AND id_sesion IS NULL',[$turno]),'auditoría sin ID de sesión');

@@ -116,7 +116,9 @@ final class Aplicacion
                 };
             }
         }
-        $clinica = $db->fila('SELECT intro FROM inicio WHERE id=1')['intro'] ?? 'Clínica';
+        $institucion = $db->fila('SELECT intro,correo FROM inicio WHERE id=1');
+        $clinica = $institucion['intro'] ?? 'Clínica';
+        $correoClinica = filter_var($institucion['correo'] ?? '',FILTER_VALIDATE_EMAIL) ?: null;
         try {
             require VIEWS_PATH.'ui/layout.php';
         } catch (DomainException) {
@@ -205,7 +207,11 @@ final class Aplicacion
             if ($accion==='horarios') {
                 $id = $e->id('id',false);
                 $paciente = $id ? $agenda->turno($id)['id_paciente'] : $e->id('paciente',false);
-                $datos = $agenda->horarios($e->id('doctor'),$e->id('sede'),$e->fecha('fecha'),$e->id('duracion'),$id,$paciente);
+                $doctor = $e->id('doctor');
+                $sede = $e->id('sede');
+                $practica = $e->id('practica',false);
+                $duracion = $practica ? (int)$agenda->practica($practica,$doctor,$sede)['minutos'] : $e->id('duracion');
+                $datos = $agenda->horarios($doctor,$sede,$e->fecha('fecha'),$duracion,$id,$paciente);
             } elseif ($accion==='buscar') {
                 Sesion::exigir(Sesion::RECEPCION);
                 $datos = (new Pacientes($this->db))->buscar($e->texto('buscar',100,true),1);

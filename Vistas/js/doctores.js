@@ -223,31 +223,35 @@ $(document).ready(function () {
     });
 
     // =========================================================================
-    // 5. ELIMINAR DOCTOR
-    // =========================================================================
-    $(document).on('click', '.btn-eliminar-doctor', function() {
-        const id = $(this).data('id');
-        const nombre = $(this).data('nombre');
-
-        Swal.fire({
-            title: '¿Eliminar Doctor?',
-            text: `Se borrará permanentemente a ${nombre}.`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.post(PATH + 'Ajax/doctoresA.php?action=eliminar', { id_doctor: id }, function(res) {
-                    if (res.success) {
-                        Swal.fire('¡Eliminado!', '', 'success').then(() => { location.reload(); });
-                    } else {
-                        Swal.fire('Error', res.error, 'error');
-                    }
-                }, 'json');
-            }
+    // La suspensión revoca el acceso sin borrar la agenda ni el historial.
+    $(document).on('click', '.btn-eliminar-doctor, .btn-acceso-doctor', async function() {
+        const {id, nombre, abiertas, accion = 'eliminar'} = this.dataset;
+        const baja = accion === 'eliminar';
+        const suspender = accion === 'suspenderAcceso';
+        if (baja && Number(abiertas)) {
+            const resultado = await Swal.fire({
+                title: 'Hay turnos abiertos',
+                text: nombre + ' tiene ' + abiertas + ' turnos por resolver. Para cortar el acceso de inmediato usá Suspender acceso.',
+                icon: 'warning', showCancelButton: true, confirmButtonText: 'Ver turnos', cancelButtonText: 'Cerrar'
+            });
+            if (resultado.isConfirmed) location.href = PATH + 'calendario?pendientes=' + id;
+            return;
+        }
+        const titulo = baja ? 'Dar de baja' : suspender ? 'Suspender acceso' : 'Reactivar acceso';
+        const aviso = baja ? 'Se desactivará la cuenta y se conservará el historial.' :
+            suspender ? 'Se cerrarán sus sesiones. Tiene ' + abiertas + ' turnos abiertos. Coordiná su continuidad con recepción.' :
+                'El profesional podrá volver a ingresar y recibir reservas.';
+        const resultado = await Swal.fire({
+            title: titulo, text: nombre + '. ' + aviso, icon: 'warning', showCancelButton: true,
+            confirmButtonText: titulo, cancelButtonText: 'Cancelar'
         });
+        if (!resultado.isConfirmed) return;
+        try {
+            const res = await $.post(PATH + 'Ajax/doctoresA.php?action=' + accion, {id_doctor:id}, null, 'json');
+            if (res.success) location.reload();
+            else Swal.fire('No se pudo realizar el cambio', res.error, 'error');
+        } catch (e) {
+            Swal.fire('Revisá el estado de la cuenta', e.responseJSON?.error || 'Actualizá la lista antes de volver a intentar.', 'error');
+        }
     });
-
 });

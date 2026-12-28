@@ -521,3 +521,10 @@ dl:not(.pares) dt{margin-top:16px}dl:not(.pares){margin-bottom:20px}
     .farmacia .entidad>summary .estado{justify-self:start;grid-column:1}
     .farmacia .entidad>summary>.ico:last-child{grid-area:1/2/3/3}
 }
+
+/* Navegación de turnos y confirmaciones clínicas */
+.periodos {display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}
+.periodos a {border-radius:8px;color:var(--tinta);padding:8px 11px;font-weight:650}
+.periodos [aria-current] {background:var(--primario);color:var(--sobre-primario)}
+.formulario label.revision,.confirmar-rechazo {display:flex;flex-direction:row;align-items:center;gap:10px;margin:8px 0 12px}
+.formulario .revision input[type=checkbox],.confirmar-rechazo input[type=checkbox] {width:20px;height:20px;min-height:0;flex:none;accent-color:var(--primario)}

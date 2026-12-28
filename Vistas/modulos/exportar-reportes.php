@@ -17,6 +17,12 @@ if (isset($_POST['generar_reporte_mensual'])) {
 $anio_seleccionado   = filter_input(INPUT_GET, 'anio', FILTER_SANITIZE_NUMBER_INT) ?: date('Y');
 $reportes_guardados  = ReportesM::ObtenerReportesMensualesGuardados($anio_seleccionado);
 $consultorios_filtro = ReportesM::ObtenerListaConsultorios();
+$desde = $get->fecha('fecha_desde', false) ?? date('Y-m-01');
+$hasta = $get->fecha('fecha_hasta', false) ?? date('Y-m-d');
+$sede = $get->id('id_consultorio', false);
+if ($sede && !in_array($sede, array_column($consultorios_filtro, 'id'))) {
+    throw new DomainException('Sede no disponible para exportación.');
+}
 
 // Helper para meses en español
 $meses_espanol = [
@@ -52,12 +58,12 @@ $meses_espanol = [
 
             <div class="mb-3" style="margin:5px;">
                 <label>Desde:</label>
-                <input type="date" id="export-fecha-desde" class="form-control" value="<?= date('Y-m-01') ?>">
+                <input type="date" id="export-fecha-desde" class="form-control" value="<?= h($desde) ?>">
             </div>
 
             <div class="mb-3" style="margin:5px;">
                 <label>Hasta:</label>
-                <input type="date" id="export-fecha-hasta" class="form-control" value="<?= date('Y-m-d') ?>">
+                <input type="date" id="export-fecha-hasta" class="form-control" value="<?= h($hasta) ?>">
             </div>
 
             <div class="mb-3" style="margin:5px;">
@@ -65,7 +71,7 @@ $meses_espanol = [
                 <select id="export-id-consultorio" class="form-control">
                     <option value="">-- Todos los Consultorios --</option>
                     <?php if(!empty($consultorios_filtro)): foreach($consultorios_filtro as $c): ?>
-                        <option value="<?= $c['id'] ?>">
+                        <option value="<?= (int)$c['id'] ?>" <?= (int)$c['id']===$sede?'selected':'' ?>>
                             <?= htmlspecialchars($c['nombre']) ?>
                         </option>
                     <?php endforeach; endif; ?>

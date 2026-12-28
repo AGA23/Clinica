@@ -127,6 +127,28 @@ document.querySelectorAll('[data-cambiar-cobertura]').forEach(detalle => {
     });
 });
 const reserva = document.getElementById('form-turno');
+// Mantener juntas las combinaciones de profesional y sede, incluso si se repite el médico.
+const profesionales = reserva ? Array.from(reserva.elements.doctor.options) : [];
+const duraciones = reserva ? Array.from(reserva.elements.duracion.options) : [];
+let duracionGeneral = reserva?.elements.duracion.value;
+function elegirPractica() {
+    const f = reserva.elements;
+    const practica = f.practica.selectedOptions[0];
+    const pares = new Set(practica.dataset.pares?.split(','));
+    const actual = f.doctor.selectedOptions[0];
+    const opciones = profesionales.filter(o => !practica.value || pares.has(o.value+'-'+o.dataset.sede));
+    f.doctor.replaceChildren(...opciones);
+    if (opciones.includes(actual)) actual.selected = true;
+    f.nombre_practica.value = practica.dataset.nombre || '';
+    const minutos = practica.dataset.minutos;
+    if (duraciones.includes(f.duracion.selectedOptions[0])) duracionGeneral = f.duracion.value;
+    if (minutos) {
+        f.duracion.replaceChildren(new Option(minutos+' minutos',minutos));
+    } else {
+        f.duracion.replaceChildren(...duraciones);
+        f.duracion.value = duracionGeneral;
+    }
+}
 let solicitud = 0;
 async function actualizarReserva() {
     if (!reserva) return;
@@ -148,7 +170,7 @@ async function actualizarReserva() {
     }
     try {
         const [horarios,planes] = await Promise.all([
-            pedir({accion:'horarios',paciente:f.paciente.value,doctor:f.doctor.value,sede:f.sede.value,fecha:f.fecha.value,duracion:f.duracion.value,id:f.id?.value||''}),
+            pedir({accion:'horarios',practica:f.practica.value,paciente:f.paciente.value,doctor:f.doctor.value,sede:f.sede.value,fecha:f.fecha.value,duracion:f.duracion.value,id:f.id?.value||''}),
             f.paciente.value ? pedir({accion:'afiliaciones',paciente:f.paciente.value,fecha:f.fecha.value}) : []
         ]);
         if (solicitud !== n) return;
@@ -162,11 +184,16 @@ async function actualizarReserva() {
     } catch {
         if (n!==solicitud) return;
         f.hora.replaceChildren(new Option('Consulta no disponible',''));
-        mensaje.textContent = 'No se pudieron cargar las opciones. Revisá tu conexión y la sesión.';
+        mensaje.textContent = 'No se pudieron cargar las opciones. Revisá la conexión o actualizá la agenda si cambió la práctica.';
         reserva.querySelector('[data-reintentar]').hidden = false;
     }
 }
 if (reserva) {
+    elegirPractica();
+    reserva.elements.practica.addEventListener('change', () => {
+        elegirPractica();
+        actualizarReserva();
+    });
     reserva.querySelector('[data-reintentar]').addEventListener('click',actualizarReserva);
     for (const campo of ['paciente','doctor','fecha','duracion']) reserva.elements[campo].addEventListener('change',actualizarReserva);
     let espera, consulta=0;
@@ -206,6 +233,10 @@ if (reintento) {
             (form.elements.namedItem(k)?.value || '') === (valores[k] || ''))) continue;
         if (form === reserva) {
             const f = form.elements;
+            if (valores.practica && Array.from(f.practica.options).some(o => o.value === valores.practica)) {
+                f.practica.value = valores.practica;
+                elegirPractica();
+            }
             const profesional = Array.from(f.doctor.options).find(o =>
                 o.value === valores.doctor && o.dataset.sede === valores.sede);
             if (!profesional || f.paciente.value !== valores.paciente) continue;

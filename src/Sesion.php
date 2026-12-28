@@ -28,7 +28,7 @@ final class Sesion
         if (!empty($_SESSION['Ingresar'])) {
             $vencida = time() - ($_SESSION['ultima'] ?? 0) > 1800 || time() - ($_SESSION['creada'] ?? 0) > 28800;
             $usuario = $vencida ? null : self::cuenta('u.id', $_SESSION['id']);
-            if (!$usuario || $usuario['rol'] !== $rol || $usuario['perfil'] != ($_SESSION['perfil'] ?? null)
+            if (!$usuario || $usuario['rol'] !== $rol || $usuario['version_acceso'] !== ($_SESSION['version_acceso'] ?? null) || $usuario['perfil'] != ($_SESSION['perfil'] ?? null)
                 || !hash_equals($_SESSION['credencial'] ?? '', hash('sha256', $usuario['clave']))) {
                 self::limpiar();
                 $rol = '';
@@ -62,7 +62,7 @@ final class Sesion
     private static function cuenta(string $campo, string|int $id): ?array
     {
         return (new Db(\ConexionBD::getInstancia()))->fila(
-            "SELECT u.id,u.usuario,u.clave,u.rol,s.id_consultorio,
+            "SELECT u.id,u.usuario,u.clave,u.version_acceso,u.rol,s.id_consultorio,
               COALESCE(a.id,s.id,d.id,p.id) perfil, COALESCE(a.nombre,s.nombre,d.nombre,p.nombre) nombre,
               COALESCE(a.apellido,s.apellido,d.apellido,p.apellido) apellido, COALESCE(a.foto,s.foto,d.foto,p.foto) foto
              FROM usuarios u

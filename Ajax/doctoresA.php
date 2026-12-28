@@ -133,6 +133,8 @@ if (!is_string($accion) || $accion === '') {
 $accionesValidas = [
     'obtener',
     'eliminar',
+    'suspenderAcceso',
+    'reactivarAcceso',
     'obtenerHorariosConLimites',
     'guardarHorarios',
     'obtenerTratamientosParaAsignar',
@@ -166,6 +168,17 @@ try {
             }
             responder(200, $controlador->ObtenerDoctorAjaxC($id, $rol_sesion, $id_consultorio_ses));
         }
+
+        case 'suspenderAcceso':
+        case 'reactivarAcceso':
+            $id = leerInt('id_doctor');
+            if (!$id) responder(400, ['success'=>false,'error'=>'Profesional inválido.']);
+            try {
+                DoctoresM::cambiarAcceso($id, $accion==='suspenderAcceso');
+                responder(200, ['success'=>true]);
+            } catch (DomainException $e) {
+                responder(409, ['success'=>false,'error'=>$e->getMessage()]);
+            }
 
         case 'eliminar': {
             $id = leerInt('id_doctor');

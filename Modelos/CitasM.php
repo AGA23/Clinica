@@ -61,10 +61,7 @@ class CitasM {
                            co.nombre    AS nombre_consultorio,
                            co.direccion AS direccion_consultorio,
                            (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ')
-                            FROM atenciones_medicas am
-                            JOIN atencion_tratamiento atrat ON am.id = atrat.id_atencion
-                            JOIN tratamientos t ON atrat.id_tratamiento = t.id
-                            WHERE am.id_cita = c.id) AS tratamientos
+                            FROM cita_tratamiento t WHERE t.id_cita = c.id) AS tratamientos
                     FROM " . self::TABLA . " c
                     LEFT JOIN doctores     d  ON d.id  = c.id_doctor
                     LEFT JOIN consultorios co ON co.id = c.id_consultorio
@@ -485,7 +482,7 @@ class CitasM {
                            CONCAT(d.nombre, ' ', d.apellido) AS doctor_atendio,
                            co.nombre AS nombre_consultorio,
                            am.observaciones,
-                           (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ') FROM atencion_tratamiento at JOIN tratamientos t ON at.id_tratamiento = t.id WHERE at.id_atencion = am.id) AS tratamientos_aplicados,
+                           (SELECT GROUP_CONCAT(t.nombre SEPARATOR ', ') FROM cita_tratamiento t WHERE t.id_cita = c.id) AS tratamientos_aplicados,
                            cert.uuid AS certificado_uuid, rec.uuid AS receta_uuid, ord.uuid AS orden_uuid
                     FROM " . self::TABLA . " c
                     LEFT JOIN pacientes p ON p.id = c.id_paciente
@@ -547,12 +544,7 @@ class CitasM {
                         con.nombre AS consultorio,
                         COALESCE(c.obra_social_snapshot, 'Particular') AS cobertura,
                         c.plan_snapshot AS plan_cobertura,
-                        -- Calculamos la duración total estimando tratamientos o 30 min base
-                        (SELECT COALESCE(SUM(tr.duracion_minutos), 30) 
-                         FROM atenciones_medicas am 
-                         JOIN atencion_tratamiento atrat ON am.id = atrat.id_atencion
-                         JOIN tratamientos tr ON atrat.id_tratamiento = tr.id
-                         WHERE am.id_cita = c.id) AS duracion_minutos
+                        TIMESTAMPDIFF(MINUTE,c.inicio,c.fin) AS duracion_minutos
                     FROM " . self::TABLA . " c
                     JOIN pacientes     p   ON p.id   = c.id_paciente AND p.eliminado_en IS NULL
                     JOIN doctores      d   ON d.id   = c.id_doctor AND d.eliminado_en IS NULL

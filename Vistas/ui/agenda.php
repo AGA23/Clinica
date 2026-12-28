@@ -4,7 +4,36 @@ $inicio = $url==='inicio';
 $fecha = $inicio ? $hoy : ($get->fecha('fecha',false) ?? $hoy);
 $portal = $rol==='Paciente';
 $historial = $url==='historial';
-$turnos = $historial || ($portal && $inicio) ? $agenda->proximos($historial) : $agenda->dia($fecha);
+$periodos = ['hoy'=>'Hoy','proximos'=>'Próximos','anteriores'=>'Anteriores'];
+$periodo = $historial ? ($get->texto('periodo',15) ?? 'hoy') : 'inicio';
+if ($historial && !isset($periodos[$periodo])) throw new DomainException('Período no válido.');
+$pagina = $historial ? ($get->id('pagina',false) ?? 1) : 1;
+$pendientes = ($recepcion && $url==='calendario') ? $get->id('pendientes',false) : null;
+$alertas = ($inicio && $recepcion) ? $agenda->sinProfesional() : [];
+$mas = false;
+if ($portal && ($historial || $inicio)) {
+    $turnos = $agenda->misTurnos($periodo,$pagina);
+    $mas = count($turnos)>25;
+    $turnos = array_slice($turnos,0,$inicio?3:25);
+} elseif ($pendientes) {
+    $turnos = $agenda->pendientes($pendientes);
+} else {
+    $turnos = $agenda->dia($fecha);
+    if ($inicio) {
+        // La portada es la cola de trabajo. El calendario conserva el día completo.
+        $prioridad = $recepcion ? ['Pendiente'=>1,'En Espera'=>2,'En Curso'=>3] : ['En Curso'=>1,'En Espera'=>2];
+        $turnos = array_filter($turnos,static fn($t)=>isset($prioridad[$t['estado']]));
+        usort($turnos,static fn($a,$b)=>$prioridad[$a['estado']] <=> $prioridad[$b['estado']]);
+    }
+}
+$tituloLista = match (true) {
+    $historial => $periodos[$periodo],
+    (bool)$pendientes => 'Turnos abiertos',
+    !$inicio => 'Turnos del día',
+    $portal => 'Próximos turnos',
+    $recepcion => 'Recepción de hoy',
+    default => 'Pacientes por atender'
+};
 $estados = array_count_values(array_column($turnos,'estado'));
 $edicion = $get->id('editar',false);
 $reserva = $edicion ? $agenda->turno($edicion) : null;
@@ -26,19 +55,38 @@ $cantidadActivos = array_sum($turnosPorCobertura);
 ?>
 <?php if (!$inicio): ?>
 <div class="encabezado">
-    <div><h1><?= $historial?'Mis turnos anteriores':'Agenda de turnos' ?></h1><p><?= $historial?'Consultá tus últimas visitas.':larga($fecha) ?></p></div>
+    <div><h1><?= $historial?'Mis turnos':'Agenda de turnos' ?></h1>
+        <?php if ($historial): ?>
+            <nav class="periodos" aria-label="Período de turnos">
+                <?php foreach ($periodos as $clave=>$titulo): ?>
+                    <a href="historial?periodo=<?= $clave ?>" <?= $periodo===$clave?'aria-current="page"':'' ?>><?= $titulo ?></a>
+                <?php endforeach ?>
+            </nav>
+        <?php elseif ($pendientes): ?>
+            <p><?= h($turnos[0]['profesional']??'Sin turnos abiertos') ?> · <a class="enlace" href="calendario">Volver al calendario</a></p>
+        <?php else: ?><p><?= larga($fecha) ?></p><?php endif ?>
+    </div>
     <?php if ($recepcion || $portal): ?>
         <button class="boton" data-abrir="reservar"><?= icono('calendar-plus') ?> <?= $edicion?'Reprogramar turno':'Nuevo turno' ?></button>
     <?php endif ?>
 </div>
 <?php endif ?>
-<?php if (!$historial && !$portal): ?>
+<?php if ($alertas): ?>
+<section class="tarjeta bloque">
+    <h2>Turnos que necesitan coordinación</h2>
+    <p>El profesional no tiene acceso. Contactá a los pacientes y revisá la agenda con administración.</p>
+    <?php foreach ($alertas as $alerta): ?>
+        <a class="enlace" href="calendario?pendientes=<?= $alerta['id'] ?>"><?= h($alerta['nombre'].' '.$alerta['apellido']) ?> · <?= (int)$alerta['total'] ?> abiertos</a>
+    <?php endforeach ?>
+</section>
+<?php endif ?>
+<?php if (!$portal && !$pendientes && (!$inicio || $recepcion)): ?>
 <div class="metricas" role="group" aria-label="Filtrar agenda por estado">
     <?php foreach ([
-        ['Turnos del día','','calendar-days','info'],
+        [$inicio?'Por gestionar':'Turnos del día','','calendar-days','info'],
         ['En espera','En Espera','clock-3','espera'],
         ['En atención','En Curso','stethoscope','violeta'],
-        ['Completados','Completada','circle-check','exito']
+        $inicio ? ['Pendientes','Pendiente','calendar-clock','info'] : ['Completados','Completada','circle-check','exito']
     ] as [$texto,$filtro,$dibujo,$color]): ?>
     <button type="button" class="metrica metrica-<?= $color ?>" data-resumen="<?= h($filtro) ?>"
             aria-pressed="<?= $filtro===''?'true':'false' ?>" <?= !$turnos?'disabled':'' ?>>
@@ -48,15 +96,15 @@ $cantidadActivos = array_sum($turnosPorCobertura);
     <?php endforeach ?>
 </div>
 <?php endif ?>
-<div class="columnas <?= $historial?'completo':'' ?>">
+<div class="columnas <?= ($historial||$pendientes)?'completo':'' ?>">
 <section class="tarjeta listado agenda<?= $portal?' portal-turnos':'' ?>">
     <div class="titulo-lista">
-        <h2><?= $historial?'Historial':($inicio?($portal?'Próximos turnos':'Agenda de hoy'):'Turnos del día') ?></h2>
+        <h2><?= $tituloLista ?></h2>
         <?php if ($inicio && ($recepcion || $portal)): ?>
             <button class="boton" data-abrir="reservar"><?= icono('calendar-plus') ?> <?= $edicion?'Reprogramar turno':'Nuevo turno' ?></button>
         <?php elseif ($inicio): ?>
             <a class="enlace" href="calendario">Ver agenda <?= icono('arrow-right') ?></a>
-        <?php elseif (!$historial): ?>
+        <?php elseif (!$historial && !$pendientes): ?>
         <div class="grupo">
             <a class="solo" aria-label="Día anterior" href="calendario?fecha=<?= date('Y-m-d',strtotime($fecha.' -1 day')) ?>"><?= icono('chevron-left') ?></a>
             <input class="compacto" type="date" data-fecha value="<?= h($fecha) ?>" aria-label="Fecha de agenda">
@@ -85,9 +133,14 @@ $cantidadActivos = array_sum($turnosPorCobertura);
             $detalle = $portal || $rol==='Doctor' ? $t['consultorio'] : $t['profesional'];
         ?>
         <button class="turno" data-abrir="turno-<?= $id ?>" data-fila data-valor="<?= h($estado) ?>">
-            <span class="hora"><strong><?= substr($t['inicio'],11,5) ?></strong><small><?= ($portal||$historial)?fechaAr($dia):substr($t['fin'],11,5) ?></small></span>
+            <span class="hora"><strong><?= substr($t['inicio'],11,5) ?></strong><small><?= ($portal||$pendientes)?fechaAr($dia):substr($t['fin'],11,5) ?></small></span>
             <span class="avatar tono<?= $t['id_paciente']%4 ?>"><?= iniciales($nombre) ?></span>
-            <span class="datos"><strong><?= h($nombre) ?></strong><small><?= h($detalle) ?></small></span>
+            <span class="datos"><strong><?= h($nombre) ?></strong><small><?= h($detalle) ?></small>
+                <?php if (!$t['profesional_activo'] && in_array($estado,['Pendiente','En Espera','En Curso'],true)): ?>
+                    <small class="pendiente-cobertura">Requiere coordinación</small>
+                <?php elseif ($recepcion && $t['autorizacion']==='Rechazada' && in_array($estado,['Pendiente','En Espera'],true)): ?>
+                    <small class="pendiente-cobertura">Autorización rechazada</small>
+                <?php endif ?></span>
             <span class="cobertura"><?= h($t['obra_social_snapshot']??'Particular') ?>
                 <?php if ($recepcion && !$t['vigente'] && in_array($estado,['Pendiente','En Espera'],true)): ?>
                     <small class="pendiente-cobertura"><?= icono('shield-alert') ?> Revisar cobertura</small>
@@ -100,16 +153,23 @@ $cantidadActivos = array_sum($turnosPorCobertura);
         <p class="vacio" role="status" hidden data-sin-resultados>Sin coincidencias para esos filtros.</p>
     <?php else: ?>
         <div class="vacio"><span class="insignia"><?= icono('calendar-check') ?></span>
-            <h3><?= $historial?'Todavía no hay turnos anteriores':($portal&&$inicio?'No tenés turnos próximos':'No hay turnos para este día') ?></h3>
-            <p><?= $historial?'Las visitas aparecerán acá.':'Elegí otra fecha en el calendario o consultá la disponibilidad.' ?></p>
-            <?php if ($recepcion||$portal): ?><button class="boton suave" data-abrir="reservar"><?= icono('calendar-plus') ?> Consultar horarios</button><?php endif ?>
+            <h3><?= ($historial||$pendientes)?'Sin turnos en esta lista':($inicio?($portal?'No tenés turnos próximos':'No hay tareas pendientes hoy'):'No hay turnos para este día') ?></h3>
+            <?php if (!$historial && !$pendientes && !$inicio): ?><p>Elegí otra fecha en el calendario.</p><?php endif ?>
         </div>
     <?php endif ?>
-    <?php if ($inicio && ($recepcion || $portal)): ?>
+    <?php if ($historial && ($pagina>1 || $mas)): ?>
+        <nav class="acciones" aria-label="Páginas de turnos">
+            <?php if ($pagina>1): ?><a class="enlace" href="historial?periodo=<?= $periodo ?>&amp;pagina=<?= $pagina-1 ?>">Anterior</a><?php endif ?>
+            <?php if ($mas): ?><a class="enlace" href="historial?periodo=<?= $periodo ?>&amp;pagina=<?= $pagina+1 ?>">Siguiente</a><?php endif ?>
+        </nav>
+    <?php elseif ($inicio && $portal): ?>
+        <a class="enlace pie-agenda" href="historial">Ver turnos de hoy y anteriores <?= icono('arrow-right') ?></a>
+        <?php if (count($turnos)===3): ?><a class="enlace pie-agenda" href="historial?periodo=proximos">Ver todos los próximos</a><?php endif ?>
+    <?php elseif ($inicio && $recepcion): ?>
         <a class="enlace pie-agenda" href="calendario">Ver agenda completa <?= icono('arrow-right') ?></a>
     <?php endif ?>
 </section>
-<?php if (!$historial): ?>
+<?php if (!$historial && !$pendientes): ?>
 <div class="costado">
     <section class="tarjeta calendario" aria-label="Calendario mensual">
         <div class="grupo">
@@ -127,7 +187,7 @@ $cantidadActivos = array_sum($turnosPorCobertura);
             <?php endfor ?>
         </div>
     </section>
-    <?php if ($recepcion): ?>
+    <?php if ($recepcion && !$inicio): ?>
     <section class="tarjeta distribucion">
         <h3>Turnos por cobertura</h3>
         <?php if (!$cantidadActivos): ?><p>Sin turnos activos para esta fecha.</p>

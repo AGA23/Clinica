@@ -1,8 +1,14 @@
 <dialog id="turno-<?= $id ?>" aria-label="Detalle del turno">
     <div class="encabezado"><h2>Turno #<?= $id ?></h2><?= cerrar() ?></div>
     <span class="estado <?= $etiquetas[$estado] ?>"><?= icono($iconosEstado[$estado]).h($textoEstado[$estado]) ?></span>
+    <?php if (!$t['profesional_activo'] && in_array($estado,['Pendiente','En Espera','En Curso'],true)): ?>
+        <p class="aviso mal"><?= $portal?'Contactá a recepción para coordinar tu atención.':'Profesional sin acceso. Revisá la continuidad de la atención con administración.' ?></p>
+        <?php if ($portal) echo contactoRecepcion($t,$correoClinica); ?>
+        <?php if ($recepcion): ?><a class="enlace" href="pacientes?id=<?= $t['id_paciente'] ?>">Ver ficha y contacto del paciente</a><?php endif ?>
+    <?php endif ?>
     <dl class="pares">
         <dt>Fecha y hora</dt><dd><?= fechaAr($t['inicio'],true) ?> a <?= substr($t['fin'],11,5) ?></dd>
+        <?php if ($t['id_practica']): ?><dt>Práctica reservada</dt><dd><?= h($t['practica_programada']) ?></dd><?php endif ?>
         <dt>Paciente</dt><dd><?= h($t['paciente']) ?></dd>
         <dt>Profesional</dt><dd><?= h($t['profesional']) ?></dd>
         <dt>Consultorio</dt><dd><?= h($t['consultorio']) ?></dd>
@@ -51,8 +57,16 @@
     <?php if ($estado==='Pendiente' && ($recepcion || ($portal && strtotime($t['inicio'])>time()))): ?>
         <a class="boton secundario" href="calendario?fecha=<?= $dia ?>&amp;editar=<?= $id ?>"><?= icono('calendar-clock') ?> Reprogramar</a>
     <?php endif ?>
-    <?php if ($dia===$hoy && $recepcion && $t['vigente'] && $estado==='Pendiente'): ?>
-        <form method="post"><?= csrf('recibir',$t).oculto('fecha',$dia) ?><button class="boton">Registrar llegada</button></form>
+    <?php if ($dia===$hoy && $recepcion && $t['profesional_activo'] && $t['vigente'] && $estado==='Pendiente'): ?>
+        <form method="post">
+            <?= csrf('recibir',$t).oculto('fecha',$dia) ?>
+            <?php if ($t['autorizacion']==='Rechazada'): ?>
+                <div class="aviso mal" role="alert">Autorización rechazada. Cambiá la cobertura, registrá una nueva respuesta o dejá constancia del seguimiento.</div>
+                <label class="confirmar-rechazo"><input type="checkbox" required name="revisar_rechazo" value="1">
+                    Confirmo la llegada con el rechazo pendiente de gestión.</label>
+            <?php endif ?>
+            <button class="boton">Registrar llegada</button>
+        </form>
     <?php endif ?>
     <?php if ($recepcion && $estado==='Pendiente' && strtotime($t['fin'])<=time()): ?>
         <form method="post" data-confirmar="¿Registrar la ausencia?"><?= csrf('ausente',$t).oculto('fecha',$dia) ?><button class="boton secundario">Marcar ausente</button></form>
@@ -65,20 +79,26 @@
         <?php $tratamientosPorSede[$t['id_consultorio']] ??= $historia->tratamientos($t['id_consultorio']);
             $presentaciones ??= $historia->presentaciones(); ?>
         <?php $condiciones=$historia->condiciones($t['id_paciente']); ?>
-        <div class="verificacion">
-            <strong>Antecedentes registrados</strong>
-            <?php if (!$condiciones): ?><p>Sin registros. Confirmar con el paciente.</p><?php endif ?>
-            <?php foreach ($condiciones as $condicion): ?>
-                <p><?= h($condicion['tipo'].' · '.$condicion['nombre']) ?> · <?= $condicion['fecha_verificacion']?'Verificado':'Sin verificar' ?></p>
-            <?php endforeach ?>
-        </div>
         <form method="post" data-confirmar="¿Cerrar la atención? Solo se podrán agregar anexos." class="formulario">
             <?= csrf('finalizar',$t).oculto('fecha',$dia) ?>
+            <div class="verificacion todo">
+                <strong>Antecedentes registrados</strong>
+                <?php if (!$condiciones): ?><p>Sin registros. Confirmar con el paciente.</p><?php endif ?>
+                <?php foreach ($condiciones as $condicion): ?>
+                    <p><?= h($condicion['tipo'].' · '.$condicion['nombre']) ?></p>
+                    <?php if ($condicion['fecha_verificacion']): ?>
+                        <small>Verificado por <?= h($condicion['profesional']) ?> · <?= fechaAr($condicion['fecha_verificacion'],true) ?></small>
+                    <?php else: ?>
+                        <label class="revision"><input type="checkbox" name="verificados[]" value="<?= $condicion['id_condicion'] ?>">
+                            Verifiqué este antecedente. Registrar al cerrar la atención.</label>
+                    <?php endif ?>
+                <?php endforeach ?>
+            </div>
             <label class="todo">Evolución clínica<textarea name="evolucion" maxlength="12000" rows="6" required></textarea></label>
             <label>Peso (kg)<input type="number" name="peso" min="0.01" step="0.01" max="999.99"></label>
             <label>Talla (cm)<input name="talla" type="number" min="1" max="300"></label>
             <label>Presión (mmHg)<input name="presion" placeholder="120/80" pattern="[0-9]{1,3}/[0-9]{1,3}"></label>
-            <label>Tratamiento
+            <label>Tratamiento realizado
                 <select name="tratamiento">
                     <option value="">Sin especificar</option>
                     <?php foreach ($tratamientosPorSede[$t['id_consultorio']] as $tr): ?>

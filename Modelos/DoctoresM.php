@@ -15,6 +15,8 @@ class DoctoresM {
             $pdo = ConexionBD::getInstancia();
             $sql = "SELECT d.id, d.nombre, d.apellido, d.matricula_nacional, d.matricula_provincial, 
                            u.usuario, u.email, u.estado,
+                           (SELECT COUNT(*) FROM citas ci WHERE ci.id_doctor=d.id AND ci.eliminado_en IS NULL
+                             AND ci.estado IN ('En Curso','En Espera','Pendiente')) AS abiertas,
                            GROUP_CONCAT(c.nombre SEPARATOR ' - ') AS nombre_consultorio
                     FROM " . self::TABLA . " d
                     JOIN usuarios u ON d.id_usuario = u.id
@@ -352,6 +354,19 @@ class DoctoresM {
         }
     }
 
+    public static function cambiarAcceso(int $id, bool $suspender): void {
+        \Clinica\Sesion::exigir(['Administrador']);
+        $db = new \Clinica\Db(ConexionBD::getInstancia());
+        $db->transaccion(function () use ($db, $id, $suspender) {
+            $cambio = $db->consulta("UPDATE usuarios u JOIN doctores d ON d.id_usuario=u.id
+                SET u.estado=?,u.version_acceso=u.version_acceso+1
+                WHERE d.id=? AND d.eliminado_en IS NULL AND u.eliminado_en IS NULL AND u.rol='Doctor' AND u.estado=?",
+                [$suspender?'Bloqueado':'Activo',$id,$suspender?'Activo':'Bloqueado']);
+            if (!$cambio->rowCount()) throw new DomainException('El acceso cambió. Actualizá la lista.');
+            $db->auditar($suspender?'Suspensión de acceso':'Reactivación de acceso','doctor',$id);
+        });
+    }
+
     public static function BorrarDoctorM($id_doctor, $id_usuario_que_borra) {
         $pdo = ConexionBD::getInstancia();
         $pdo->beginTransaction();
@@ -361,6 +376,13 @@ class DoctoresM {
             $usuario = $consulta->fetchColumn();
             if (!$usuario) throw new DomainException("Doctor no encontrado.");
 
+            // La reserva bloquea también al profesional antes de insertar una cita.
+            $abiertas = $pdo->prepare("SELECT id FROM citas WHERE id_doctor=? AND eliminado_en IS NULL
+                AND estado IN ('Pendiente','En Espera','En Curso') ORDER BY inicio LIMIT 1 FOR UPDATE");
+            $abiertas->execute([$id_doctor]);
+            if ($abiertas->fetchColumn()) {
+                throw new DomainException('Hay turnos abiertos. Resolvé los pendientes y cerrá las atenciones antes de la baja.');
+            }
             $ahora = date('Y-m-d H:i:s');
             $pdo->prepare('UPDATE doctores SET eliminado_en=?, eliminado_por=? WHERE id=?')
                 ->execute([$ahora, $id_usuario_que_borra, $id_doctor]);
